@@ -4922,7 +4922,7 @@ function ebView(el){
   // Vue par salon : une ligne par réservation, une seule barre tous espaces confondus, ses espaces écrits dans la barre ; rangée par mois de début
   let bodyS='',nSal=0;
   if(st.vue==='s'){const L=X.esp.filter(e=>!st.g||e.g===st.g);let mo='';
-    bodyS=X.evs.map((v,i)=>({v,i})).filter(({v})=>!q||hit(v)).sort((a,b)=>a.v.s-b.v.s||a.v.t.localeCompare(b.v.t)).map(({v,i})=>{
+    bodyS=X.evs.map((v,i)=>({v,i})).filter(({v})=>(!q||hit(v))&&(st.passe||q||v.f>=t)).sort((a,b)=>a.v.s-b.v.s||a.v.t.localeCompare(b.v.t)).map(({v,i})=>{
       const R=ebSum(X,L,b=>b.i===i);if(!R.segs.length)return '';nSal++;
       const m=fMonth(ebYmd(X.a0+v.s)),head=m!==mo?`<div class="ebg"><span>${esc(mo=m)}</span></div>`:'';
       const E=[];R.segs.forEach(g=>g.E.forEach(e=>{if(!E.includes(e))E.push(e)}));const et=ebEspTxt(E.sort((a,b)=>X.esp.indexOf(a)-X.esp.indexOf(b)));
@@ -4945,6 +4945,7 @@ function ebView(el){
       <input class="search" type="search" placeholder="Rechercher un salon, un évènement…" value="${esc(st.q)}" oninput="UI.pg.eb.q=this.value;pgRefresh()">
       ${!vS&&gNoms.length?`<button class="btn" ${q?'disabled':''} data-n="${esc(JSON.stringify(gNoms))}" onclick="ebGPli(JSON.parse(this.dataset.n),${gToutFerme})" title="${gToutFerme?'Afficher tous les espaces de chaque groupe':'Résumer chaque groupe (Hall 2, Hall 5…) sur une seule ligne'}">${gToutFerme?'Tout déplier':'Tout réduire'}</button>`:''}
       ${!vS&&noms.length?`<button class="btn" ${q?'disabled':''} data-n="${esc(JSON.stringify(noms))}" onclick="ebPli(JSON.parse(this.dataset.n),${!toutPlie})" title="${toutPlie?'Afficher':'Masquer'} les parties des halls découpés (2.1 A, 2.3 B, 6.3 A+B…)">${toutPlie?'Déplier les halls':'Réduire les halls'}</button>`:''}
+      ${vS?`<label class="chk" title="Afficher aussi les réservations déjà terminées"><input type="checkbox" ${st.passe?'checked':''} onchange="UI.pg.eb.passe=this.checked;UI.pg.eb.top=true;render()"> Salons passés</label>`:''}
       ${vS?'':`<label class="chk"><input type="checkbox" ${st.vides?'checked':''} onchange="UI.pg.eb.vides=this.checked;render()"> Espaces sans réservation</label>`}
       <label class="chk" title="Colorer les barres comme dans EBMS (couleur du statut de la réservation) plutôt qu'une couleur par salon"><input type="checkbox" ${st.ebc?'checked':''} onchange="UI.pg.eb.ebc=this.checked;render()"> Couleurs EBMS</label>
       <span class="sp"></span>${imp}</div>
