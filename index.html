@@ -355,6 +355,7 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}a.btn.pri{color:#f
 .ggrp{padding:6px 10px;background:#f3f5f9;font-weight:700;font-size:12.5px;color:var(--navy);border-top:1px solid var(--line);position:sticky;left:0}
 .ggrp .n{background:#fff;border-radius:10px;padding:0 7px;font-size:11px;color:var(--muted);font-weight:600}
 .grow.sal .glab{background:#fbf8ef}
+.gsph{position:absolute;bottom:2px;height:4px;border-radius:2px;pointer-events:auto;z-index:1}
 .gsalon{position:absolute;top:6px;bottom:6px;border-radius:6px;background:repeating-linear-gradient(45deg,#f2e3b3 0 8px,#ecd89a 8px 16px);color:#6b5200;font-size:11.5px;font-weight:600;line-height:22px;padding:0 6px;overflow:hidden;white-space:nowrap}
 .lg-sal{background:repeating-linear-gradient(45deg,#f2e3b3 0 4px,#ecd89a 4px 8px)!important}
 .dotc{width:10px;height:10px;border-radius:50%;display:inline-block}
@@ -2222,6 +2223,14 @@ function salEdl(nom){ // un salon du planning vient des états des lieux : on le
     <div class="eqlist">${L.map(x=>`<div class="eqrow" style="cursor:pointer" onclick="closeModal(true);editAg('EDL','${x.id}')"><span><b>${esc(x.type||'État des lieux')}</b> · ${fD(x.date)}${x.heure?' '+esc(x.heure):''}<small> ${esc([x.halls,x.statut].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div>
     <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Fermer</button></div>`);
 }
+// Salons du planning des travaux : d'après le Planning EBMS (réservations, montage → démontage) ; à défaut d'import EBMS, d'après les états des lieux
+function salonsEbms(){const X=ebData();if(!X)return null;const d=n=>ebYmd(X.a0+n);
+  return X.evs.map((ev,i)=>{const E=[];ev.b.forEach(b=>{const e=X.esp[b.e];if(!E.includes(e))E.push(e)});E.sort((a,b)=>X.esp.indexOf(a)-X.esp.indexOf(b));
+    const ph={};Object.entries(ev.ph||{}).forEach(([k,o])=>{if(k!=='x')ph[k]={d0:d(o.s),d1:d(o.f)}});
+    const H=E.filter(e=>/^Hall /.test(ebNom(e.n)));return {nom:ev.t,d0:d(ev.s),d1:d(ev.f),halls:ebEspTxt(H.length?H:E),tous:ebEspTxt(E),i,ph,ebms:1}}).sort((a,b)=>a.d0.localeCompare(b.d0)||a.nom.localeCompare(b.nom,'fr'))}
+const salonsPlan=()=>salonsEbms()||salons();
+const salSrc=()=>ebData()?'le Planning EBMS':'les états des lieux';
+function salOpen(el){const i=el.dataset.i;if(i!=null&&i!=='')return ebOpen(+i);salEdl(el.dataset.s)}
 function chFiltered(){
   const st=UI.ch, q=st.q.toLowerCase();
   return D.Chantiers.filter(c=>(st.fin||CH_ACTIF(c.statut))&&(!st.esp||espList(c.espace).includes(st.esp))&&(!st.type||c.type===st.type)&&(!st.resp||c.responsable===st.resp)
@@ -2250,7 +2259,7 @@ function chOu(el){
   const L=chFiltered().filter(c=>c.dateDebut<=d&&c.dateFin>=d&&!['Annulé','Reporté'].includes(c.statut));
   const g={}; L.forEach(c=>{(espList(c.espace).length?espList(c.espace):['Sans espace']).forEach(k=>(g[k]=g[k]||[]).push(c))});
   const ents=[...new Set(L.map(c=>c.entreprise).filter(Boolean))];
-  const sal=salons().filter(s=>s.d0<=d&&s.d1>=d);
+  const sal=salonsPlan().filter(s=>s.d0<=d&&s.d1>=d);
   const nac=D.Nacelle.filter(b=>b.debut.slice(0,10)<=d&&b.fin.slice(0,10)>=d);
   el.innerHTML=`<div class="bar"><button class="btn" onclick="UI.ch.day=addDays(UI.ch.day,-1);render()">‹</button>
       <input type="date" class="sel" value="${d}" onchange="UI.ch.day=this.value||today();render()">
@@ -2278,16 +2287,19 @@ function chPlanning(el){
   const L=chFiltered().filter(c=>c.dateDebut<=d1&&c.dateFin>=d0).sort((a,b)=>a.dateDebut.localeCompare(b.dateDebut));
   const key={espace:c=>c.espace||'Sans espace',type:c=>c.type||'Autre',responsable:c=>c.responsable||'Sans responsable',entreprise:c=>c.entreprise||'Sans entreprise'}[st.group];
   const groups={}; L.forEach(c=>{(st.group==='espace'?(espList(c.espace).length?espList(c.espace):['Sans espace']):[key(c)]).forEach(k=>(groups[k]=groups[k]||[]).push(c))});
-  const salOn=lsGet('ch_salons')!=='0', sal=salOn?salons().filter(s=>s.d0<=d1&&s.d1>=d0):[];
+  const salOn=lsGet('ch_salons')!=='0', sal=salOn?salonsPlan().filter(s=>s.d0<=d1&&s.d1>=d0):[];
   const row=(label,sub,bars,cls='')=>`<div class="grow ${cls}"><div class="glab">${label}${sub?`<small>${sub}</small>`:''}</div><div class="gtrack">${bg}${bars}</div></div>`;
   const bar=c=>{const s=span(c.dateDebut,c.dateFin);if(!s)return '';const cf=chConflicts(c).length;
     return `<div class="gbar st-${esc((c.statut||'Prévu').replace(/\s/g,''))}" style="left:${s.l}%;width:${s.w}%;background:${chCol(c)}" title="${esc(c.titre+' · '+(c.espace||'')+' · '+fD(c.dateDebut)+' → '+fD(c.dateFin)+(c.entreprise?' · '+c.entreprise:'')+' · '+(c.statut||'Prévu'))}" onclick="chEdit('${c.id}')">
       ${c.avancement?`<i style="width:${num(c.avancement)}%"></i>`:''}<span>${cf?'⚠️ ':''}${esc(c.titre)}</span></div>`};
   el.innerHTML=`<div class="bar"><button class="btn" onclick="UI.ch.off-=Math.max(1,UI.ch.weeks/2|0);render()">‹</button><button class="btn" onclick="UI.ch.off=0;render()">Aujourd'hui</button><button class="btn" onclick="UI.ch.off+=Math.max(1,UI.ch.weeks/2|0);render()">›</button>
       <div class="seg-ctl">${[4,8,13,26].map(w=>`<button class="${st.weeks===w?'on':''}" onclick="UI.ch.weeks=${w};render()">${w===13?'3 mois':w===26?'6 mois':w+' sem.'}</button>`).join('')}</div>
-      <span class="sp"></span><label class="chk" title="Afficher ou masquer les lignes des salons (d'après les états des lieux)"><input type="checkbox" ${salOn?'checked':''} onchange="lsSet('ch_salons',this.checked?'1':'0');render()"> 🎪 Salons</label><label class="chk">Regrouper par <select class="sel" onchange="UI.ch.group=this.value;render()">${[['espace','Espace'],['type','Type de travaux'],['responsable','Responsable'],['entreprise','Entreprise']].map(([k,l])=>`<option value="${k}" ${st.group===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+      <span class="sp"></span><label class="chk" title="Afficher ou masquer les lignes des salons (d'après ${salSrc()})"><input type="checkbox" ${salOn?'checked':''} onchange="lsSet('ch_salons',this.checked?'1':'0');render()"> 🎪 Salons</label><label class="chk">Regrouper par <select class="sel" onchange="UI.ch.group=this.value;render()">${[['espace','Espace'],['type','Type de travaux'],['responsable','Responsable'],['entreprise','Entreprise']].map(([k,l])=>`<option value="${k}" ${st.group===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
     <div class="gantt" style="--n:${N}"><div class="ghead"><div class="glab">${fD(d0,{day:'numeric',month:'short'})} → ${fD(d1,{day:'numeric',month:'short',year:'numeric'})}</div><div class="gtrack gweeks">${weeks}</div></div>
-      ${sal.length?`<div class="ggrp">Salons (d'après les états des lieux)</div>`+sal.map(s=>{const p=span(s.d0,s.d1);return row(esc(s.nom),esc(s.halls),p?`<div class="gsalon" style="left:${p.l}%;width:${p.w}%;cursor:pointer" data-s="${esc(s.nom)}" onclick="salEdl(this.dataset.s)" title="${esc(s.nom+' · '+fD(s.d0)+' → '+fD(s.d1)+(s.halls?' · '+s.halls:'')+' · touche pour modifier ses états des lieux')}"><span>${esc(s.nom)}</span></div>`:'','sal')}).join(''):''}
+      ${sal.length?`<div class="ggrp">Salons (d'après ${salSrc()})</div>`+sal.map(s=>{const p=span(s.d0,s.d1);
+        const phs=s.ph?['m','e','d'].map(k=>{const o=s.ph[k],q=o&&span(o.d0,o.d1);return q?`<i class="gsph ebp-${k}" style="left:${q.l}%;width:${q.w}%" title="${esc(EB_PKL[k]+' · '+fD(o.d0)+' → '+fD(o.d1))}"></i>`:''}).join(''):'';
+        const ti=s.ph?[s.nom,fD(s.d0)+' → '+fD(s.d1),...['m','e','d'].filter(k=>s.ph[k]).map(k=>EB_PKL[k]+' '+fD(s.ph[k].d0)+' → '+fD(s.ph[k].d1)),s.tous,'touche pour voir la réservation EBMS']:[s.nom,fD(s.d0)+' → '+fD(s.d1),s.halls,'touche pour modifier ses états des lieux'];
+        return row(esc(s.nom),esc(s.halls),p?`<div class="gsalon" style="left:${p.l}%;width:${p.w}%;cursor:pointer" data-s="${esc(s.nom)}" data-i="${s.ebms?s.i:''}" onclick="salOpen(this)" title="${esc(ti.filter(Boolean).join(' · '))}"><span>${esc(s.nom)}</span></div>${phs}`:'','sal')}).join(''):''}
       ${Object.keys(groups).sort((a,b)=>{if(st.group!=='espace')return a.localeCompare(b,'fr');const ix=x=>{const i=ESPACES().indexOf(x);return i<0?999:i};return ix(a)-ix(b)||a.localeCompare(b,'fr')}).map(g=>`<div class="ggrp">${esc(g)} <span class="n">${groups[g].length}</span></div>`+groups[g].map(c=>row(`<a onclick="chEdit('${c.id}')">${esc(c.titre)}</a>`,esc([st.group!=='espace'&&espList(c.espace).join(', '),st.group==='espace'&&espList(c.espace).length>1&&('+ '+espList(c.espace).length+' espaces'),c.zone,st.group!=='entreprise'&&c.entreprise].filter(Boolean).join(' · ')),bar(c))).join('')).join('')
         ||`<div class="empty" style="padding:16px">Aucun chantier sur cette période. <a href="#" onclick="chNew();return false">Ajouter un chantier</a></div>`}
     </div>
@@ -2369,8 +2381,8 @@ async function chExport(){
         else if(we(d))x.fill=fill('#F1F3F6')});
       if(e>=s){const x=row.getCell(FC+1+s);x.value=lab;x.font={name:F,size:8,bold:true,color:{argb:o.salon?'FF4B2A7A':o.pale?'FF334155':'FFFFFFFF'}};x.alignment={horizontal:'left',vertical:'middle',wrapText:false}}
       r++};
-    const salOn=lsGet('ch_salons')!=='0', sal=salOn?salons().filter(s=>s.d0<=d1&&s.d1>=d0):[];
-    if(sal.length){grp("Salons (d'après les états des lieux)",sal.length);sal.forEach(s=>line([s.nom,s.halls,'',dt(s.d0),dt(s.d1),'Salon'],s.d0,s.d1,'#8E5BD1',s.nom,{salon:1}))}
+    const salOn=lsGet('ch_salons')!=='0', sal=salOn?salonsPlan().filter(s=>s.d0<=d1&&s.d1>=d0):[];
+    if(sal.length){grp("Salons (d'après "+salSrc()+")",sal.length);sal.forEach(s=>line([s.nom,s.halls,'',dt(s.d0),dt(s.d1),'Salon'],s.d0,s.d1,'#8E5BD1',s.nom,{salon:1}))}
     const L=chFiltered().filter(c=>c.dateDebut<=d1&&c.dateFin>=d0).sort((a,b)=>a.dateDebut.localeCompare(b.dateDebut));
     const key={espace:c=>c.espace||'Sans espace',type:c=>c.type||'Autre',responsable:c=>c.responsable||'Sans responsable',entreprise:c=>c.entreprise||'Sans entreprise'}[st.group];
     const groups={};L.forEach(c=>{(st.group==='espace'?(espList(c.espace).length?espList(c.espace):['Sans espace']):[key(c)]).forEach(k=>(groups[k]=groups[k]||[]).push(c))});
