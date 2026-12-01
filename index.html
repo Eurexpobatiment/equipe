@@ -4777,6 +4777,24 @@ const EB_PKL={e:'Exploitation',m:'Montage',d:'Démontage',x:'Réservé'};
 const ebNom=n=>String(n).replace(/^H\. ?0?(?=\d)/,'Hall ').replace(/^Gal\. /,'Galerie ').replace(/^Vest\. Gal\. /,'Vestiaire galerie ').replace(/^Pass\. /,'Passage ').replace(/^Bur\. /,'Bureau ');
 const ebFam=n=>/^(accueil|entr|pass\. confl)/i.test(n)?'Accueils et entrées':/^(com\.|bur\.|local)/i.test(n)?'Locaux annexes':(n.match(/[1-9]/)?'Hall '+n.match(/[1-9]/)[0]:'Autres espaces');
 const EB_HORS=/exterieur|parking/;   // groupes de l'export laissés de côté : parkings, cours, exposition extérieure
+const EB_EXT=/^(cour |park\.|expo\. ?ext|piste )/i;   // mêmes espaces extérieurs, reconnus à leur nom quand l'export n'a pas de groupes
+// Groupe d'un espace d'après son nom (certains exports n'ont aucun titre de groupe) : halls et accueils comme avant, puis salles de réunion, restauration
+const EB_RESTO=/^(bar |brass|resto|restau|self|vente |zone food|carr[eé] express|boutique)/i;
+const ebGrp=(g,n)=>g==='Repères'?g:/^(accueil|entr)/i.test(n)?ebFam(n):EB_RESTO.test(n)?'Restauration':/bocuse/i.test(n)?'Salles de réunion':/^(pass\.|h\. ?\d|hall |gal\.|vest\. gal|com\.|bur\.|local)/i.test(n)?ebFam(n):'Salles de réunion';
+const EB_GORD=['Repères','Accueils et entrées','Hall 1','Hall 2','Hall 3','Hall 4','Hall 5','Hall 6','Hall 7','Locaux annexes','Autres espaces','Salles de réunion','Restauration'];
+const ebEk=n=>ebNorm(n).replace(/\s+/g,' ');   // un espace = un nom : les deux lignes « Accueil Principal » de l'export n'en font qu'une
+// Réservations « Salles de réunion X » / « MEETING ROOMS - X » rattachées au salon X (même nom à l'année près, dates proches)
+const EB_SR=/^(salles? de reunions?|meeting rooms?)\b\s*[-–:]*\s*/;
+const ebCoeur=t=>ebNorm(t).replace(/^#\s*/,'').replace(/\b\d{1,2}\s*[\/.\-]\s*(\d{4}|\d{2})\b/g,' ').replace(/\b(19|20)\d{2}\b/g,' ').replace(/\boption\s*\d+\b/g,' ')
+  .replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>w.length>3?w.replace(/s$/,''):w).join(' ');
+function ebLiens(L){   // L : [{t,s,f}] (jours dans la même échelle) → Map titre salles de réunion → titre du salon
+  const sp=new Map();L.forEach(({t,s,f})=>{const o=sp.get(t);if(o){o.s=Math.min(o.s,s);o.f=Math.max(o.f,f)}else sp.set(t,{s,f})});
+  const princ=[...sp.keys()].filter(t=>!EB_SR.test(ebNorm(t))).map(t=>({t,c:ebCoeur(t),...sp.get(t)})), R=new Map();
+  sp.forEach((o,t)=>{const n=ebNorm(t);if(!EB_SR.test(n))return;const c=ebCoeur(n.replace(EB_SR,''));if(c.length<3)return;
+    const ec=x=>Math.max(0,x.s-o.f,o.s-x.f);
+    const C=princ.filter(x=>x.c&&(x.c===c||x.c.startsWith(c+' ')||c.startsWith(x.c+' '))&&ec(x)<=45);
+    if(C.length){C.sort((a,b)=>(a.c===c?0:1)-(b.c===c?0:1)||ec(a)-ec(b));R.set(t,C[0].t)}});
+  return R}
 const ebNorm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 const ebRgb=x=>{const s=x&&x.s;if(!s||!s.patternType||s.patternType==='none')return '';const v=String((s.fgColor||{}).rgb||'').toUpperCase();return /^[0-9A-F]{6,8}$/.test(v)?v.slice(-6):''};
 const ebDn=s=>{const [y,m,d]=String(s).split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
@@ -4810,7 +4828,7 @@ function ebLire(wb,nom){
     if(val(r+1,0)!==l){   // ligne seule : titre de groupe, ou repère (jours fériés, match UEFA…) s'il porte quelque chose
       if(has(r))lire(r,null,EB_REP.has(l.toUpperCase())?'Repères':g,l);else if(!EB_REP.has(l.toUpperCase()))g=l;continue}
     if(/^(halls|no level)$/i.test(l)&&!has(r)&&!has(r+1)){if(/^halls$/i.test(l))g=l;r++;continue}
-    if(!EB_HORS.test(ebNorm(g)))lire(r,r+1,g,l);r++}
+    if(!EB_HORS.test(ebNorm(g))&&!EB_EXT.test(l))lire(r,r+1,g,l);r++}
   const J=[];for(let c=1;c<=N;c++){const k=ebRgb(cell(hr,c));if(!k||k==='003052')continue;const p=J[J.length-1];if(p&&p[2]===k&&p[0]+p[1]===c-1)p[1]++;else J.push([c-1,1,k])}
   if(!T.length)throw new Error('aucune réservation dans ce fichier');
   return {v:1,debut,fin,fichier:String(nom||'').slice(0,120),esp,titres,cols,T,P,J};
@@ -4827,27 +4845,32 @@ function ebData(){
   const cut=(s,e,i)=>{let Rg=[[s,e]];for(let j=i+1;j<per.length&&Rg.length;j++){const x=ebDn(per[j].debut)-a0,y=ebDn(per[j].fin)-a0;
     Rg=Rg.flatMap(([a,b])=>b<x||a>y?[[a,b]]:[...(a<x?[[a,x-1]]:[]),...(b>y?[[y+1,b]]:[])])}return Rg};
   const esp=[],ei=new Map(),bars=[],ph=[],jours=new Map();
-  [...per].reverse().forEach(p=>p.esp.forEach(([g,n])=>{const key=g+'|'+n;if(!ei.has(key)){ei.set(key,esp.length);esp.push({g:/^halls$/i.test(g)?ebFam(n):g,n,b:[],p:[]})}}));
-  per.forEach((p,i)=>{const o=ebDn(p.debut)-a0, E=j=>ei.get(p.esp[j].join('|'));
-    p.T.forEach(([e,s,n,t,c,nb])=>cut(o+s,o+s+n-1,i).forEach(([x,y])=>bars.push({e:E(e),s:x,f:y,t:p.titres[t]||'',c:p.cols[c]||'64748B',nb:nb||1})));
-    (p.P||[]).forEach(([e,s,n,l,c])=>cut(o+s,o+s+n-1,i).forEach(([x,y])=>ph.push({e:E(e),s:x,f:y,p:l,c:p.cols[c]||'FFFFFF'})));
+  // espaces repérés par leur nom (pas par le groupe de l'export) : deux lignes de même nom n'en font qu'une, d'un export à l'autre aussi
+  [...per].reverse().forEach(p=>p.esp.forEach(([g,n])=>{if(EB_EXT.test(n))return;const key=ebEk(n);if(!ei.has(key)){ei.set(key,esp.length);esp.push({g:ebGrp(g,n),n,b:[],p:[],o:esp.length})}}));
+  const GR=g=>{const k=EB_GORD.indexOf(g);return k<0?EB_GORD.length:k};
+  esp.sort((a,b)=>GR(a.g)-GR(b.g)||a.o-b.o);esp.forEach((e,i)=>ei.set(ebEk(e.n),i));
+  per.forEach((p,i)=>{const o=ebDn(p.debut)-a0, E=j=>p.esp[j]?ei.get(ebEk(p.esp[j][1])):undefined;
+    p.T.forEach(([e,s,n,t,c,nb])=>{const k=E(e);if(k!=null)cut(o+s,o+s+n-1,i).forEach(([x,y])=>bars.push({e:k,s:x,f:y,t:p.titres[t]||'',c:p.cols[c]||'64748B',nb:nb||1}))});
+    (p.P||[]).forEach(([e,s,n,l,c])=>{const k=E(e);if(k!=null)cut(o+s,o+s+n-1,i).forEach(([x,y])=>ph.push({e:k,s:x,f:y,p:l,c:p.cols[c]||'FFFFFF'}))});
     (p.J||[]).forEach(([s,n,c])=>cut(o+s,o+s+n-1,i).forEach(([x,y])=>{for(let d=x;d<=y;d++)jours.set(d,c)}))});
   // une réservation = les morceaux qui se suivent sur le même espace (l'export la découpe par phase et par trimestre)
   const titres=[],ti=new Map(),evs=[];
+  // salles de réunion d'un salon (réservation à part dans EBMS) : rattachées au salon
+  const LI=ebLiens(bars);bars.forEach(b=>{const m=LI.get(b.t);if(m){b.t0=b.t;b.t=m}});
   bars.sort((a,b)=>a.e-b.e||a.s-b.s);
   const B=[];bars.forEach(b=>{const p=B[B.length-1];
     if(p&&p.e===b.e&&p.t===b.t&&p.c===b.c&&p.f+1>=b.s){p.f=Math.max(p.f,b.f);if(b.nb>1)p.m.push([b.s,b.f,b.nb])}
-    else B.push({e:b.e,s:b.s,f:b.f,t:b.t,c:b.c,m:b.nb>1?[[b.s,b.f,b.nb]]:[]})});
+    else B.push({e:b.e,s:b.s,f:b.f,t:b.t,c:b.c,t0:b.t0||'',m:b.nb>1?[[b.s,b.f,b.nb]]:[]})});
   // réservations supprimées à la main : leurs barres sont retirées, et leurs phases aussi (sauf les jours où une autre réservation occupe l'espace)
-  if(H.size){const hid=b=>H.has(ebNorm(b.t)), Bh=B.filter(hid), Bv=B.filter(b=>!hid(b));
+  if(H.size){const hid=b=>H.has(ebNorm(b.t))||(b.t0&&H.has(ebNorm(b.t0))), Bh=B.filter(hid), Bv=B.filter(b=>!hid(b));
     if(Bh.length){const moins=(Rg,x,y)=>Rg.flatMap(([a,b])=>b<x||a>y?[[a,b]]:[...(a<x?[[a,x-1]]:[]),...(b>y?[[y+1,b]]:[])]);
       const ph2=[];ph.forEach(p=>{let C=[];Bh.forEach(b=>{if(b.e===p.e&&b.s<=p.f&&b.f>=p.s)C.push([Math.max(b.s,p.s),Math.min(b.f,p.f)])});
         if(!C.length){ph2.push(p);return}
         Bv.forEach(b=>{if(b.e===p.e)C=moins(C,b.s,b.f)});
         let Rg=[[p.s,p.f]];C.forEach(([x,y])=>Rg=moins(Rg,x,y));Rg.forEach(([s,f])=>ph2.push({...p,s,f}))});
       ph.length=0;ph.push(...ph2);B.length=0;B.push(...Bv)}}
-  B.forEach(b=>{let i=ti.get(b.t);if(i==null){i=titres.length;titres.push(b.t);ti.set(b.t,i);evs.push({t:b.t,c:b.c,s:b.s,f:b.f,b:[]})}
-    b.i=i;const ev=evs[i];ev.s=Math.min(ev.s,b.s);ev.f=Math.max(ev.f,b.f);ev.b.push(b);esp[b.e].b.push(b)});
+  B.forEach(b=>{let i=ti.get(b.t);if(i==null){i=titres.length;titres.push(b.t);ti.set(b.t,i);evs.push({t:b.t,c:b.c,cl:!!b.t0,s:b.s,f:b.f,b:[],lies:[]})}
+    b.i=i;const ev=evs[i];if(b.t0){if(!ev.lies.includes(b.t0))ev.lies.push(b.t0)}else if(ev.cl){ev.c=b.c;ev.cl=false}ev.s=Math.min(ev.s,b.s);ev.f=Math.max(ev.f,b.f);ev.b.push(b);esp[b.e].b.push(b)});
   ph.sort((a,b)=>a.e-b.e||a.s-b.s);
   let lp=null;ph.forEach(x=>{if(lp&&lp.e===x.e&&lp.p===x.p&&lp.c===x.c&&lp.f+1>=x.s)lp.f=Math.max(lp.f,x.f);else{lp={...x};esp[x.e].p.push(lp)}});
   // par salon : sa couleur (dans l'ordre des dates, pour que deux voisins se distinguent) et l'étendue de chaque phase, tous espaces confondus
@@ -4984,11 +5007,12 @@ function ebOpen(i){const X=ebData(),ev=X&&X.evs[i];if(!ev)return;const d=n=>ebYm
   const L=[];
   ev.b.forEach(b=>{const e=X.esp[b.e],P=[];
     e.p.forEach(p=>{if(p.s>b.f||p.f<b.s)return;const k=EB_PK(p),x=Math.max(p.s,b.s),y=Math.min(p.f,b.f),l=P[P.length-1];if(l&&l.k===k&&l.f+1>=x)l.f=Math.max(l.f,y);else P.push({k,s:x,f:y})});
-    L.push(`<tr><td><b>${esc(ebNom(e.n))}</b></td><td>${fj(b.s)}${b.f>b.s?' → '+fj(b.f):''}</td><td>${P.filter(p=>p.k!=='x').map(p=>`<span class="ebpt ebp-${p.k}">${EB_PKL[p.k]} ${fj(p.s)}${p.f>p.s?' → '+fj(p.f):''}</span>`).join(' ')}${b.m.length?' <span class="ebpt ebdbl">autre réservation sur l\'espace</span>':''}</td></tr>`)});
+    L.push(`<tr><td><b>${esc(ebNom(e.n))}</b></td><td>${fj(b.s)}${b.f>b.s?' → '+fj(b.f):''}</td><td>${P.filter(p=>p.k!=='x').map(p=>`<span class="ebpt ebp-${p.k}">${EB_PKL[p.k]} ${fj(p.s)}${p.f>p.s?' → '+fj(p.f):''}</span>`).join(' ')}${b.m.length?' <span class="ebpt ebdbl">autre réservation sur l\'espace</span>':''}${b.t0?` <span class="ebpt" title="${esc('Réservation EBMS « '+b.t0+' », rattachée au salon')}">🔗 salles de réunion</span>`:''}</td></tr>`)});
   const ordre=['m','e','d'].filter(k=>ev.ph[k]), ne=new Set(ev.b.map(b=>b.e)).size;
   modal(`<div class="ebfh" style="--c:${ev.k}"><h2>${esc(ev.t)}</h2><p>${esc(ebDu(d(ev.s),d(ev.f)))} · ${ne} espace${ne>1?'s':''} <i class="ebsw" style="background:#${ev.c}" title="Couleur de la réservation dans EBMS"></i></p></div>
     <div class="ebphs">${ordre.map(k=>`<div class="ebph ebp-${k}"><small>${EB_PKL[k]}</small><b>${esc(ev.ph[k].s===ev.ph[k].f?fD(d(ev.ph[k].s),{weekday:'short',day:'numeric',month:'short'}):fj(ev.ph[k].s)+' → '+fj(ev.ph[k].f))}</b></div>`).join('')}</div>
     <div class="ebscr"><table class="ebtab"><thead><tr><th>Espace</th><th>Réservé</th><th>Phases</th></tr></thead><tbody>${L.join('')}</tbody></table></div>
+    ${ev.lies&&ev.lies.length?`<p class="hint">🔗 Rattaché${ev.lies.length>1?'es':'e'} à ce salon : ${ev.lies.map(x=>'« '+esc(x)+' »').join(', ')} (réservation${ev.lies.length>1?'s':''} à part dans EBMS).</p>`:''}
     <p class="hint">Dates reprises de l'export EBMS ; en haut, la première et la dernière date de chaque phase, tous espaces confondus. En cas de doute, EBMS fait foi.</p>
     <div class="err" id="ferr"></div>
     <div class="acts"><button class="btn" onclick="closeModal();ebAller(${ev.s}-1)">Voir sur le planning</button><button class="btn" data-src="eb" data-cle="${esc(ebNorm(ev.t))}" data-t="${esc(ev.t)}" onclick="mqDel(this)" title="Retire la réservation du planning de l'appli pour toute l'équipe (rien ne change dans EBMS) ; elle reste masquée après un nouvel import">🗑️ Supprimer</button><span class="sp"></span><button class="btn" onclick="closeModal()">Fermer</button></div>`);
@@ -5002,8 +5026,15 @@ async function ebFiles(files){const F=[...(files||[])];if(!F.length)return;
     if(!P.length)return toast(ko[0]||'Fichier illisible',1);
     P.sort((a,b)=>a.debut.localeCompare(b.debut));EBP=P;
     const deja=new Set((D.Ebms||[]).map(x=>x.debut+'|'+x.fin));
+    // ce que l'appli va relier : salles de réunion → salon, espaces en double (ex. deux lignes « Accueil Principal »)
+    const X0=ebData(), L=P.flatMap(p=>{const o=ebDn(p.debut);return p.T.map(r=>({t:p.titres[r[3]],s:o+r[1],f:o+r[1]+r[2]-1}))});
+    if(X0)X0.evs.forEach(v=>L.push({t:v.t,s:X0.a0+v.s,f:X0.a0+v.f}));
+    const nv=new Set(P.flatMap(p=>p.titres)), LI=[...ebLiens(L)].filter(([t])=>nv.has(t));
+    const dbl=[...new Set(P.flatMap(p=>{const c=new Map();p.esp.forEach(([,n])=>c.set(ebEk(n),(c.get(ebEk(n))||0)+1));return p.esp.filter(([,n])=>c.get(ebEk(n))>1).map(([,n])=>ebNom(n))}))];
     modal(`<h2>Import du planning EBMS</h2>
       <div class="eqlist">${P.map(p=>`<div class="eqrow"><span><b>${esc(ebDu(p.debut,p.fin))}</b><br><small>${esc(p.fichier)} · ${p.titres.length} réservation${p.titres.length>1?'s':''} sur ${new Set(p.T.map(x=>x[0])).size} espaces${deja.has(p.debut+'|'+p.fin)?' · remplace la période déjà importée':''}</small></span></div>`).join('')}</div>
+      ${LI.length?`<h3 style="margin:12px 0 6px;font-size:14px">🔗 Salles de réunion rattachées à leur salon</h3><div class="eqlist">${LI.map(([a,b])=>`<div class="eqrow"><span><small>${esc(a)}</small><br><b>→ ${esc(b)}</b></span></div>`).join('')}</div>`:''}
+      ${dbl.length?`<p class="hint">🔗 Lignes en double dans l'export réunies sur une seule : ${dbl.map(esc).join(', ')}.</p>`:''}
       ${ko.length?`<p class="err">Pas lu : ${ko.map(esc).join(' ; ')}</p>`:''}
       <p class="hint">Le planning sera visible par toute l'équipe dans Planning global › Planning EBMS. Sur les jours déjà importés, le nouvel export remplace l'ancien.</p><div class="err" id="ferr"></div>
       <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="ebgo" onclick="ebSave()">Importer</button></div>`)}
