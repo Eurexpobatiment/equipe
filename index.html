@@ -2888,7 +2888,7 @@ function vProjetDetail(el,p){
     p.dateDebut&&'début '+jj(p.dateDebut),p.dateFin&&'fin prévue '+jj(p.dateFin),esc(pjShare(p)),p.note&&esc(p.note)].filter(Boolean).join(' · ');
   el.innerHTML=`<div class="bar"><button class="btn" onclick="UI.pj.open='';render()">← Projets</button><h2>📊 ${esc(p.titre)}</h2>
       <span class="etat pjst" style="background:${PJ_ST[p.statut]||'#64748b'};color:#fff">${esc(p.statut||'')}</span>${c.hors?'<span class="etat ko">Hors budget</span>':''}${c.surFac?'<span class="etat ko" title="Plus facturé que commandé">Factures &gt; BDC</span>':''}<span class="sp"></span>
-      <button class="btn" onclick="pjFiche('${p.id}')">✏️ Fiche</button></div>
+      <button class="btn" onclick="pjExportUn('${p.id}')">⬇️ Export Excel</button><button class="btn" onclick="pjFiche('${p.id}')">✏️ Fiche</button></div>
     ${infos?`<p class="hint">${infos}</p>`:''}
     <div class="pjdet"><div id="pmsum"></div>
       <div class="pjbox"><h3>Ajouter un devis, un BDC, une facture ou un avoir</h3>
@@ -2949,6 +2949,41 @@ async function pjExport(){
     const wb=XLSX.utils.book_new(), add=(rows,name)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}]);ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.min(48,Math.max(10,k.length+2,...rows.map(r=>String(r[k]??'').length+1)))}));XLSX.utils.book_append_sheet(wb,ws,name)};
     add(pr,'Projets'); add(mv,'Devis BDC factures');
     XLSX.writeFile(wb,`Suivi projets - ${today()}.xlsx`);
+  }catch(e){toast(e.message,1)}
+}
+
+// Export Excel d'un seul projet (bouton dans la page du projet) : synthèse, détail des lignes, récap par entreprise et par TGBT
+async function pjExportUn(id){
+  const p=D.Projets.find(x=>x.id===id); if(!p) return;
+  try{
+    await loadXLSX();
+    const r2=n=>Math.round(n*100)/100, c=pjCalc(p), dt=d=>d?new Date(d+'T00:00:00'):'', sg=m=>m.nature==='Avoir'?-1:1;
+    const M=D.ProjetMvts.filter(m=>m.projetId===id).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    const wb=XLSX.utils.book_new();
+    const fit=(ws,rows)=>{ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.min(50,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').length+1)))}))};
+    const eurFmt=(ws,cols)=>{const R=XLSX.utils.decode_range(ws['!ref']);for(let r=1;r<=R.e.r;r++)cols.forEach(cc=>{const x=ws[XLSX.utils.encode_cell({r,c:cc})];if(x&&x.t==='n')x.z='#,##0.00 "€"'})};
+    // 1. Synthèse
+    const syn=[['Projet',p.titre],['Statut',p.statut||''],['Propriétaire',p.proprio||''],['Partagé avec',p.partage||''],['Entreprise(s)',p.entreprise||''],
+      ['Lignes budgétaires (BDC)',pjLignes(id).join(', ')],['Début',dt(p.dateDebut)],['Fin prévue',dt(p.dateFin)],['Note',p.note||''],['',''],
+      ['Budget HT',p.budget===''?'':r2(c.bud)],['Devis reçus HT',r2(c.dev)],['Engagé (BDC) HT',r2(c.bdc)],['Facturé HT (factures − avoirs)',r2(c.fac)],
+      ['Reste à engager',p.budget===''?'':r2(c.resteEng)],['Reste à payer',r2(c.resteFac)],['% engagé',c.bud?r2(c.pct*100)/100:''],['',''],['Export du',new Date()]];
+    const ws1=XLSX.utils.aoa_to_sheet(syn,{cellDates:true,dateNF:'dd/mm/yyyy'});ws1['!cols']=[{wch:30},{wch:50}];
+    syn.forEach((r,i)=>{const x=ws1[XLSX.utils.encode_cell({r:i,c:1})];if(!x||x.t!=='n')return;x.z=r[0]==='% engagé'?'0.0%':'#,##0.00 "€"'});
+    XLSX.utils.book_append_sheet(wb,ws1,'Synthèse');
+    // 2. Détail des lignes
+    const det=M.map(m=>({'Date':dt(m.date),'Nature':m.nature,'N°':m.numero||'','Entreprise':m.fournisseur||'','Ligne budgétaire':m.ligne||'','TGBT':pjTgbts(m).join(', '),'Libellé':m.libelle||'','Montant HT':r2(num(m.montant)*sg(m)),'Saisi par':m.creePar||m.majPar||''}));
+    const ws2=XLSX.utils.json_to_sheet(det.length?det:[{'Date':'','Nature':'','N°':'','Entreprise':'','Ligne budgétaire':'','TGBT':'','Libellé':'','Montant HT':'','Saisi par':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});
+    fit(ws2,det);eurFmt(ws2,[7]);XLSX.utils.book_append_sheet(wb,ws2,'Devis BDC factures');
+    // 3. Récap par entreprise
+    const recap=key=>{const o={};M.forEach(m=>key(m).forEach(k=>{const e=o[k]||(o[k]={dev:0,bdc:0,fac:0}),v=num(m.montant);
+      if(m.nature==='Devis')e.dev+=v;else if(m.nature==='BDC')e.bdc+=v;else e.fac+=v*sg(m)}));return o};
+    const toRows=(o,lab)=>Object.keys(o).sort(pjTgSort).map(k=>({[lab]:k,'Devis HT':r2(o[k].dev),'Engagé (BDC) HT':r2(o[k].bdc),'Facturé HT':r2(o[k].fac),'Reste à payer':r2(o[k].bdc-o[k].fac)}));
+    const re=toRows(recap(m=>[m.fournisseur||'(sans entreprise)']),'Entreprise');
+    if(re.length){const ws3=XLSX.utils.json_to_sheet(re);fit(ws3,re);eurFmt(ws3,[1,2,3,4]);XLSX.utils.book_append_sheet(wb,ws3,'Par entreprise')}
+    // 4. Récap par TGBT (seulement si des lignes en ont)
+    const rt=toRows(recap(m=>pjTgbts(m)),'TGBT');
+    if(rt.length){const ws4=XLSX.utils.json_to_sheet(rt);fit(ws4,rt);eurFmt(ws4,[1,2,3,4]);XLSX.utils.book_append_sheet(wb,ws4,'Par TGBT')}
+    XLSX.writeFile(wb,`Projet - ${String(p.titre||'sans titre').replace(/[\\/:*?"<>|]/g,' ').slice(0,60)} - ${today()}.xlsx`);
   }catch(e){toast(e.message,1)}
 }
 
