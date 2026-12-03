@@ -2871,7 +2871,7 @@ function vProjets(el){
 const pjVal=o=>o.budget!==''&&!isPureNum(o.budget)?'Budget : saisis un nombre (ex. 15000 ou 1 234,56)':'';
 function pjNew(){openForm('Projets',{},'Nouveau projet',{validate:pjVal,extra:'<p class="hint">Une fois le projet enregistré, tu pourras y saisir devis, BDC, factures et avoirs.</p>',onSaved:r=>pjOpen(r.id)})}
 // Clic sur un projet : il s'ouvre directement sur ses devis, BDC, factures et avoirs (comme un benchmark) ; la fiche reste accessible par « ✏️ Fiche »
-const PM_IDS=['pm_date','pm_nat','pm_num','pm_fou','pm_lig','pm_tgbt','pm_mt','pm_lib'];
+const PM_IDS=['pm_date','pm_nat','pm_num','pm_fou','pm_lig','pm_mt','pm_lib'];
 function pjOpen(id){(UI.pj||(UI.pj={f:'actifs',q:'',w:'tous'})).open=id;UI.pjEd='';UI.pjVu='';UI.pjTg='';render();window.scrollTo(0,0)}
 function pjFiche(id){
   const p=D.Projets.find(x=>x.id===id); if(!p) return;
@@ -2894,7 +2894,7 @@ function vProjetDetail(el,p){
       <div class="pjbox"><h3>Ajouter un devis, un BDC, une facture ou un avoir</h3>
         <div class="mvadd"><input type="date" id="pm_date" value="${today()}"><select id="pm_nat">${NAT_PJ.map(n=>`<option ${n==='BDC'?'selected':''}>${n}</option>`).join('')}</select>
           <input id="pm_num" placeholder="N° devis / BDC / facture"><input id="pm_fou" list="dl-presta" placeholder="Entreprise" value="${esc(p.entreprise||'')}">
-          <input id="pm_lig" list="dl-codes" placeholder="Ligne budgétaire du BDC"><input id="pm_tgbt" list="dl-pjtgbt" placeholder="TGBT (ex. 5.2 · plusieurs : 2.1, 213)" title="TGBT concerné(s) par cette ligne, séparés par des virgules"><datalist id="dl-pjtgbt">${[...new Set(D.ProjetMvts.filter(m=>m.projetId===p.id).flatMap(pjTgbts))].sort(pjTgSort).map(v=>`<option value="${esc(v)}">`).join('')}</datalist><input id="pm_mt" inputmode="decimal" placeholder="Montant HT €"><input id="pm_lib" class="wide" placeholder="Libellé (facultatif)"><button class="btn" id="pm_cancel" hidden onclick="pjMvReset()">Annuler la modification</button><button class="btn pri" id="pm_add">Ajouter</button></div></div>
+          <input id="pm_lig" list="dl-codes" placeholder="Ligne budgétaire du BDC"><input id="pm_mt" inputmode="decimal" placeholder="Montant HT €"><input id="pm_lib" class="wide" placeholder="Libellé (facultatif)"><button class="btn" id="pm_cancel" hidden onclick="pjMvReset()">Annuler la modification</button><button class="btn pri" id="pm_add">Ajouter</button></div></div>
       <div class="pjbox"><h3>Devis, BDC, factures et avoirs</h3><div id="pmlist"></div></div></div>`;
   hallsDatalist(); budgetDatalists();
   if(keep){PM_IDS.forEach(k=>$('#'+k).value=keep[k]); if(UI.pjEd){$('#pm_add').textContent='Enregistrer la modification';$('#pm_cancel').hidden=false}}
@@ -2917,13 +2917,13 @@ function pjMvEdit(mid){
   const m=D.ProjetMvts.find(x=>x.id===mid); if(!m||!$('#pm_add')) return;
   UI.pjEd=mid;
   $('#pm_date').value=m.date||today(); $('#pm_nat').value=m.nature; $('#pm_num').value=m.numero||''; $('#pm_fou').value=m.fournisseur||'';
-  $('#pm_lig').value=m.ligne||''; $('#pm_tgbt').value=m.tgbt||pjTgbts(m).join(', '); $('#pm_mt').value=String(m.montant||'').replace('.',','); $('#pm_lib').value=m.libelle||''; pjLg();
+  $('#pm_lig').value=m.ligne||''; $('#pm_mt').value=String(m.montant||'').replace('.',','); $('#pm_lib').value=m.libelle||''; pjLg();
   $('#pm_add').textContent='Enregistrer la modification'; $('#pm_cancel').hidden=false;
   pjMvRender(m.projetId); $('#pm_mt').scrollIntoView({block:'center',behavior:'smooth'}); $('#pm_mt').focus();
 }
 function pjMvReset(){
   const mid=UI.pjEd, m=D.ProjetMvts.find(x=>x.id===mid); UI.pjEd='';
-  ['pm_num','pm_mt','pm_lib','pm_lig','pm_tgbt'].forEach(k=>$('#'+k).value=''); $('#pm_date').value=today();
+  ['pm_num','pm_mt','pm_lib','pm_lig'].forEach(k=>$('#'+k).value=''); $('#pm_date').value=today();
   const p=m&&D.Projets.find(x=>x.id===m.projetId); if(p)$('#pm_fou').value=p.entreprise||'';
   $('#pm_add').textContent='Ajouter'; $('#pm_cancel').hidden=true; if(m)pjMvRender(m.projetId);
 }
@@ -2931,8 +2931,8 @@ async function pjMvAdd(id){
   const mt=$('#pm_mt').value.trim(); if(!isPureNum(mt)) return toast('Montant : saisis un nombre (ex. 1 234,56)',1);
   const b=$('#pm_add'), done=setBusy(b,'…');
   const ed=UI.pjEd;
-  try{await saveItem('ProjetMvts',{...(ed?{id:ed}:{}),projetId:id,date:$('#pm_date').value||today(),nature:$('#pm_nat').value,numero:$('#pm_num').value.trim(),fournisseur:$('#pm_fou').value.trim(),ligne:$('#pm_lig').value.trim(),tgbt:$('#pm_tgbt').value.trim(),montant:mt,libelle:$('#pm_lib').value.trim()});
-    done(); if(ed){pjMvReset();toast('Modifié ✓')}else{['pm_num','pm_mt','pm_lib','pm_lig','pm_tgbt'].forEach(k=>$('#'+k).value='');toast('Ajouté ✓')}}catch(e){done();toast(e.message,1)}
+  try{await saveItem('ProjetMvts',{...(ed?{id:ed}:{}),projetId:id,date:$('#pm_date').value||today(),nature:$('#pm_nat').value,numero:$('#pm_num').value.trim(),fournisseur:$('#pm_fou').value.trim(),ligne:$('#pm_lig').value.trim(),tgbt:ed?((D.ProjetMvts.find(x=>x.id===ed)||{}).tgbt||''):'',montant:mt,libelle:$('#pm_lib').value.trim()});
+    done(); if(ed){pjMvReset();toast('Modifié ✓')}else{['pm_num','pm_mt','pm_lib','pm_lig'].forEach(k=>$('#'+k).value='');toast('Ajouté ✓')}}catch(e){done();toast(e.message,1)}
   pjMvRender(id);
 }
 async function pjMvDel(mid,id,btn){
