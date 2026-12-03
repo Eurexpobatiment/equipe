@@ -2939,51 +2939,142 @@ async function pjMvDel(mid,id,btn){
   if(!btn.classList.contains('arm')){btn.classList.add('arm');btn.textContent='Confirmer';return}
   btn.disabled=true; try{await delItem('ProjetMvts',mid);if(UI.pjEd===mid)pjMvReset()}catch(e){toast(e.message,1)} pjMvRender(id);
 }
+/* Exports Excel du Suivi projets (ExcelJS) : en-tête avec logo, tableaux bleu nuit zébrés, natures en couleur, totaux qui suivent les filtres */
+const PJ_NATC={Devis:'#3A6EA5',BDC:'#E09A2B',Facture:'#2A9D5C',Avoir:'#C0392B'};
+async function pjXl(){
+  await loadExcelJS();
+  const wb=new ExcelJS.Workbook(), F='Calibri', NAVY='#0F2A4A', GRIS='#64748B';
+  wb.creator='Équipe Bâtiment · Eurexpo';wb.created=new Date();
+  const A=h=>'FF'+String(h||GRIS).replace('#','').toUpperCase(), fill=h=>({type:'pattern',pattern:'solid',fgColor:{argb:A(h)}});
+  const tint=(h,k)=>{const n=parseInt(String(h).replace('#',''),16),m=x=>Math.round(x+(255-x)*k).toString(16).padStart(2,'0');return '#'+m(n>>16)+m((n>>8)&255)+m(n&255)};
+  const hair={style:'hair',color:{argb:'FFD0D5DD'}}, thin={style:'thin',color:{argb:'FFCBD2DC'}}, nav={style:'medium',color:{argb:A(NAVY)}};
+  const EUR='#,##0.00 "€";[Red]-#,##0.00 "€";"–"', DATE='dd/mm/yyyy';
+  const dt=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null};
+  const lg=await bmImg('logo.png'), logo=lg?wb.addImage({base64:lg.data,extension:'png'}):null;
+  const L=n=>String.fromCharCode(64+n);
+  // feuille avec en-tête : logo, titre, sous-titre, filet rouge GL events
+  function sheet(name,title,sub,widths,o={}){
+    const ws=wb.addWorksheet(name,{views:[{showGridLines:false,...(o.freeze?{state:'frozen',ySplit:o.freeze}:{})}],
+      pageSetup:{orientation:o.land?'landscape':'portrait',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.35,right:.35,top:.5,bottom:.5,header:.25,footer:.25},...(o.freeze?{printTitlesRow:`${o.freeze}:${o.freeze}`}:{})},
+      headerFooter:{oddFooter:`&L&8&K64748B${title.replace(/&/g,'&&')}&R&8&K64748BPage &P / &N`}});
+    ws.columns=widths.map(w=>({width:w}));
+    ws.getRow(1).height=34;if(logo!=null)ws.addImage(logo,{tl:{col:.15,row:.25},ext:{width:200,height:200*lg.r}});
+    const n=widths.length, t=ws.getCell(2,1);ws.mergeCells(2,1,2,n);t.value=title;t.font={name:F,size:18,bold:true,color:{argb:A(NAVY)}};t.alignment={vertical:'middle'};ws.getRow(2).height=30;
+    const s=ws.getCell(3,1);ws.mergeCells(3,1,3,n);s.value=sub;s.font={name:F,size:9,italic:true,color:{argb:A(GRIS)}};
+    for(let c=1;c<=n;c++)ws.getCell(3,c).border={bottom:{style:'medium',color:{argb:'FFE2001A'}}};
+    ws.getRow(4).height=10;
+    return ws}
+  // titre de section
+  function section(ws,r,txt,n){const x=ws.getCell(r,1);x.value=txt.toUpperCase();x.font={name:F,size:10,bold:true,color:{argb:A(NAVY)}};
+    for(let c=1;c<=n;c++)ws.getCell(r,c).border={bottom:{style:'thin',color:{argb:A(NAVY)}}};ws.getRow(r).height=20;return r+1}
+  // tableau : cols = [{h, fmt:'eur'|'date'|'pct', tot:true, b, pill:row=>couleur, fc:row=>couleur, wrap}]
+  function table(ws,r0,cols,rows,o={}){
+    cols.forEach((c,i)=>{const x=ws.getCell(r0,i+1);x.value=c.h;x.font={name:F,size:10,bold:true,color:{argb:'FFFFFFFF'}};x.fill=fill(NAVY);
+      x.alignment={horizontal:c.fmt==='eur'||c.fmt==='pct'?'right':c.fmt==='date'||c.pill?'center':'left',vertical:'middle',wrapText:true,indent:c.fmt==='date'||c.pill?0:1}});
+    ws.getRow(r0).height=24;
+    if(!rows.length){const x=ws.getCell(r0+1,1);ws.mergeCells(r0+1,1,r0+1,cols.length);x.value=o.vide||'Aucune ligne';x.font={name:F,size:10,italic:true,color:{argb:A(GRIS)}};x.alignment={horizontal:'center'};return r0+3}
+    rows.forEach((rw,j)=>{const r=r0+1+j,z=j%2?'#F4F6F9':'#FFFFFF';ws.getRow(r).height=o.h||19;
+      cols.forEach((c,i)=>{const x=ws.getCell(r,i+1),v=rw[i],pc=c.pill&&c.pill(rw);x.value=v===''||v==null?null:v;
+        x.font={name:F,size:10,bold:!!(c.b||pc),color:{argb:A(pc||(c.fc&&c.fc(rw))||'#1F2937')}};
+        x.fill=fill(pc?tint(pc,.82):z);
+        x.alignment={horizontal:c.fmt==='eur'||c.fmt==='pct'?'right':c.fmt==='date'||pc?'center':'left',vertical:'middle',wrapText:!!c.wrap,indent:c.fmt==='date'||pc?0:1};
+        x.border={bottom:hair};
+        if(c.fmt==='eur')x.numFmt=EUR;else if(c.fmt==='date')x.numFmt=DATE;else if(c.fmt==='pct')x.numFmt='0%'})});
+    const rl=r0+rows.length, rt=rl+1;
+    if(cols.some(c=>c.tot)){ws.getRow(rt).height=22;
+      cols.forEach((c,i)=>{const x=ws.getCell(rt,i+1),col=L(i+1);x.fill=fill('#E8EDF4');x.border={top:nav};x.font={name:F,size:10,bold:true,color:{argb:A(NAVY)}};
+        x.alignment={horizontal:c.fmt==='eur'?'right':'left',vertical:'middle',indent:1};
+        if(i===0)x.value=o.totLab||'Total';
+        else if(c.tot){x.value={formula:`SUBTOTAL(109,${col}${r0+1}:${col}${rl})`,result:rows.reduce((s,rw)=>s+(+rw[i]||0),0)};x.numFmt=EUR}})}
+    if(o.filter)ws.autoFilter={from:{row:r0,column:1},to:{row:rl,column:cols.length}};
+    return rt+2}
+  async function save(nom){const buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download=nom.replace(/[\\/:*?"<>|]/g,' ')+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+  return {wb,F,A,fill,tint,thin,hair,EUR,DATE,dt,NAVY,GRIS,sheet,section,table,save}
+}
+const pjSgn=m=>m.nature==='Avoir'?-1:1;
+const pjMvCols=(X,proj)=>[...(proj?[{h:'Projet',b:1}]:[]),{h:'Date',fmt:'date'},{h:'Nature',pill:rw=>PJ_NATC[rw[proj?2:1]]},{h:'N°'},{h:'Entreprise'},{h:'Ligne budgétaire',wrap:1},{h:'Libellé',wrap:1},{h:'Montant HT',fmt:'eur'},{h:'Saisi par',fc:()=>X.GRIS}];
+const pjMvRow=(X,m,proj)=>[...(proj?[proj]:[]),X.dt(m.date),m.nature,m.numero||'',m.fournisseur||'',m.ligne||'',m.libelle||'',Math.round(num(m.montant)*pjSgn(m)*100)/100,m.creePar||m.majPar||''];
+
+// Export Excel de tous mes projets (bouton de la liste)
 async function pjExport(){
-  try{
-    if(!window.XLSX){toast('Préparation du fichier…');await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=res;s.onerror=()=>rej(new Error('Export indisponible (pas de connexion ?)'));document.head.appendChild(s)})}
-    const r2=n=>Math.round(n*100)/100, P=pjMine(), byId=Object.fromEntries(P.map(p=>[p.id,p]));
-    const pr=P.map(p=>{const c=pjCalc(p);return {'Projet':p.titre,'Propriétaire':p.proprio,'Partagé avec':p.partage||'','Statut':p.statut,'Entreprise(s)':p.entreprise,'Lignes budgétaires (BDC)':pjLignes(p.id).join(', '),'Début':p.dateDebut,'Fin prévue':p.dateFin,
-      'Budget HT':p.budget===''?'':r2(c.bud),'Devis HT':r2(c.dev),'Engagé (BDC) HT':r2(c.bdc),'Facturé HT':r2(c.fac),'Reste à engager':p.budget===''?'':r2(c.resteEng),'Reste à payer':r2(c.resteFac),'% engagé':c.bud?r2(c.pct*100):'','Note':p.note}});
-    const mv=D.ProjetMvts.filter(m=>byId[m.projetId]).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(m=>({'Date':m.date,'Projet':byId[m.projetId].titre,'Nature':m.nature,'N°':m.numero,'Entreprise':m.fournisseur,'Ligne budgétaire':m.ligne,'TGBT':pjTgbts(m).join(', '),'Libellé':m.libelle,'Montant HT':r2(num(m.montant)*(m.nature==='Avoir'?-1:1))}));
-    const wb=XLSX.utils.book_new(), add=(rows,name)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}]);ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.min(48,Math.max(10,k.length+2,...rows.map(r=>String(r[k]??'').length+1)))}));XLSX.utils.book_append_sheet(wb,ws,name)};
-    add(pr,'Projets'); add(mv,'Devis BDC factures');
-    XLSX.writeFile(wb,`Suivi projets - ${today()}.xlsx`);
+  try{const X=await pjXl(), P=pjMine(), byId=Object.fromEntries(P.map(p=>[p.id,p])), t=today(), r2=n=>Math.round(n*100)/100;
+    const sub=`Suivi financier de projets · Eurexpo Lyon · Service Bâtiment · export du ${fD(t,{day:'numeric',month:'long',year:'numeric'})}`;
+    const ws=X.sheet('Projets','Suivi financier de projets',sub,[34,13,16,24,14,14,14,14,14,9,30],{land:1});
+    const rows=P.slice().sort((a,b)=>(a.titre||'').localeCompare(b.titre||'','fr')).map(p=>{const c=pjCalc(p);
+      return [p.titre,p.statut||'',p.proprio||'',p.entreprise||'',p.budget===''?'':r2(c.bud),r2(c.bdc),r2(c.fac),p.budget===''?'':r2(c.resteEng),r2(c.resteFac),c.bud?c.pct:'',pjLignes(p.id).join(', ')]});
+    X.table(ws,5,[{h:'Projet',b:1,wrap:1},{h:'Statut',pill:rw=>PJ_ST[rw[1]]},{h:'Propriétaire'},{h:'Entreprise(s)',wrap:1},{h:'Budget HT',fmt:'eur',tot:1},{h:'Engagé (BDC)',fmt:'eur',tot:1},{h:'Facturé',fmt:'eur',tot:1},{h:'Reste à engager',fmt:'eur',tot:1},{h:'Reste à payer',fmt:'eur',tot:1},
+      {h:'% engagé',fmt:'pct',fc:rw=>rw[9]>1?'#C0392B':rw[9]>.9?'#E09A2B':'#2A9D5C'},{h:'Lignes budgétaires',wrap:1}],rows,{filter:1,h:30,totLab:`Total (${rows.length} projet${rows.length>1?'s':''})`});
+    ws.views=[{state:'frozen',ySplit:5,showGridLines:false}];
+    const w2=X.sheet('Devis BDC factures','Devis, BDC, factures et avoirs',sub,[30,12,11,14,18,28,40,15,12],{land:1,freeze:5});
+    const mv=D.ProjetMvts.filter(m=>byId[m.projetId]).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(m=>pjMvRow(X,m,byId[m.projetId].titre));
+    X.table(w2,5,pjMvCols(X,1),mv,{filter:1});
+    await X.save(`Suivi projets - ${t}`);
   }catch(e){toast(e.message,1)}
 }
 
-// Export Excel d'un seul projet (bouton dans la page du projet) : synthèse, détail des lignes, récap par entreprise et par TGBT
+// Export Excel d'un seul projet (bouton dans la page du projet) : synthèse (tuiles, jauge, répartitions) + détail des lignes
 async function pjExportUn(id){
   const p=D.Projets.find(x=>x.id===id); if(!p) return;
-  try{
-    await loadXLSX();
-    const r2=n=>Math.round(n*100)/100, c=pjCalc(p), dt=d=>d?new Date(d+'T00:00:00'):'', sg=m=>m.nature==='Avoir'?-1:1;
+  try{const X=await pjXl(), {F,A,fill,tint,EUR}=X, c=pjCalc(p), t=today(), r2=n=>Math.round(n*100)/100;
     const M=D.ProjetMvts.filter(m=>m.projetId===id).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-    const wb=XLSX.utils.book_new();
-    const fit=(ws,rows)=>{ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.min(50,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').length+1)))}))};
-    const eurFmt=(ws,cols)=>{const R=XLSX.utils.decode_range(ws['!ref']);for(let r=1;r<=R.e.r;r++)cols.forEach(cc=>{const x=ws[XLSX.utils.encode_cell({r,c:cc})];if(x&&x.t==='n')x.z='#,##0.00 "€"'})};
-    // 1. Synthèse
-    const syn=[['Projet',p.titre],['Statut',p.statut||''],['Propriétaire',p.proprio||''],['Partagé avec',p.partage||''],['Entreprise(s)',p.entreprise||''],
-      ['Lignes budgétaires (BDC)',pjLignes(id).join(', ')],['Début',dt(p.dateDebut)],['Fin prévue',dt(p.dateFin)],['Note',p.note||''],['',''],
-      ['Budget HT',p.budget===''?'':r2(c.bud)],['Devis reçus HT',r2(c.dev)],['Engagé (BDC) HT',r2(c.bdc)],['Facturé HT (factures − avoirs)',r2(c.fac)],
-      ['Reste à engager',p.budget===''?'':r2(c.resteEng)],['Reste à payer',r2(c.resteFac)],['% engagé',c.bud?r2(c.pct*100)/100:''],['',''],['Export du',new Date()]];
-    const ws1=XLSX.utils.aoa_to_sheet(syn,{cellDates:true,dateNF:'dd/mm/yyyy'});ws1['!cols']=[{wch:30},{wch:50}];
-    syn.forEach((r,i)=>{const x=ws1[XLSX.utils.encode_cell({r:i,c:1})];if(!x||x.t!=='n')return;x.z=r[0]==='% engagé'?'0.0%':'#,##0.00 "€"'});
-    XLSX.utils.book_append_sheet(wb,ws1,'Synthèse');
-    // 2. Détail des lignes
-    const det=M.map(m=>({'Date':dt(m.date),'Nature':m.nature,'N°':m.numero||'','Entreprise':m.fournisseur||'','Ligne budgétaire':m.ligne||'','TGBT':pjTgbts(m).join(', '),'Libellé':m.libelle||'','Montant HT':r2(num(m.montant)*sg(m)),'Saisi par':m.creePar||m.majPar||''}));
-    const ws2=XLSX.utils.json_to_sheet(det.length?det:[{'Date':'','Nature':'','N°':'','Entreprise':'','Ligne budgétaire':'','TGBT':'','Libellé':'','Montant HT':'','Saisi par':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});
-    fit(ws2,det);eurFmt(ws2,[7]);XLSX.utils.book_append_sheet(wb,ws2,'Devis BDC factures');
-    // 3. Récap par entreprise
-    const recap=key=>{const o={};M.forEach(m=>key(m).forEach(k=>{const e=o[k]||(o[k]={dev:0,bdc:0,fac:0}),v=num(m.montant);
-      if(m.nature==='Devis')e.dev+=v;else if(m.nature==='BDC')e.bdc+=v;else e.fac+=v*sg(m)}));return o};
-    const toRows=(o,lab)=>Object.keys(o).sort(pjTgSort).map(k=>({[lab]:k,'Devis HT':r2(o[k].dev),'Engagé (BDC) HT':r2(o[k].bdc),'Facturé HT':r2(o[k].fac),'Reste à payer':r2(o[k].bdc-o[k].fac)}));
-    const re=toRows(recap(m=>[m.fournisseur||'(sans entreprise)']),'Entreprise');
-    if(re.length){const ws3=XLSX.utils.json_to_sheet(re);fit(ws3,re);eurFmt(ws3,[1,2,3,4]);XLSX.utils.book_append_sheet(wb,ws3,'Par entreprise')}
-    // 4. Récap par TGBT (seulement si des lignes en ont)
-    const rt=toRows(recap(m=>pjTgbts(m)),'TGBT');
-    if(rt.length){const ws4=XLSX.utils.json_to_sheet(rt);fit(ws4,rt);eurFmt(ws4,[1,2,3,4]);XLSX.utils.book_append_sheet(wb,ws4,'Par TGBT')}
-    XLSX.writeFile(wb,`Projet - ${String(p.titre||'sans titre').replace(/[\\/:*?"<>|]/g,' ').slice(0,60)} - ${today()}.xlsx`);
+    const sub=`Suivi financier de projet · Eurexpo Lyon · Service Bâtiment · export du ${fD(t,{day:'numeric',month:'long',year:'numeric'})}`;
+    const ws=X.sheet('Synthèse',p.titre||'Projet',sub,[22,18,18,18,18,18]);
+    // fiche du projet
+    let r=X.section(ws,5,'Fiche du projet',6);
+    const fd=d=>d?fD(d,{day:'numeric',month:'long',year:'numeric'}):'–';
+    const info=[['Statut',p.statut||'–'],['Propriétaire',p.proprio||'–'],['Partagé avec',espList(p.partage).join(', ')||'–'],['Entreprise(s)',p.entreprise||'–'],
+      ['Lignes budgétaires',pjLignes(id).join('\n')||'–'],['Période',`${fd(p.dateDebut)}  →  ${fd(p.dateFin)}`],...(p.note?[['Note',p.note]]:[])];
+    info.forEach(([k,v])=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);ws.mergeCells(r,2,r,6);a.value=k;b.value=v;
+      a.font={name:F,size:10,bold:true,color:{argb:A(X.GRIS)}};a.alignment={vertical:'top',indent:1};
+      b.font={name:F,size:10,bold:k==='Statut',color:{argb:A(k==='Statut'?(PJ_ST[p.statut]||'#1F2937'):'#1F2937')}};b.alignment={vertical:'top',wrapText:true};
+      const nl=String(v).split('\n').length, lng=Math.ceil(String(v).length/95);ws.getRow(r).height=Math.max(18,15*Math.max(nl,lng)+3);
+      [a,b].forEach(x=>x.border={bottom:X.hair});r++});
+    // tuiles chiffres clés (3 par ligne, 2 colonnes chacune)
+    r=X.section(ws,r+1,'Chiffres clés (HT)',6);
+    const tiles=[['Budget',p.budget===''?null:r2(c.bud),'#0F2A4A'],['Devis reçus',r2(c.dev),PJ_NATC.Devis],['Engagé (BDC)',r2(c.bdc),PJ_NATC.BDC],
+      ['Facturé',r2(c.fac),PJ_NATC.Facture],['Reste à engager',p.budget===''?null:r2(c.resteEng),c.resteEng<0?'#C0392B':'#0F2A4A'],['Reste à payer',r2(c.resteFac),'#0F2A4A']];
+    for(let k=0;k<tiles.length;k+=3){const rl=r+1;
+      tiles.slice(k,k+3).forEach(([lab,v,col],j)=>{const c0=1+j*2;ws.mergeCells(r,c0,r,c0+1);ws.mergeCells(rl,c0,rl,c0+1);
+        const a=ws.getCell(r,c0),b=ws.getCell(rl,c0);a.value=lab.toUpperCase();b.value=v==null?'–':v;
+        a.font={name:F,size:8,bold:true,color:{argb:A(X.GRIS)}};b.font={name:F,size:17,bold:true,color:{argb:A(col)}};b.numFmt=EUR;
+        a.alignment={indent:1,vertical:'bottom'};b.alignment={indent:1,vertical:'middle',horizontal:'left'};
+        [c0,c0+1].forEach(cc=>{const bg=tint(col,.92);ws.getCell(r,cc).fill=fill(bg);ws.getCell(rl,cc).fill=fill(bg);
+          ws.getCell(r,cc).border={top:{style:'thick',color:{argb:A(col)}},left:cc===c0?{style:'thin',color:{argb:'FFFFFFFF'}}:undefined};
+          ws.getCell(rl,cc).border={left:cc===c0?{style:'thin',color:{argb:'FFFFFFFF'}}:undefined}})});
+      ws.getRow(r).height=20;ws.getRow(rl).height=32;r+=3}
+    // jauge engagé / budget et facturé / budget
+    if(c.bud){r=X.section(ws,r,'Avancement financier',6);
+      [['Engagé / budget',c.pct],['Facturé / budget',c.pctFac]].forEach(([lab,pc])=>{const N=40,on=Math.max(0,Math.min(N,Math.round(pc*N))),col=pc>1?'#C0392B':pc>.9?'#E09A2B':'#2A9D5C';
+        const a=ws.getCell(r,1),b=ws.getCell(r,2),v=ws.getCell(r,6);ws.mergeCells(r,2,r,5);a.value=lab;a.font={name:F,size:10,bold:true,color:{argb:A(X.GRIS)}};a.alignment={indent:1,vertical:'middle'};
+        b.value={richText:[{text:'█'.repeat(on),font:{name:F,size:12,color:{argb:A(col)}}},{text:'█'.repeat(N-on),font:{name:F,size:12,color:{argb:'FFE3E7ED'}}}]};b.alignment={vertical:'middle',shrinkToFit:true};
+        v.value=isFinite(pc)?pc:null;v.numFmt='0%';v.font={name:F,size:13,bold:true,color:{argb:A(col)}};v.alignment={horizontal:'right',vertical:'middle'};ws.getRow(r).height=22;r++});
+      if(c.hors||c.surFac){const x=ws.getCell(r,1);ws.mergeCells(r,1,r,6);x.value=c.hors?'⚠️ Budget dépassé':'⚠️ Facturé supérieur à l\'engagé';x.font={name:F,size:10,bold:true,color:{argb:'FFC0392B'}};x.alignment={indent:1};r++}
+      r++}
+    // répartitions
+    const recap=key=>{const o={};M.forEach(m=>{const k=key(m),e=o[k]||(o[k]={dev:0,bdc:0,fac:0}),v=num(m.montant);
+      if(m.nature==='Devis')e.dev+=v;else if(m.nature==='BDC')e.bdc+=v;else e.fac+=v*pjSgn(m)});return o};
+    const rc=(o,dev)=>Object.keys(o).sort((a,b)=>o[b].bdc-o[a].bdc||a.localeCompare(b,'fr')).map(k=>[k,...(dev?[r2(o[k].dev)]:[]),r2(o[k].bdc),r2(o[k].fac),r2(o[k].bdc-o[k].fac)]);
+    const lb=rc(recap(m=>m.ligne||'(sans ligne)')).filter(x=>x[1]||x[2]);
+    if(lb.length){r=X.section(ws,r,'Répartition par ligne budgétaire',6);
+      lb.forEach(x=>x.splice(1,0,null));
+      const cols=[{h:'Ligne budgétaire',b:1},{h:''},{h:'Engagé (BDC)',fmt:'eur',tot:1},{h:'Facturé',fmt:'eur',tot:1},{h:'Reste à payer',fmt:'eur',tot:1},{h:''}];
+      const r0=r;r=X.table(ws,r,cols,lb.map(x=>[...x,null]));for(let k=r0;k<r-1;k++)ws.mergeCells(k,1,k,2)}
+    const en=rc(recap(m=>m.fournisseur||'(sans entreprise)'),1);
+    if(en.length){r=X.section(ws,r,'Répartition par entreprise',6);
+      const r0=r;r=X.table(ws,r,[{h:'Entreprise',b:1},{h:''},{h:'Devis reçus',fmt:'eur',tot:1},{h:'Engagé (BDC)',fmt:'eur',tot:1},{h:'Facturé',fmt:'eur',tot:1},{h:'Reste à payer',fmt:'eur',tot:1}],en.map(x=>[x[0],null,...x.slice(1)]));
+      for(let k=r0;k<r-1;k++)ws.mergeCells(k,1,k,2)}
+    // détail des lignes
+    const w2=X.sheet('Détail',`${p.titre||'Projet'} · devis, BDC, factures et avoirs`,sub,[12,11,14,18,28,44,15,12],{land:1,freeze:5});
+    let r2b=X.table(w2,5,pjMvCols(X),M.map(m=>pjMvRow(X,m)),{filter:1,vide:'Aucun devis, BDC ni facture saisi'});
+    if(M.length){r2b=X.section(w2,r2b,'Totaux par nature',8);
+      NAT_PJ.forEach(n=>{const L=M.filter(m=>m.nature===n);if(!L.length)return;const a=w2.getCell(r2b,2),b=w2.getCell(r2b,7),q=w2.getCell(r2b,3);
+        a.value=n;a.font={name:F,size:10,bold:true,color:{argb:A(PJ_NATC[n])}};a.fill=fill(tint(PJ_NATC[n],.82));a.alignment={horizontal:'center'};
+        q.value=`${L.length} ligne${L.length>1?'s':''}`;q.font={name:F,size:9,color:{argb:A(X.GRIS)}};q.alignment={indent:1};
+        b.value={formula:`SUMIF(B6:B${5+M.length},"${n}",G6:G${5+M.length})`,result:r2(L.reduce((s,m)=>s+num(m.montant)*pjSgn(m),0))};b.numFmt=EUR;b.font={name:F,size:10,bold:true};
+        w2.getRow(r2b).height=19;r2b++})}
+    await X.save(`Projet - ${String(p.titre||'sans titre').slice(0,60)} - ${t}`);
   }catch(e){toast(e.message,1)}
 }
 
