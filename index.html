@@ -461,6 +461,7 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .clpret .clnum{white-space:normal;overflow-wrap:anywhere}.clpret .clact{white-space:nowrap;text-align:right}.clpret .clact .clrd{min-width:96px;justify-content:center;text-align:center}
 @media(max-width:700px){.clpret{table-layout:auto}.clpret col{width:auto!important}.clpret .clact{white-space:normal}.clpret .clact .btn{margin:2px 0}}
 .clnum{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap}
+.clinv{white-space:normal;overflow-wrap:anywhere;min-width:90px;max-width:220px}
 .clcard .acts{margin-top:8px}
 .cltbl tr.clko td{background:#fde4e5}
 .clin{border:1px solid #d5d9e2;border-radius:6px;padding:5px 7px;font-size:14px;max-width:100%}
@@ -4289,7 +4290,7 @@ function clVueInv(el){
       <label class="chk"><input type="checkbox" ${st.ip?'checked':''} onchange="UI.cl.ip=this.checked;render()"> En prêt seulement</label>
       <span class="sp"></span><button class="btn" onclick="clImpListe()" title="Ajouter une liste de clefs depuis Excel (ex. armoire du PC sécurité)">⬇️ Importer une liste</button><button class="btn pri" onclick="clNewClef()">+ Clef</button></div>
     <div class="tblwrap"><table class="btbl"><thead><tr><th>Armoire</th><th>Espace</th><th>Accès / local</th><th>N° de clef</th><th class="c">En armoire</th><th class="c">En prêt</th><th class="c">Dispo</th><th class="c">Archivées</th><th>Commentaire</th><th class="c" title="Cylindre posé sur le plan des clefs">Plan</th></tr></thead>
-      <tbody>${L.slice(0,600).map(c=>{const p=E[c.id]||0,d=(+c.stock||0)-p;return `<tr onclick="clEditClef('${c.id}')"><td>${clTag(c)}</td><td>${esc(c.espace)}</td><td>${c.acces?`<b>${esc(c.acces)}</b>`:'<span class="hint">(sans désignation)</span>'}</td><td class="clnum">${esc(c.numero)}${c.crochet?`<small class="hint" style="display:block;margin:0;font-family:system-ui">crochet n° ${esc(c.crochet)}</small>`:''}</td>
+      <tbody>${L.slice(0,600).map(c=>{const p=E[c.id]||0,d=(+c.stock||0)-p;return `<tr onclick="clEditClef('${c.id}')"><td>${clTag(c)}</td><td>${esc(c.espace)}</td><td>${c.acces?`<b>${esc(c.acces)}</b>`:'<span class="hint">(sans désignation)</span>'}</td><td class="clnum clinv">${esc(c.numero)}${c.crochet?`<small class="hint" style="display:block;margin:0;font-family:system-ui">crochet n° ${esc(c.crochet)}</small>`:''}</td>
         <td class="c">${+c.stock||''}</td><td class="c">${p||''}</td><td class="c ${d<0?'negt':''}"><b>${d}</b></td><td class="c">${+c.reserve||''}</td><td><small>${esc(c.commentaire||'')}</small></td>
         <td class="c">${c.numero?(PL[clK(c.numero)]?`<button class="btn sm" title="Voir sur le plan" onclick="event.stopPropagation();clpGo('${esc(String(c.numero)).replace(/'/g,"\\'")}')">📍</button>`:`<button class="btn sm" style="opacity:.45" title="Pas encore posé : le poser sur le plan" onclick="event.stopPropagation();clpGo('${esc(String(c.numero)).replace(/'/g,"\\'")}')">＋</button>`):''}</td></tr>`}).join('')
         ||'<tr><td colspan="10" class="empty">Aucun résultat.</td></tr>'}</tbody></table></div>
