@@ -19,7 +19,7 @@ async function acJeton() {
   if (!acInst) return '';
   try { const r = await Promise.race([AC.getToken(acInst, false), new Promise(ok => setTimeout(() => ok(null), 4000))]); return (r && r.token) || ''; } catch (e) { return ''; }
 }
-import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=20';
+import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=21';
 
 let app, auth, db, st, CFG;
 let me = '', meEmail = '', meAcc = null;
@@ -155,6 +155,7 @@ export function start(D, onChange, onErr) {
       if (name === 'Documents') globalThis.DOCS_ERR = '';
       if (name === 'Projets') globalThis.PROJ_ERR = '';
       if (name === 'Benchmarks') globalThis.BENCH_ERR = '';
+      if (name === 'Desp') globalThis.DESP_ERR = '';
       merge(name);
       if (first) { first = false; pending--; }
       if (!done && pending === 0) done = true;
@@ -166,6 +167,7 @@ export function start(D, onChange, onErr) {
       if (auth.currentUser && !auth.currentUser.isAnonymous) setTimeout(() => { if (g === gen && auth.currentUser) go(); }, Math.min(30000, 1500 * essais));
       if (essais < 3 || !first) return; // l'erreur n'est signalée qu'au premier chargement, après 3 essais
       // Documents : nouvelle collection, les règles Firebase peuvent ne pas être encore publiées → on le signale dans l'onglet seulement
+      if (name === 'Desp' || name === 'DespOps') { globalThis.DESP_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Benchmarks' || name === 'BenchOffres') { globalThis.BENCH_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Projets' || name === 'ProjetMvts') { globalThis.PROJ_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Documents') { globalThis.DOCS_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
@@ -266,7 +268,7 @@ async function remove(name, id) {
   if (name === 'BenchOffres' && cur.fichier) await effacerDevis(cur.benchId, cur.fichier).catch(() => {});
   const b = F.writeBatch(db);
   b.delete(ref(name, cur.id));
-  const child = { Taches: ['Commentaires', 'tacheId'], BudgetLignes: ['BudgetMvts', 'ligneId'], Projets: ['ProjetMvts', 'projetId'], Benchmarks: ['BenchOffres', 'benchId'] }[name];
+  const child = { Taches: ['Commentaires', 'tacheId'], BudgetLignes: ['BudgetMvts', 'ligneId'], Projets: ['ProjetMvts', 'projetId'], Benchmarks: ['BenchOffres', 'benchId'], Desp: ['DespOps', 'equipId'] }[name];
   if (child) (D_[child[0]] || []).filter(c => c[child[1]] === cur.id).forEach(c => b.delete(ref(child[0], c.id)));
   bg(b.commit());
   journal('suppression', name, cur.id, summary_(name, cur));
@@ -349,6 +351,30 @@ async function bulk(name, items) {
 }
 const fill = (name, x) => { const o = {}; SCHEMA[name].forEach(k => { o[k] = x[k] === undefined || x[k] === null ? '' : String(x[k]); }); return o; };
 
+// Conformité › DESP : reprise des équipements du dossier SOCOTEC (une seule fois) · items = [{ ...équipement, ops: [opérations] }]
+async function importDesp(items) {
+  if (!Array.isArray(items) || !items.length) throw new Error('Liste vide');
+  if ((D_.Desp || []).length) throw new Error('Des équipements DESP existent déjà : reprise refusée');
+  const E = [], O = [];
+  items.forEach((x, i) => {
+    const e = prepare('Desp', Object.assign({}, x, { ordre: String(i + 1) }), me, null, [], {}); E.push(e);
+    (x.ops || []).forEach(op => O.push(prepare('DespOps', Object.assign({}, op, { equipId: e.id }), me, null, [], {})));
+  });
+  await bulk('Desp', E); await bulk('DespOps', O);
+  journal('reprise', 'Desp', '', E.length + ' équipements, ' + O.length + ' opérations');
+  return { equipements: E.length, operations: O.length };
+}
+// Opération saisie pour plusieurs équipements à la fois (+ mise à jour de leurs dates) : une seule écriture
+async function saveDespOps(ops, equips) {
+  const b = F.writeBatch(db), out = [];
+  ops.forEach(op => { const o = prepare('DespOps', op, me, null, [], {}); b.set(ref('DespOps', o.id), o); out.push(o); });
+  (equips || []).forEach(it => { const cur = (D_.Desp || []).find(x => x.id === String(it.id)); if (!cur) return;
+    const o = prepare('Desp', it, me, cur, D_.Desp, {}); b.set(ref('Desp', o.id), o); });
+  await wrap(b.commit());
+  journal('ajout', 'DespOps', '', out.length + ' opération(s) ' + (out[0] ? out[0].type + ' du ' + out[0].date : ''));
+  return out;
+}
+
 async function importDrapeaux(items) {
   if (!Array.isArray(items) || !items.length) throw new Error('Inventaire vide');
   if ((D_.Drapeaux || []).length) throw new Error("L'inventaire contient déjà des drapeaux : reprise refusée");
@@ -426,6 +452,8 @@ export async function api(action, p = {}) {
     case 'partFaite': return partFaite(p.id, p.fait);
     case 'lu': return memoLu(p.id, p.lu);
     case 'importDrapeaux': return importDrapeaux(p.items);
+    case 'importDesp': return importDesp(p.items);
+    case 'saveDespOps': return saveDespOps(p.ops, p.equips);
     case 'importBudget': return importBudget(p.data);
     case 'importClefs': return importClefs(p.data);
     case 'saveClefsLot': return saveClefsLot(p.items);

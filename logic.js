@@ -32,16 +32,25 @@ export const SCHEMA = {
   // criteres : « Prix 60 ; Technique 30 ; Délai 10 » · lignes : JSON [{d,q,u,pu,t}] lues dans le devis · scores : JSON {critère: note sur 10}
   Benchmarks:   ['id', 'titre', 'objet', 'budget', 'statut', 'retenu', 'criteres', 'dateLimite', 'note', 'proprio', 'partage', 'creeLe', 'majLe', 'majPar'],
   BenchOffres:  ['id', 'benchId', 'entreprise', 'numero', 'date', 'montant', 'delai', 'validite', 'lignes', 'scores', 'commentaire', 'lecture',
-                 'fichier', 'fichierNom', 'fichierTaille', 'proprio', 'creePar', 'creeLe', 'majPar']
+                 'fichier', 'fichierNom', 'fichierTaille', 'proprio', 'creePar', 'creeLe', 'majPar'],
+  // Conformité › DESP : équipements sous pression suivis (CTP systèmes frigorifiques) et leur registre (opérations)
+  // per* : périodicités (IP et REX en mois, RQ en ans) · date* : dernières opérations · proch* : prochaines échéances
+  Desp:         ['id', 'groupe', 'repere', 'famille', 'localisation', 'fabricant', 'modele', 'numSerie', 'annee', 'miseService', 'fluide', 'charge',
+                 'categorie', 'ps', 'composants', 'accessoires', 'organisme', 'refPI', 'perIP', 'perRQ', 'perRex', 'dateVI', 'dateIP', 'dateRQ', 'dateRex',
+                 'prochIP', 'prochRQ', 'prochRex', 'statut', 'dossier', 'observations', 'ordre', 'creeLe', 'majLe', 'majPar'],
+  DespOps:      ['id', 'equipId', 'type', 'date', 'intervenant', 'reference', 'resultat', 'note', 'creePar', 'creeLe', 'majPar']
 };
+export const DESP_OPS = ['Mise en service', 'Vérification initiale', 'Inspection périodique', 'Requalification périodique', 'REX USNEF',
+  'Attestation avant contrôle', 'Plan d\'inspection', 'Réparation / intervention', 'Autre'];
+export const DESP_STATUTS = ['Suivi CTP', 'À compléter', 'Hors suivi'];
 export const ST_BENCH = ['En consultation', 'En analyse', 'Attribué', 'Abandonné'];
 export const NAT_PROJET = ['Devis', 'BDC', 'Facture', 'Avoir'];
 // Collections créées dans Firebase (absentes de l'ancien Google Sheet) : jamais touchées par la reprise / mise à jour depuis le Sheet
-export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres'];
+export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps'];
 
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RE_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
-const LONG_FIELDS = ['description', 'libelle', 'texte', 'note', 'designation', 'commentaire', 'intitule', 'contraintes', 'decisions', 'liste'];
+const LONG_FIELDS = ['composants', 'accessoires', 'observations', 'dossier', 'description', 'libelle', 'texte', 'note', 'designation', 'commentaire', 'intitule', 'contraintes', 'decisions', 'liste'];
 
 const pad = n => String(n).padStart(2, '0');
 export function now_() {
@@ -370,6 +379,24 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
       o.__acces = accesProjet_(bm);
       break;
     }
+    case 'Desp':
+      if (!o.repere) throw new Error('Repère de l\'équipement obligatoire');
+      ['miseService', 'dateVI', 'dateIP', 'dateRQ', 'dateRex', 'prochIP', 'prochRQ', 'prochRex'].forEach(k => {
+        if (o[k] && !RE_DATE.test(o[k])) throw new Error('Date invalide : ' + k); });
+      ['perIP', 'perRQ', 'perRex'].forEach(k => { if (o[k] !== '' && o[k] !== undefined) { const n = Math.round(Number(String(o[k]).replace(',', '.')));
+        if (!isFinite(n) || n < 0 || n > 600) throw new Error('Périodicité invalide'); o[k] = String(n); } });
+      if (!o.statut) o.statut = 'Suivi CTP';
+      if (!cur && !o.ordre) o.ordre = String(rows.reduce((m, r) => Math.max(m, Number(r.ordre) || 0), 0) + 1);
+      if (!cur) o.creeLe = now;
+      o.majLe = now; o.majPar = user;
+      break;
+    case 'DespOps':
+      if (!o.equipId) throw new Error('Équipement inconnu');
+      if (!o.type) throw new Error('Type d\'opération obligatoire');
+      if (!RE_DATE.test(o.date || '')) throw new Error('Date obligatoire');
+      if (!cur) { o.creePar = user; o.creeLe = now; }
+      o.majPar = user;
+      break;
     default: // EDL
       if (!RE_DATE.test(o.date || '')) throw new Error('Date obligatoire');
       o.majPar = user;
@@ -415,6 +442,8 @@ export function summary_(name, o) {
     case 'ProjetMvts': return 'Ligne de projet de ' + o.proprio;
     case 'Benchmarks': return 'Benchmark de ' + o.proprio + (o.partage ? ' (partagé)' : '');
     case 'BenchOffres': return 'Offre de benchmark de ' + o.proprio;
+    case 'Desp': return 'DESP ' + o.repere + ' · ' + [o.fabricant, o.modele, o.numSerie].filter(Boolean).join(' ') + ' · ' + o.statut;
+    case 'DespOps': return 'DESP opération ' + o.type + ' du ' + o.date + (o.reference ? ' · ' + o.reference : '');
     case 'Chantiers': return o.titre + ' · ' + o.espace + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
   }
   return '';

@@ -30,6 +30,7 @@ export const SEUILS = [
   { k: 'ticketUrgMin', d: 10, u: 'min', g: 'exploit', l: 'Ticket urgent pas pris en charge au bout de' },
   { k: 'demandeJours', d: 3, u: 'jours', g: 'exploit', l: 'Demande de travaux « Nouvelle » sans suite au bout de' },
   { k: 'demandeImpJours', d: 7, u: 'jours', g: 'exploit', l: 'Demande avec date impérative dans moins de' },
+  { k: 'despJours', d: 90, u: 'jours', g: 'exploit', l: 'Équipement sous pression (DESP) : échéance REX, inspection ou requalification dans moins de' },
   { k: 'pavJours', d: 14, u: 'jours', g: 'exploit', l: 'Pavoisement avec drapeaux manquants dans moins de' },
   { k: 'cacheMin', d: 30, u: 'min', g: 'general', l: 'Données des autres applis (conso, compteurs, tickets…) relues au plus toutes les' }];
 
@@ -141,6 +142,16 @@ export function alertesExploitInternes(D, S, auj, manquesPav) {
     const j = ecartJ(auj, fin);
     A.push({ id: 'ch-' + c.id, dom: 'exploit', niv: 2, cat: 'Chantier', titre: 'Chantier pas clôturé : ' + c.titre,
       detail: [c.entreprise, c.espace, 'fin prévue ' + dFr(fin), 'statut « ' + c.statut + ' »'].filter(Boolean).join(' · '), val: pl(j, 'jour') + ' après la fin', go: ['chantier', c.id], tri: j });
+  });
+  // Conformité › DESP : prochaines échéances (REX, inspection périodique, requalification) des équipements suivis
+  const DESP_EC = [['prochRex', 'REX USNEF'], ['prochIP', 'Inspection périodique'], ['prochRQ', 'Requalification']];
+  (D.Desp || []).filter(e => e.statut !== 'Hors suivi').forEach(e => {
+    DESP_EC.forEach(([k, lib]) => {
+      if (!estJour(e[k])) return; const j = ecartJ(e[k], auj); if (j > S.despJours) return;
+      A.push({ id: 'desp-' + e.id + '-' + k, dom: 'exploit', niv: j < 0 || (k === 'prochRQ' && j <= 30) ? 3 : 2, cat: 'DESP', titre: lib + (j < 0 ? ' dépassée' : ' à prévoir') + ' : ' + e.repere,
+        detail: [e.groupe, [e.fabricant, e.modele].filter(Boolean).join(' '), 'échéance ' + dFr(e[k]) + '/' + String(e[k]).slice(0, 4)].filter(Boolean).join(' · '),
+        val: j < 0 ? pl(-j, 'jour') + ' de retard' : 'dans ' + pl(j, 'jour'), go: ['tab', 'Conformite'], tri: -j });
+    });
   });
   // manquesPav : [{ id, titre, dateDebut, lieu, manques: 'texte' }] calculé par la page (stock de drapeaux)
   (manquesPav || []).forEach(p => {

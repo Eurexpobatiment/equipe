@@ -509,6 +509,19 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .doccard a.dt{font-weight:600;color:var(--navy);text-decoration:none;overflow-wrap:anywhere}
 .doccard a.dt:hover{text-decoration:underline}
 .doccard small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
+.dd{display:inline-block;padding:1px 7px;border-radius:6px;font-size:13px;white-space:nowrap}.dd.dok{background:#e8f6ee;color:#1d6b40}.dd.dwarn{background:#fff1dc;color:#9a5a00}.dd.dko{background:#fde4e5;color:#b3261e;font-weight:600}.dd.none{color:var(--grey)}
+.dst{display:inline-block;font-size:11px;padding:2px 8px;border-radius:9px;white-space:nowrap;font-weight:600;vertical-align:middle}.ds-ok{background:#e8f6ee;color:#1d6b40}.ds-ac{background:#fff1dc;color:#9a5a00}.ds-hs{background:#eceff3;color:#6b7280}
+.dstbl{min-width:1050px}.dstbl td{vertical-align:top}.dstbl td.c,.dstbl th.c{text-align:center}
+.kpi.warnk b{color:#9a5a00}
+.dsech{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.dsec{background:#fff;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:8px 11px;text-align:left;font:inherit;color:var(--txt);display:flex;flex-direction:column;gap:1px;cursor:pointer}
+.dsec.dwarn{border-left-color:var(--warn)}.dsec.dko{border-left-color:var(--accent);background:#fff7f7}.dsec.sm{cursor:default}
+.dsec b{font-size:15px;color:var(--navy)}.dsec span{font-size:13px}.dsec small{color:var(--muted);font-size:12px}.dsec em{font-style:normal;font-size:12px;color:var(--muted)}.dsec.dko em{color:var(--accent);font-weight:600}.dsec.dwarn em{color:#9a5a00}
+.dsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 14px;margin:6px 0 10px}
+.dsgrid div{display:flex;flex-direction:column;font-size:14px}.dsgrid span,.dsbloc>span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.dsbloc{margin:8px 0}.dsbloc p{margin:2px 0 0;font-size:14px;white-space:pre-wrap}.dsbloc.obs p{background:#f7f8fa;border-radius:8px;padding:8px 10px}
+.dsreg{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:6px}
+.dsop{display:flex;gap:12px;padding:8px 11px;border-top:1px solid #f0f2f5;cursor:pointer;font-size:14px}.dsop:first-child{border-top:0}.dsop:hover{background:#f8f9fb}.dsop>b{flex:0 0 86px;color:var(--navy);font-variant-numeric:tabular-nums}
 .docwarn{background:#fff6e5;border:1px solid #f1d39a;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 .docsrc{font-size:13px;margin-top:-4px}
 .dvov{padding:2vh 2vw;align-items:stretch}
@@ -677,6 +690,44 @@ Object.entries(CL_OLD).forEach(([o,n])=>CL_BY[o]=CL_BY[n]);
 CL_BY['Cloison 3.1 (3.1 | 2.1A)']=CL_BY['Cloison 2.1/3.1 (2.1A | 3.1)']; CL_BY['Cloison 6.1 (6.1 | 6.2A)']=CL_BY['Cloison 6.1/6.2 (6.1 | 6.2A)']; CL_BY['Cloison 5.1 (5.1 | 6.2B)']=CL_BY['Cloison 5.1/6.1 (5.1 | 6.2B)']=CL_BY['Cloison 5.1/6.2 (5.1 | 6.2B)']; CL_BY['Cloison 4.2A (4.2A | 4.2B)']=CL_BY['Cloison 4.2A/4.2B (4.2A | 4.2B)']; CL_BY['Cloison 4.2C (4.2B | 4.2C)']=CL_BY['Cloison 4.2B/4.2C (4.2B | 4.2C)']; CL_BY['Cloison 4.1A (4.1 | 4.2 (moitié ouest))']=CL_BY['Cloison 4.1/4.2 (4.1 | 4.2 (moitié ouest))']; CL_BY['Cloison 4.1B (4.1 | 4.2 (moitié est))']=CL_BY['Cloison 4.1/4.2 (4.1 | 4.2 (moitié est))']; CL_BY['Cloison Hall 1 (Hall 1 | 2.1)']=CL_BY['Cloison 1/2.1 (Hall 1 | 2.1)']; CL_BY['Cloison 3.1 / 3.2 (3.1 | 3.2)']=CL_BY['Cloison 3.1/3.2 (3.1 | 3.2)']; CL_BY['Cloison 6.2 · ① 6.3A | 6.3B']=CL_BY['Cloison 6.2A/6.3 · ① 6.3A/6.3B']; CL_BY['Cloison 6.2 · ② 6.2 | 6.3']=CL_BY['Cloison 6.2A/6.3 · ② 6.2A/6.3']; CL_BY['Cloison 6.2 · ③ 6.2B | 6.2A']=CL_BY['Cloison 6.2A/6.3 · ③ 6.2A/6.2B']; CL_BY['Cloison 6.3 · ① 6.3B | 6.3C (côté 6.3C)']=CL_BY['Cloison 6.3B/6.3C · ① 6.3B/6.3C (côté 6.3C)']; CL_BY['Cloison 6.3 · ② 6.3B | 6.3C (côté 6.3B)']=CL_BY['Cloison 6.3B/6.3C · ② 6.3B/6.3C (côté 6.3B)']; CL_BY['Cloison 6.3 · ③ 6.2B | 6.2A']=CL_BY['Cloison 6.3B/6.3C · ③ 6.2A/6.2B']; // anciens noms
 const CL_ACTUEL = {"c42A":"a","c41B":"a","c3132":"a","c21":"p3"}; // état de départ = « Position actuelle » du plan (6.2 et 6.3 réunis)
 const FORMS = {
+  Desp: [
+    {k:'repere',l:'Repère',req:1},
+    {k:'groupe',l:'Groupe / installation',t:'dl',dl:'dl-dsgrp'},
+    {k:'famille',l:'Famille (rooftop, DRV, groupe froid…)'},
+    {k:'localisation',l:'Emplacement'},
+    {k:'fabricant',l:'Fabricant'},
+    {k:'modele',l:'Modèle / type'},
+    {k:'numSerie',l:'N° de fabrication'},
+    {k:'annee',l:'Année de fabrication'},
+    {k:'miseService',l:'Mise en service',t:'date'},
+    {k:'categorie',l:'Catégorie DESP'},
+    {k:'fluide',l:'Fluide frigorigène'},
+    {k:'charge',l:'Charge en fluide'},
+    {k:'ps',l:'Pression maximale admissible (PS)',full:1},
+    {k:'composants',l:'Équipements soumis (récipients, compresseurs…)',t:'textarea',rows:2},
+    {k:'accessoires',l:'Accessoires de sécurité (type, tarage)',t:'textarea',rows:2},
+    {k:'organisme',l:'Organisme / personne compétente'},
+    {k:'refPI',l:"Plan d'inspection (réf. et indice)"},
+    {k:'perRex',l:'Périodicité REX (mois)',t:'qte'},
+    {k:'perIP',l:'Périodicité inspection (mois)',t:'qte'},
+    {k:'perRQ',l:'Périodicité requalification (ans)',t:'qte'},
+    {k:'statut',l:'Statut',t:'select',o:['Suivi CTP','À compléter','Hors suivi'],def:'Suivi CTP'},
+    {k:'dateVI',l:'Vérification initiale',t:'date'},
+    {k:'dateIP',l:'Dernière inspection périodique',t:'date'},
+    {k:'dateRQ',l:'Dernière requalification',t:'date'},
+    {k:'dateRex',l:'Dernier REX transmis',t:'date'},
+    {k:'prochRex',l:'Prochain REX',t:'date'},
+    {k:'prochIP',l:'Prochaine inspection périodique',t:'date'},
+    {k:'prochRQ',l:'Prochaine requalification',t:'date'},
+    {k:'dossier',l:'Dossier (chemin dans 40 - DESP APPAREILS SOUS PRESSION)',full:1},
+    {k:'observations',l:'Observations',t:'textarea',rows:4}],
+  DespOps: [
+    {k:'type',l:"Type d'opération",t:'select',o:['Mise en service','Vérification initiale','Inspection périodique','Requalification périodique','REX USNEF','Attestation avant contrôle',"Plan d'inspection",'Réparation / intervention','Autre'],req:1},
+    {k:'date',l:'Date',t:'date',req:1},
+    {k:'intervenant',l:'Intervenant (société, nom)'},
+    {k:'reference',l:'Référence (compte rendu, rapport…)'},
+    {k:'resultat',l:'Résultat',t:'select',o:['','Satisfaisant','Satisfaisant avec observations','Non satisfaisant']},
+    {k:'note',l:'Note',t:'textarea',rows:2}],
   Taches: [
     {k:'titre',l:'Titre',req:1,full:1},
     {k:'description',l:'Description',t:'textarea'},
@@ -870,6 +921,7 @@ const TABS = [
   {id:'Budget',l:'💶 Budget',g:'Gestion'},
   {id:'Projets',l:'📊 Suivi projets',g:'Gestion'}, // chacun y voit ses projets et ceux qu'on partage avec lui
   {id:'Bench',l:'⚖️ Benchmark devis',g:'Gestion'}, // comparaison des devis d'une consultation (mêmes droits que les projets)
+  {id:'Conformite',l:'📋 Gestion conformité',g:'Gestion'}, // DESP (appareils sous pression) : fiches, registre, échéances REX / IP / requalification
   {id:'Equipe',l:'👥 Équipe',g:'Gestion'},
   {id:'Descente',l:'🏋️ Descente de charges',g:'Outils'}, // calculateur (dépôt descente-charges)
   {id:'Elec',l:'⚡ Départs électriques',g:'Outils'}, // disjonction : départs, armoires, plan (dossier elec)
@@ -896,6 +948,7 @@ const ICO_P={
   Budget:'<path d="M17 7a5 5 0 1 0 0 10M4 10h9M4 14h9"/>',
   Projets:'<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
   Bench:'<path d="M12 3v18M7 21h10M5 7h14"/><path d="m5 7-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+  Conformite:'<path d="M9 3h6v3H9z"/><path d="M9 4.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5.5a1 1 0 0 0-1-1h-3"/><path d="m9 14 2 2 4-4"/>',
   Equipe:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>',
   Descente:'<path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 21h16M6 18h12"/>',
   Elec:'<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',
@@ -907,10 +960,10 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '34'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '35'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
-let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[]};
+let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[]};
 let SRV=null; // onglets renvoyés par le serveur (pour repérer un Code.gs pas encore mis à jour)
 let me = FBM ? '' : (lsGet('equipe.me') || '');
 let tab = lsGet('equipe.tab') || 'Memo';
@@ -997,6 +1050,7 @@ async function delItem(sheet,id){
   if(sheet==='BudgetLignes') D.BudgetMvts=D.BudgetMvts.filter(m=>m.ligneId!==id);
   if(sheet==='Projets') D.ProjetMvts=D.ProjetMvts.filter(m=>m.projetId!==id);
   if(sheet==='Benchmarks') D.BenchOffres=D.BenchOffres.filter(m=>m.benchId!==id);
+  if(sheet==='Desp') D.DespOps=D.DespOps.filter(m=>m.equipId!==id);
   render();
 }
 function nacConflict(o){
@@ -1167,7 +1221,7 @@ function render(){
   const el=$('#view');
   if(APPS[tab])return vApp(tab,el);
   el.hidden=false;document.querySelectorAll('.appWrap').forEach(x=>x.hidden=true);document.body.style.overflow='';
-  ({Dash:vDash,Memo:vMemo,Taches:vTaches,Nacelle:vNacelle,Regie:vRegie,Surete:vSurete,Equipe:vEquipe,Budget:vBudget,Projets:vProjets,Bench:vBench,Travaux:vTravauxHub,Planning:vPlanning,Demandes:vTravaux,Clefs:vClefs,Docs:vDocs})[tab](el);
+  ({Dash:vDash,Memo:vMemo,Taches:vTaches,Nacelle:vNacelle,Regie:vRegie,Surete:vSurete,Equipe:vEquipe,Budget:vBudget,Projets:vProjets,Bench:vBench,Conformite:vConformite,Travaux:vTravauxHub,Planning:vPlanning,Demandes:vTravaux,Clefs:vClefs,Docs:vDocs})[tab](el);
   hallsDatalist(); budgetDatalists(); memoObserve();
   if(!FBM&&(!me||!people().includes(me))&&!$('.ov')) pickUser();
 }
@@ -2121,6 +2175,7 @@ function tabBadge(id,mine){
   if(id==='Memo'&&me){const j=new Set(svDuJour().map(m=>m.id)),n=memoNonLus().filter(m=>m.type!==SV_TYPE||j.has(m.id)).length;if(n)return `<span class="badge">${n}</span>`}
   if(id==='Surete'&&me){const n=memoNonLus().filter(m=>m.type===SV_TYPE).length;if(n)return `<span class="badge">${n}</span>`}
   if(id==='Regie'){const n=pvAVenir().filter(p=>pvManques(p).length).length;if(n)return `<span class="badge">${n}</span>`;if(trEtat().late.length)return `<span class="badge">!</span>`}
+  if(id==='Conformite'&&D.Desp.length){const e=despEtat();if(e.late)return `<span class="badge">${e.late}</span>`}
   if(id==='Clefs'){const n=clLotsRetard().length;if(n)return `<span class="badge">${n}</span>`}
   if(id==='Demandes'&&DT.list){const n=DT.list.filter(d=>d.statut==='Nouvelle').length;if(n)return `<span class="badge">${n}</span>`}
   return '';
@@ -3908,6 +3963,185 @@ async function drExport(){
     XLSX.writeFile(wb,`Drapeaux - ${t}.xlsx`)}catch(e){toast(e.message,1)}
 }
 
+/* ================== CONFORMITÉ › DESP ================== */
+// Équipements sous pression (CTP systèmes frigorifiques) : fiches (Desp), registre des opérations (DespOps), échéances REX / IP / RQ
+const CF_SUB=[['DESP','🧯 DESP – Appareils sous pression']]; // d'autres domaines de conformité pourront venir ici
+const DESP_RACINE='BATIMENT/SOCOTEC - CONFORMITE BATIMENT/05. RAPPORTS DE VERIFICATION/40 - DESP APPAREILS SOUS PRESSION';
+const DESP_OPS=['Mise en service','Vérification initiale','Inspection périodique','Requalification périodique','REX USNEF','Attestation avant contrôle',"Plan d'inspection",'Réparation / intervention','Autre'];
+const DESP_EC=[['prochRex','REX'],['prochIP','Inspection'],['prochRQ','Requalif.']];
+const DESP_SOON=180; // jours : échéance « à prévoir » (orange)
+const addMonths=(s,n)=>{const d=parseD(s),j=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+(+n||0));d.setDate(Math.min(j,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return ymd(d)};
+const despJ=s=>s?Math.round((parseD(s)-parseD(today()))/86400000):null;
+const despCls=s=>{const j=despJ(s);return j===null?'':j<0?'dko':j<=DESP_SOON?'dwarn':'dok'};
+const despDate=s=>s?`<span class="dd ${despCls(s)}">${fD(s,{day:'2-digit',month:'2-digit',year:'numeric'})}</span>`:'<span class="dd none">—</span>';
+const despNext=e=>e.statut==='Hors suivi'?null:DESP_EC.map(([k,l])=>({k,l,d:e[k]})).filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d))[0]||null;
+const despOrd=(a,b)=>(+a.ordre||0)-(+b.ordre||0)||String(a.repere).localeCompare(String(b.repere),'fr',{numeric:true});
+const despGroupes=()=>[...new Set(D.Desp.slice().sort(despOrd).map(e=>e.groupe||'Sans groupe'))];
+function despEtat(){const L=D.Desp.filter(e=>e.statut!=='Hors suivi');let late=0,soon=0;
+  L.forEach(e=>{const n=despNext(e);if(!n)return;const j=despJ(n.d);if(j<0)late++;else if(j<=90)soon++});return {late,soon}}
+
+function vConformite(el){
+  if(!CF_SUB.some(s=>s[0]===UI.cf))UI.cf='DESP';
+  const st=despEtat();
+  el.innerHTML=`<div class="bar"><h2>Gestion conformité</h2></div>
+    <div class="seg-ctl bsub">${CF_SUB.map(([k,l])=>`<button class="${UI.cf===k?'on':''}" onclick="UI.cf='${k}';render()">${l}${k==='DESP'&&st.late?` <span class="badge">${st.late}</span>`:''}</button>`).join('')}</div><div id="cfview"></div>`;
+  ({DESP:vDesp})[UI.cf]($('#cfview'));
+}
+function vDesp(el){
+  const st=UI.ds||(UI.ds={q:'',g:'',s:''});
+  const warn=globalThis.DESP_ERR?`<div class="docwarn">⚠️ Règles Firebase à mettre à jour pour la conformité DESP (${esc(globalThis.DESP_ERR)}).<br>Publie les nouvelles règles : console Firebase › Firestore Database › Règles (collections <b>Desp</b> et <b>DespOps</b>).</div>`:'';
+  if(!D.Desp.length){
+    const g=['Hall 7 – Rooftops (10)','Hall 7 – DRV Mitsubishi (4)','Groupes froid Carrier – Zone Lumière (2)','Groupes froid Trane LT213 et LT516 (6)','Groupes froid York – LT56 (3)','DRV Hitachi Accueil (4) et Confluence (2)'];
+    el.innerHTML=`${warn}<p class="empty">Aucun équipement sous pression dans le suivi pour l'instant.</p>
+      <div class="bar"><button class="btn pri" id="dsimp" onclick="despImport()">⬇️ Reprendre les 31 équipements du dossier SOCOTEC</button><button class="btn" onclick="despEdit()">+ Équipement</button></div>
+      <p class="hint">Reprise du dossier <b>40 - DESP APPAREILS SOUS PRESSION</b> : ${g.map(esc).join(' · ')}.<br>
+      Pour les rooftops et DRV du Hall 7 : comptes rendus SOCOTEC du 26/01/2026 (vérification initiale, inspection périodique, plans d'inspection), échéancier REX / IP / requalification et attestations Dalkia. Les autres groupes sont repris en « À compléter » (pas encore de plan d'inspection dans le dossier).</p>`;
+    return;
+  }
+  const q=(st.q||'').toLowerCase();
+  const L=D.Desp.slice().sort(despOrd).filter(e=>(!st.g||(e.groupe||'Sans groupe')===st.g)&&(!st.s||e.statut===st.s)
+    &&(!q||[e.repere,e.groupe,e.localisation,e.fabricant,e.modele,e.numSerie,e.fluide,e.observations].join(' ').toLowerCase().includes(q)));
+  const suivis=D.Desp.filter(e=>e.statut==='Suivi CTP').length, acomp=D.Desp.filter(e=>e.statut==='À compléter').length, E=despEtat();
+  // prochaines échéances regroupées : même date + même opération + même groupe
+  const ech={};D.Desp.forEach(e=>{if(e.statut==='Hors suivi')return;DESP_EC.forEach(([k,l])=>{if(!e[k])return;const key=e[k]+'|'+k+'|'+(e.groupe||'');(ech[key]=ech[key]||{d:e[k],k,l,g:e.groupe||'Sans groupe',L:[]}).L.push(e)})});
+  const libEc={prochRex:'REX USNEF (retour d\'expérience)',prochIP:'Inspection périodique',prochRQ:'Requalification périodique'};
+  const EC=Object.values(ech).sort((a,b)=>a.d.localeCompare(b.d)).slice(0,6);
+  const grps=[...new Set(L.map(e=>e.groupe||'Sans groupe'))];
+  const row=e=>`<tr onclick="despFiche('${e.id}')"><td><b>${esc(e.repere)}</b>${e.localisation?`<br><small class="hint">${esc(e.localisation)}</small>`:''}</td>
+    <td>${esc([e.fabricant,e.modele].filter(Boolean).join(' '))||'<span class="hint">à compléter</span>'}</td><td><small>${esc(e.numSerie||'—')}</small></td>
+    <td class="c">${esc(e.categorie||'—')}</td><td>${esc(e.fluide||'—')}${e.charge?`<br><small class="hint">${esc(e.charge)}</small>`:''}</td>
+    <td>${e.miseService?fD(e.miseService,{day:'2-digit',month:'2-digit',year:'numeric'}):'<span class="hint">—</span>'}</td>
+    <td>${e.dateIP?fD(e.dateIP,{day:'2-digit',month:'2-digit',year:'numeric'}):'<span class="hint">—</span>'}</td>
+    <td>${despDate(e.prochRex)}</td><td>${despDate(e.prochIP)}</td><td>${despDate(e.prochRQ)}</td>
+    <td><span class="dst ds-${e.statut==='Suivi CTP'?'ok':e.statut==='À compléter'?'ac':'hs'}">${esc(e.statut)}</span>${D.DespOps.some(o=>o.equipId===e.id)?'':''}</td></tr>`;
+  el.innerHTML=`${warn}<div class="bar"><h3 style="margin:0">Équipements sous pression</h3><span class="sp"></span><button class="btn" onclick="despExport()">⬇️ Excel</button><button class="btn" onclick="despEdit()">+ Équipement</button><button class="btn pri" onclick="despOp()">+ Opération</button></div>
+    <div class="kpis kc"><div class="kpi"><span>Équipements</span><b>${D.Desp.length}</b><small>${suivis} en suivi CTP</small></div>
+      <div class="kpi ${E.late?'neg':''}"><span>Échéances dépassées</span><b>${E.late}</b><small>équipement${E.late>1?'s':''}</small></div>
+      <div class="kpi"><span>À prévoir sous 90 j</span><b>${E.soon}</b><small>équipement${E.soon>1?'s':''}</small></div>
+      <div class="kpi ${acomp?'warnk':''}"><span>Fiches à compléter</span><b>${acomp}</b><small>sans plan d'inspection</small></div></div>
+    ${EC.length?`<div class="bblock"><h3>📅 Prochaines échéances</h3><div class="dsech">${EC.map(x=>{const j=despJ(x.d);return `<button class="dsec ${despCls(x.d)}" onclick="UI.ds.g=${esc(JSON.stringify(x.g))};render()">
+      <b>${fD(x.d,{day:'2-digit',month:'short',year:'numeric'})}</b><span>${esc(libEc[x.k])}</span><small>${esc(x.g)} · ${x.L.length>1?x.L.length+' équipements':esc(x.L[0].repere)}</small>
+      <em>${j<0?pl0(-j,'jour')+' de retard':'dans '+(j>60?Math.round(j/30.4)+' mois':pl0(j,'jour'))}</em></button>`}).join('')}</div></div>`:''}
+    <div class="bar chf"><input class="search" type="search" placeholder="Rechercher (repère, n° de série, modèle…)" value="${esc(st.q)}" oninput="UI.ds.q=this.value;despRefresh()">
+      <select class="sel" onchange="UI.ds.g=this.value;render()"><option value="">Tous les groupes</option>${despGroupes().map(g=>`<option ${g===st.g?'selected':''}>${esc(g)}</option>`).join('')}</select>
+      <select class="sel" onchange="UI.ds.s=this.value;render()"><option value="">Tous les statuts</option>${['Suivi CTP','À compléter','Hors suivi'].map(s=>`<option ${s===st.s?'selected':''}>${s}</option>`).join('')}</select>
+      ${st.g||st.s||st.q?`<button class="btn sm" onclick="UI.ds={q:'',g:'',s:''};render()">Tout afficher</button>`:''}</div>
+    <div id="dslist">${grps.map(g=>{const G=L.filter(e=>(e.groupe||'Sans groupe')===g);const dos=despDossierCommun(G);
+      return `<div class="bblock"><h3>${esc(g)} <span class="n">${G.length}</span>${dos?` <button class="btn sm" title="Copier le chemin du dossier" onclick="despCopie(${esc(JSON.stringify(dos))})">📁 Dossier</button>`:''}</h3>
+      <div class="tblwrap"><table class="btbl dstbl"><thead><tr><th>Repère</th><th>Fabricant / modèle</th><th>N° fabrication</th><th class="c">Cat.</th><th>Fluide</th><th>Mise en service</th><th>Dernière IP</th><th>Prochain REX</th><th>Prochaine IP</th><th>Requalification</th><th>Statut</th></tr></thead>
+      <tbody>${G.map(row).join('')}</tbody></table></div></div>`}).join('')||'<p class="empty">Aucun résultat.</p>'}</div>
+    <p class="hint">REX : retour d'expérience à transmettre à l'USNEF tous les 2 ans · IP : inspection périodique (48 mois) · requalification : 12 ans après la mise en service (CTP systèmes frigorifiques du 23/07/2020, arrêté du 20/11/2017).
+    Dates en <span class="dd dko">rouge</span> : dépassées · en <span class="dd dwarn">orange</span> : dans moins de 6 mois. Touche une ligne pour ouvrir la fiche et son registre.</p>`;
+}
+function despDossierCommun(G){const P=G.map(e=>String(e.dossier||'').split('/').filter(Boolean)).filter(p=>p.length);if(!P.length)return '';
+  if(P.length===1)return P[0].length>1&&/\.[a-z]{3,4}$/i.test(P[0][P[0].length-1])?P[0].slice(0,-1).join('/'):P[0].join('/');
+  const c=[];for(let i=0;i<P[0].length;i++){if(P.every(p=>p[i]===P[0][i]))c.push(P[0][i]);else break}return c.join('/')}
+const pl0=(n,m)=>n+' '+m+(n>1?'s':'');
+function despRefresh(){const p=$('#dslist');if(!p)return render();const y=scrollY,a=document.activeElement,s=a&&a.selectionStart;render();scrollTo(0,y);const i=$('#cfview input.search');if(i){i.focus();try{i.setSelectionRange(s,s)}catch(e){}}}
+function despCopie(t){const full=DESP_RACINE+(t?'/'+t:'');(navigator.clipboard?navigator.clipboard.writeText(full):Promise.reject()).then(()=>toast('Chemin copié ✓')).catch(()=>prompt('Chemin du dossier :',full))}
+
+function despFiche(id){
+  const e=D.Desp.find(x=>x.id===id);if(!e)return;
+  const ops=D.DespOps.filter(o=>o.equipId===id).sort((a,b)=>b.date.localeCompare(a.date)||String(b.creeLe).localeCompare(String(a.creeLe)));
+  const li=(l,v)=>v?`<div><span>${l}</span><b>${esc(v)}</b></div>`:'';
+  const dF=s=>s?fD(s,{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+  modal(`<h2>${esc(e.repere)} <span class="dst ds-${e.statut==='Suivi CTP'?'ok':e.statut==='À compléter'?'ac':'hs'}">${esc(e.statut)}</span></h2>
+    <p class="hint" style="margin-top:-6px">${esc(e.groupe||'')}${e.localisation?' · '+esc(e.localisation):''}</p>
+    <div class="dsech" style="margin-bottom:12px">${DESP_EC.map(([k])=>{const lib={prochRex:'Prochain REX',prochIP:'Prochaine inspection',prochRQ:'Requalification'}[k];const j=despJ(e[k]);
+      return `<div class="dsec ${despCls(e[k])} sm"><span>${lib}</span><b>${e[k]?dF(e[k]):'—'}</b>${e[k]?`<em>${j<0?pl0(-j,'jour')+' de retard':j>60?'dans '+Math.round(j/30.4)+' mois':'dans '+pl0(j,'jour')}</em>`:'<em>à renseigner</em>'}</div>`}).join('')}</div>
+    <div class="dsgrid">${li('Fabricant',e.fabricant)}${li('Modèle / type',e.modele)}${li('N° de fabrication',e.numSerie)}${li('Année',e.annee)}${li('Mise en service',dF(e.miseService))}
+      ${li('Catégorie DESP',e.categorie)}${li('Fluide',e.fluide)}${li('Charge',e.charge)}${li('Pression (PS)',e.ps)}${li('Organisme',e.organisme)}${li("Plan d'inspection",e.refPI)}
+      ${li('Périodicités',[e.perRex&&'REX '+e.perRex+' mois',e.perIP&&'IP '+e.perIP+' mois',e.perRQ&&'RQ '+e.perRQ+' ans'].filter(Boolean).join(' · '))}
+      ${li('Vérification initiale',dF(e.dateVI))}${li('Dernière IP',dF(e.dateIP))}${li('Dernière requalification',dF(e.dateRQ))}${li('Dernier REX',dF(e.dateRex))}</div>
+    ${e.composants?`<div class="dsbloc"><span>Équipements soumis</span><p>${esc(e.composants)}</p></div>`:''}
+    ${e.accessoires?`<div class="dsbloc"><span>Accessoires de sécurité</span><p>${esc(e.accessoires)}</p></div>`:''}
+    ${e.observations?`<div class="dsbloc obs"><span>Observations</span><p>${esc(e.observations)}</p></div>`:''}
+    ${e.dossier?`<div class="dsbloc"><span>Dossier (serveur Bâtiment)</span><p><small>${esc(e.dossier)}</small> <button class="btn sm" onclick="despCopie(${esc(JSON.stringify(e.dossier))})">📋 Copier le chemin</button></p></div>`:''}
+    <h3 class="eqh">📒 Registre <span class="n">${ops.length}</span></h3>
+    <div class="dsreg">${ops.map(o=>`<div class="dsop" onclick="despOpEdit('${o.id}')"><b>${dF(o.date)}</b><span><b>${esc(o.type)}</b>${o.resultat?` · <i class="${/non/i.test(o.resultat)?'negt':''}">${esc(o.resultat)}</i>`:''}<br><small>${esc([o.intervenant,o.reference].filter(Boolean).join(' · '))}</small>${o.note?`<br><small class="hint">${esc(o.note)}</small>`:''}</span></div>`).join('')||'<p class="empty">Aucune opération enregistrée.</p>'}</div>
+    <div class="acts"><button class="btn" onclick="despEdit('${e.id}')">✏️ Modifier la fiche</button><span class="sp"></span><button class="btn" onclick="closeModal()">Fermer</button><button class="btn pri" onclick="despOp('${e.id}')">+ Opération</button></div>
+    ${e.majPar?`<div class="made">Dernière modification par ${esc(e.majPar)}${e.majLe?' le '+fDT(e.majLe):''}</div>`:''}`);
+}
+function despEdit(id){
+  const e=id?D.Desp.find(x=>x.id===id):null;
+  const g=despGroupes();$('#dl-dsgrp')||document.body.insertAdjacentHTML('beforeend','<datalist id="dl-dsgrp"></datalist>');$('#dl-dsgrp').innerHTML=g.map(x=>`<option value="${esc(x)}">`).join('');
+  openForm('Desp',e||{groupe:UI.ds&&UI.ds.g||'',perIP:'48',perRQ:'12',perRex:'24',organisme:'SOCOTEC',statut:'À compléter'},e?'Fiche '+e.repere:'Nouvel équipement sous pression',
+    {onSaved:r=>{if(e)setTimeout(()=>despFiche(r.id),50)},extra:e&&e.majPar?`<div class="made">Dernière modification par ${esc(e.majPar)}</div>`:''});
+}
+function despOpEdit(id){const o=D.DespOps.find(x=>x.id===id);if(!o)return;const e=D.Desp.find(x=>x.id===o.equipId);
+  openForm('DespOps',o,'Opération · '+(e?e.repere:''),{fields:FORMS.DespOps,onSaved:()=>e&&setTimeout(()=>despFiche(e.id),50),extra:`<p class="hint">Modifier une opération ne change pas les échéances de la fiche : corrige-les dans « Modifier la fiche » si besoin.</p>`})}
+// Nouvelles dates d'un équipement après une opération
+function despMaj(e,type,d){
+  const o={...e},pi=+e.perIP||0,pr=+e.perRex||0,pq=+e.perRQ||0;
+  if(type==='Mise en service'){o.miseService=d;if(pq)o.prochRQ=addMonths(d,pq*12)}
+  else if(type==='Vérification initiale'){o.dateVI=d;if(pi&&!o.prochIP)o.prochIP=addMonths(d,pi);if(pr&&!o.prochRex)o.prochRex=addMonths(d,pr);if(o.statut==='À compléter')o.statut='Suivi CTP'}
+  else if(type==='Inspection périodique'){o.dateIP=d;if(pi)o.prochIP=addMonths(d,pi);if(pr)o.prochRex=addMonths(d,pr)}
+  else if(type==='Requalification périodique'){o.dateRQ=d;o.dateIP=d;if(pq)o.prochRQ=addMonths(d,pq*12);if(pi)o.prochIP=addMonths(d,pi);if(pr)o.prochRex=addMonths(d,pr)}
+  else if(type==='REX USNEF'){o.dateRex=d;if(pr)o.prochRex=addMonths(d,pr)}
+  return o;
+}
+function despOp(id){
+  const e0=id?D.Desp.find(x=>x.id===id):null;
+  const opts=D.Desp.slice().sort(despOrd);
+  const grp=e0?(e0.groupe||''):'';
+  modal(`<h2>Nouvelle opération${e0?' · '+esc(e0.repere):''}</h2>
+    <div class="form">
+      <label class="fl"><span>Type d'opération *</span><select id="dso_t" onchange="despOpApercu()">${DESP_OPS.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>
+      <label class="fl"><span>Date *</span><input type="date" id="dso_d" value="${today()}" onchange="despOpApercu()"></label>
+      <label class="fl"><span>Intervenant (société, nom)</span><input id="dso_i" list="dl-dsint" autocomplete="off"></label>
+      <label class="fl"><span>Référence (compte rendu, rapport…)</span><input id="dso_r" autocomplete="off"></label>
+      <label class="fl"><span>Résultat</span><select id="dso_s"><option value=""></option><option>Satisfaisant</option><option>Satisfaisant avec observations</option><option>Non satisfaisant</option></select></label>
+      <label class="fl full"><span>Note</span><textarea id="dso_n" rows="2"></textarea></label>
+      <div class="fl full"><span>Équipements concernés * <a href="#" onclick="despOpCoche(1);return false">tout le groupe</a> · <a href="#" onclick="despOpCoche(0);return false">aucun</a></span>
+        <select class="sel" id="dso_g" onchange="despOpGrp(this.value)"><option value="">— Choisir un groupe —</option>${despGroupes().map(g=>`<option ${g===grp?'selected':''}>${esc(g)}</option>`).join('')}</select>
+        <div class="multi" id="dso_e" style="margin-top:6px"></div></div>
+      <label class="chk full"><input type="checkbox" id="dso_maj" checked onchange="despOpApercu()"> Mettre à jour les échéances des fiches (d'après les périodicités)</label>
+      <div class="hint full" id="dso_ap"></div>
+    </div>
+    <div class="err" id="ferr"></div>
+    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="dso_ok" onclick="despOpSave()">Enregistrer</button></div>
+    <datalist id="dl-dsint">${[...new Set(D.DespOps.map(o=>o.intervenant).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`);
+  despOpGrp(grp,e0?[e0.id]:null);
+}
+function despOpGrp(g,sel){const box=$('#dso_e');if(!box)return;const L=D.Desp.slice().sort(despOrd).filter(e=>!g||(e.groupe||'Sans groupe')===g);
+  const keep=sel||[...box.querySelectorAll('input:checked')].map(i=>i.value);
+  box.innerHTML=L.map(e=>`<label class="mchip"><input type="checkbox" value="${e.id}" ${keep.includes(e.id)?'checked':''} onchange="despOpApercu()"><span>${esc(e.repere)}</span></label>`).join('')||'<span class="hint">Aucun équipement.</span>';despOpApercu()}
+function despOpCoche(v){document.querySelectorAll('#dso_e input').forEach(i=>i.checked=!!v);despOpApercu()}
+function despOpApercu(){const ap=$('#dso_ap');if(!ap)return;const t=$('#dso_t').value,d=$('#dso_d').value,ids=[...document.querySelectorAll('#dso_e input:checked')].map(i=>i.value);
+  if(!$('#dso_maj').checked||!d||!ids.length){ap.textContent='';return}
+  const e=D.Desp.find(x=>x.id===ids[0]),n=despMaj(e,t,d),ch=[['prochRex','Prochain REX'],['prochIP','Prochaine IP'],['prochRQ','Requalification'],['miseService','Mise en service']].filter(([k])=>n[k]!==e[k]);
+  ap.innerHTML=ch.length?`📅 ${ids.length>1?'Pour '+esc(e.repere)+' (et les autres selon leurs périodicités)':'Nouvelles dates'} : ${ch.map(([k,l])=>`${l} <b>${fD(n[k],{day:'2-digit',month:'2-digit',year:'numeric'})}</b>`).join(' · ')}`:'Pas de changement d\'échéance pour ce type d\'opération.'}
+async function despOpSave(){
+  const t=$('#dso_t').value,d=$('#dso_d').value,ids=[...document.querySelectorAll('#dso_e input:checked')].map(i=>i.value),err=m=>{$('#ferr').textContent=m};
+  if(!d)return err('Date obligatoire');if(!ids.length)return err('Coche au moins un équipement');
+  const base={type:t,date:d,intervenant:$('#dso_i').value.trim(),reference:$('#dso_r').value.trim(),resultat:$('#dso_s').value,note:$('#dso_n').value.trim()};
+  const ops=ids.map(id=>({...base,equipId:id}));
+  const eq=$('#dso_maj').checked?ids.map(id=>{const e=D.Desp.find(x=>x.id===id),n=despMaj(e,t,d);return SCHEMA_DESP_CHG.some(k=>n[k]!==e[k])?n:null}).filter(Boolean):[];
+  const done=setBusy($('#dso_ok'),'Enregistrement…');
+  try{await api('saveDespOps',{ops,equips:eq});if(!FBM)await loadAll(true);closeModal();toast(ops.length+' opération'+(ops.length>1?'s':'')+' enregistrée'+(ops.length>1?'s':'')+(eq.length?' · échéances mises à jour':'')+' ✓');if(ids.length===1)setTimeout(()=>despFiche(ids[0]),300)}
+  catch(e){done();err(e.message)}
+}
+const SCHEMA_DESP_CHG=['miseService','dateVI','dateIP','dateRQ','dateRex','prochIP','prochRQ','prochRex','statut'];
+async function despImport(){
+  const done=setBusy($('#dsimp'),'Reprise en cours…');
+  try{if(!window.DESP_SEED)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='desp-seed.js?v='+FB_VER;s.onload=ok;s.onerror=()=>ko(new Error('Liste des équipements introuvable (connexion ?)'));document.head.appendChild(s)});
+    const r=await api('importDesp',{items:window.DESP_SEED});if(!FBM)await loadAll(true);toast(r.equipements+' équipements et '+r.operations+' opérations repris ✓')}catch(e){done();toast(e.message,1)}
+}
+async function despExport(){
+  try{await loadXLSX();const t=today(),wb=XLSX.utils.book_new(),dF=s=>s?parseD(s):'';
+    const add=(rows,name)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.min(45,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').length+1)))}));XLSX.utils.book_append_sheet(wb,ws,name)};
+    const E=D.Desp.slice().sort(despOrd);
+    add(E.map(e=>({'Groupe':e.groupe,'Repère':e.repere,'Famille':e.famille,'Localisation':e.localisation,'Fabricant':e.fabricant,'Modèle':e.modele,'N° fabrication':e.numSerie,'Année':e.annee,
+      'Mise en service':dF(e.miseService),'Catégorie':e.categorie,'Fluide':e.fluide,'Charge':e.charge,'PS':e.ps,'Organisme':e.organisme,"Plan d'inspection":e.refPI,
+      'Vérif. initiale':dF(e.dateVI),'Dernière IP':dF(e.dateIP),'Dernier REX':dF(e.dateRex),'Dernière RQ':dF(e.dateRQ),'Prochain REX':dF(e.prochRex),'Prochaine IP':dF(e.prochIP),'Requalification':dF(e.prochRQ),
+      'Statut':e.statut,'Équipements soumis':e.composants,'Accessoires de sécurité':e.accessoires,'Observations':e.observations,'Dossier':e.dossier})),'Équipements');
+    const ech=[];E.filter(e=>e.statut!=='Hors suivi').forEach(e=>[['prochRex','REX USNEF'],['prochIP','Inspection périodique'],['prochRQ','Requalification périodique']].forEach(([k,l])=>{if(e[k])ech.push({'Échéance':dF(e[k]),'Opération':l,'Groupe':e.groupe,'Repère':e.repere,'N° fabrication':e.numSerie,'Jours restants':despJ(e[k])})}));
+    add(ech.sort((a,b)=>a['Échéance']-b['Échéance']),'Échéancier');
+    const by=Object.fromEntries(E.map(e=>[e.id,e]));
+    add(D.DespOps.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(o=>{const e=by[o.equipId]||{};return {'Date':dF(o.date),'Groupe':e.groupe,'Repère':e.repere,'Opération':o.type,'Intervenant':o.intervenant,'Référence':o.reference,'Résultat':o.resultat,'Note':o.note}}),'Registre');
+    XLSX.writeFile(wb,`DESP - Equipements sous pression - ${t}.xlsx`)}catch(e){toast(e.message,1)}
+}
+
 /* ================== CLEFS ================== */
 // Remises de clefs aux salons / sociétés : une ligne par clef (ClefsPrets), regroupées par remise (lot). Inventaire du tableau à clefs (Clefs).
 const CL_FACT_J=8; // facturation des clefs non rendues : à partir de fin de démontage + 8 jours (comme dans le classeur)
@@ -5468,6 +5702,9 @@ function demoHandle(a,p){
   if(a==='saveClefsLot')return p.items.map(it=>{const o={...it};if(+o.rendu>0&&!o.renduLe)o.renduLe=today();if(+o.rendu>=+o.qte)o.statut='';if(!o.lot)o.lot=o.id;return demoHandle('save',{sheet:'ClefsPrets',user:p.user,item:o})});
   if(!DB.Projets){DB.Projets=[];DB.ProjetMvts=[]}
   if(!DB.Benchmarks){DB.Benchmarks=[];DB.BenchOffres=[]}
+  if(!DB.Desp){DB.Desp=[];DB.DespOps=[]}
+  if(a==='importDesp'){if(DB.Desp.length)throw new Error('Des équipements DESP existent déjà : reprise refusée');let n=0;p.items.forEach((x,i)=>{const o={...x,id:Math.random().toString(36).slice(2,10),ordre:String(i+1),majPar:p.user};delete o.ops;DB.Desp.push(o);(x.ops||[]).forEach(op=>{n++;DB.DespOps.push({...op,id:Math.random().toString(36).slice(2,10),equipId:o.id,creePar:p.user})})});return {equipements:DB.Desp.length,operations:n}}
+  if(a==='saveDespOps'){(p.equips||[]).forEach(it=>demoHandle('save',{sheet:'Desp',user:p.user,item:it}));return p.ops.map(it=>demoHandle('save',{sheet:'DespOps',user:p.user,item:it}))}
   if(a==='save'&&p.sheet==='Benchmarks'&&!p.item.id)p.item.proprio=p.user;
   if(a==='save'&&p.sheet==='BenchOffres'&&!p.item.id){const bm=DB.Benchmarks.find(x=>x.id===p.item.benchId);p.item.proprio=bm?bm.proprio:p.user;p.item.creePar=p.user}
   if(a==='save'&&p.sheet==='Projets'&&!p.item.id)p.item.proprio=p.user;
