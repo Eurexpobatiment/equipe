@@ -1866,7 +1866,7 @@ function vAgenda(el,sheet){
         <button class="btn sm" onclick="UI.clD=today();UI.clH=new Date().toTimeString().slice(0,5);$('#clD').value=UI.clD;$('#clH').value=UI.clH;clSend()">Maintenant</button>
         <span id="clInfo" class="hint" style="margin:0"></span></div>
       <iframe id="cloisonsFrame" src="cloisons/?embed=1" title="Plan des cloisons mobiles" style="width:100%;height:1400px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
-      <p class="hint">Point de départ : la « Position actuelle » du plan, puis chaque mouvement de cloison du planning (non annulé) terminé à la date choisie ; sans « Cloison sur le plan », la cloison est reconnue d'après le repère saisi (ex. « 6.1 / 6.2 »). Les mouvements en cours sont signalés au-dessus du plan. « À sortir » ou « Déplacement » met la cloison à sa position, « À ranger » la range. <a href="cloisons/" target="_blank" rel="noopener">Ouvrir le plan en plein écran</a></p>`;
+      <p class="hint">Point de départ : la « Position actuelle » du plan, puis chaque mouvement de cloison du planning (non annulé) terminé à la date choisie — dès qu'un mouvement est marqué « Fait », le plan le prend en compte sans attendre son heure de fin ; sans « Cloison sur le plan », la cloison est reconnue d'après le repère saisi (ex. « 6.1 / 6.2 »). Les mouvements en cours sont signalés au-dessus du plan. « À sortir » ou « Déplacement » met la cloison à sa position, « À ranger » la range. <a href="cloisons/" target="_blank" rel="noopener">Ouvrir le plan en plein écran</a></p>`;
     clSend();
     return;
   }
@@ -1906,8 +1906,11 @@ const clCombo=(c,a,b)=>{const K=CL_COMBO[c]||{};return Object.keys(K).find(k=>K[
 function clEtat(t){ // t = 'AAAA-MM-JJTHH:MM'
   const st={...CL_ACTUEL}, cours=[];
   const M=D.Cloisons.filter(x=>objOf(x)==='Cloison'&&x.statut!=='Annulé'&&['À sortir','À ranger','Déplacement'].includes(x.mouvement))
-    .map(x=>({x,m:clMatch(x),d:x.date+'T'+(x.heure||'00:00'),k:agFin(x)+'T'+(x.heureFin||x.heure||'23:59')})).filter(o=>o.m.P.length);
-  M.forEach(o=>{if(o.d<=t&&t<o.k)cours.push(o)});
+    .map(x=>{const d=x.date+'T'+(x.heure||'00:00'), k=agFin(x)+'T'+(x.heureFin||x.heure||'23:59');
+      // mouvement marqué « Fait » : pris en compte dès son début (fait en avance : dès aujourd'hui), sans attendre l'heure de fin prévue
+      const fait=x.statut==='Fait', e=fait?(d<=nowISO()?d:today()+'T00:00'):k;
+      return {x,m:clMatch(x),d,k:e<k?e:k,fait}}).filter(o=>o.m.P.length);
+  M.forEach(o=>{if(!o.fait&&o.d<=t&&t<o.k)cours.push(o)});
   const F=M.filter(o=>o.k<=t).sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:(a.x.mouvement==='À ranger'?-1:0)-(b.x.mouvement==='À ranger'?-1:0));
   F.forEach(({x,m})=>m.P.forEach(p=>{
     const cur=st[p.c], parts=(CL_COMBO[p.c]||{})[cur];
