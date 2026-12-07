@@ -45,6 +45,12 @@ service firebase.storage {
       allow delete: if member();
     }
 
+    // plans/{nom} : plan topo des réseaux (appli Équipe › Documents › 🗺️ Plan topo) — lu par l'équipe, déposé par le propriétaire
+    match /plans/{nom} {
+      allow read: if member();
+      allow create, update: if isOwner() && nom.matches('^[a-z0-9-]+[.]bin$') && request.resource.size <= 50 * 1024 * 1024;
+    }
+
     match /{autre=**} {
       allow read, write: if false;
     }

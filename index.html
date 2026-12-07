@@ -92,6 +92,15 @@ main{max-width:1240px;margin:0 auto;padding:14px 14px 80px}
 .seg-ctl{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
 .seg-ctl button{border:0;background:none;padding:7px 12px;cursor:pointer}
 .seg-ctl button.on{background:var(--navy);color:#fff}
+.tleg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 10px;font-size:13px;cursor:pointer;opacity:.55}
+.tchip.on{opacity:1;border-color:#b9c0cc;font-weight:600}.tchip i{width:16px;height:4px;border-radius:2px;display:inline-block}.tchip small{color:var(--muted);font-weight:400}
+.twrap{position:relative;height:calc(100vh - var(--hdrh) - 230px);min-height:460px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.twrap:fullscreen{height:100vh;border-radius:0}
+#topoCv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#topoCv:active{cursor:grabbing}
+.tctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.tctl button{width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:18px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tsrch{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 70px)}.tsrch .hint{margin:0;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:6px}
 #cl_type{flex-wrap:wrap}.cllong{color:#3a6ea5;font-weight:600}
 .seg-ctl .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;text-align:center;font-weight:600}
 select.sel,input.search{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
@@ -5624,7 +5633,8 @@ function docCard(d){const u=docUrl(d.lien),src=d.source||docSource(d.lien);
 function vDocs(el){
   const st=UI.doc||(UI.doc={q:'',cat:'',esp:'',src:'',group:'categorie'});
   if(!st.mode)st.mode='fiches';
-  const sw=`<div class="seg-ctl">${[['fiches','📚 Fiches'],['teams','🟣 Dossiers Teams']].map(([k,l])=>`<button class="${st.mode===k?'on':''}" onclick="UI.doc.mode='${k}';render()">${l}</button>`).join('')}</div>`;
+  const sw=`<div class="seg-ctl">${[['fiches','📚 Fiches'],['teams','🟣 Dossiers Teams'],['topo','🗺️ Plan topo']].map(([k,l])=>`<button class="${st.mode===k?'on':''}" onclick="UI.doc.mode='${k}';render()">${l}</button>`).join('')}</div>`;
+  if(st.mode==='topo')return vDocsTopo(el,`<div class="bar"><h2>Documents techniques</h2>${sw}<span class="sp"></span><!--topo--></div>`);
   if(st.mode==='teams')return vDocsTeams(el,`<div class="bar"><h2>Documents techniques</h2>${sw}<span class="sp"></span><button class="btn" onclick="dxUpdate()">🔄 Mettre à jour la liste</button></div>`);
   const L=docFiltered().sort((a,b)=>String(a.titre).localeCompare(String(b.titre),'fr',{numeric:true}));
   const ix=x=>{const i=ESPACES().indexOf(x);return i<0?999:i};
@@ -5645,6 +5655,109 @@ function vDocs(el){
       :ord.map(k=>`<div class="docgrp">${st.group==='categorie'?(DOC_CATS[k]||'📄')+' ':''}${esc(k)} <span class="n">${g[k].length}</span></div>${g[k].map(docCard).join('')}`).join('')}
     <p class="hint">${D.Documents.length} document${D.Documents.length>1?'s':''}. Les fichiers restent dans Drive ou Teams : le titre affiche le fichier dans l'appli (↗ pour l'ouvrir dans un onglet), avec tes propres droits d'accès.</p>`;
 }
+
+/* ================== PLAN TOPO (Documents › 🗺️ Plan topo) ==================
+   Plan des réseaux extérieurs (DWG « Réseaux Décembre 2005 » + plan de masse SEPEL lié), converti en un seul fichier plan-topo.bin :
+   'TOPO' + longueur (uint32) + index JSON (niveaux, tuiles, réseaux en vecteurs, en mètres) + tuiles WebP du fond de plan.
+   Rangé dans Firebase Storage (plans/topo.bin), lisible par l'équipe seulement (dépôt GitHub public : rien du plan ici).
+   Gardé sur l'appareil (Cache Storage) tant que le fichier ne change pas. */
+const TOPO={d:null,blob:null,err:'',loading:false,bm:new Map(),pend:new Set(),v:null,on:null,zones:false,lab:true,cv:null,ro:null,q:''};
+const isProprio=()=>{try{return FBM&&FB&&String(FB.whoami().email||'').toLowerCase()==='herve.desgranges@gl-events.com'}catch(e){return false}};
+async function topoParse(blob){
+  const buf=await blob.slice(0,8).arrayBuffer(),dv=new DataView(buf);
+  if(new TextDecoder().decode(buf.slice(0,4))!=='TOPO')throw new Error('Ce fichier n\'est pas un plan topo (plan-topo.bin)');
+  const n=dv.getUint32(4,true),idx=JSON.parse(new TextDecoder().decode(await blob.slice(8,8+n).arrayBuffer()));
+  idx.base=8+n;return idx}
+async function topoLoad(force){
+  if(TOPO.loading||(TOPO.d&&!force))return;TOPO.loading=true;TOPO.err='';
+  try{
+    if(!FBM||!FB||!FB.lirePlan)throw new Error('Plan disponible seulement dans l\'appli connectée à Firebase');
+    const blob=await FB.lirePlan('topo.bin');
+    const d=await topoParse(blob);TOPO.bm.forEach(b=>b.close&&b.close());TOPO.bm.clear();TOPO.pend.clear();
+    TOPO.blob=blob;TOPO.d=d;if(!TOPO.on){TOPO.on={};d.reseaux.groups.forEach(g=>TOPO.on[g.k]=true)}TOPO.v=null;
+  }catch(e){TOPO.err=e.message||String(e)}
+  TOPO.loading=false;if(tab==='Docs'&&UI.doc&&UI.doc.mode==='topo')render()}
+function topoFit(){const c=TOPO.cv,d=TOPO.d;if(!c||!d)return;const [X0,Y0,X1,Y1]=d.reseaux.bbox||d.bbox,W=c.clientWidth,H=c.clientHeight;
+  const s=Math.min(W/(X1-X0),H/(Y1-Y0))*0.96;TOPO.v={s,ox:(W-(X1-X0)*s)/2,oy:(H-(Y1-Y0)*s)/2};topoDraw()}
+function topoZoom(f,cx,cy){const c=TOPO.cv,v=TOPO.v;if(!c||!v)return;cx=cx==null?c.clientWidth/2:cx;cy=cy==null?c.clientHeight/2:cy;
+  const s=Math.max(0.15,Math.min(60,v.s*f));f=s/v.s;v.ox=cx-(cx-v.ox)*f;v.oy=cy-(cy-v.oy)*f;v.s=s;topoDraw()}
+function topoTile(z,x,y){const k=z+'/'+x+'/'+y,t=TOPO.d.tiles[k];if(!t)return null;const b=TOPO.bm.get(k);if(b)return b;
+  if(!TOPO.pend.has(k)){TOPO.pend.add(k);const blob=TOPO.blob;
+    createImageBitmap(blob.slice(TOPO.d.base+t[0],TOPO.d.base+t[0]+t[1],'image/webp')).then(bm=>{if(TOPO.blob!==blob)return;TOPO.bm.set(k,bm);TOPO.pend.delete(k);topoDraw()}).catch(()=>{})}
+  return null}
+let topoRaf=0;
+function topoDraw(){if(topoRaf)return;topoRaf=requestAnimationFrame(()=>{topoRaf=0;topoPaint()})}
+function topoPaint(){
+  const c=TOPO.cv,d=TOPO.d;if(!c||!d||!c.isConnected)return;const dpr=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
+  if(!TOPO.v)return topoFit();
+  const g=c.getContext('2d'),v=TOPO.v,[X0,Y0,X1,Y1]=d.bbox,TS=d.ts;
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';
+  // fond : niveau 0 (vue d'ensemble) toujours dessous, puis le niveau adapté au zoom
+  const want=d.levels.findIndex(l=>l.pxm>=v.s*dpr*0.9),zs=[0,want<0?d.levels.length-1:want].filter((z,i,a)=>a.indexOf(z)===i);
+  zs.forEach(z=>{const L=d.levels[z],k=v.s/L.pxm;
+    const x0=Math.max(0,Math.floor(-v.ox/k/TS)),x1=Math.min(L.nx-1,Math.floor((W-v.ox)/k/TS)),y0=Math.max(0,Math.floor(-v.oy/k/TS)),y1=Math.min(L.ny-1,Math.floor((H-v.oy)/k/TS));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const b=topoTile(z,x,y);if(b)g.drawImage(b,v.ox+x*TS*k,v.oy+y*TS*k,b.width*k,b.height*k)}});
+  g.setTransform(dpr*v.s,0,0,dpr*v.s,dpr*(v.ox-X0*v.s),dpr*(v.oy+Y1*v.s));g.scale(1,-1); // repère en mètres (y vers le haut)
+  const R=d.reseaux;
+  if(TOPO.zones)R.zones.forEach(z=>{g.fillStyle=z.c;g.globalAlpha=.35;g.beginPath();z.polys.forEach(rings=>rings.forEach(r=>{g.moveTo(r[0],r[1]);for(let i=2;i<r.length;i+=2)g.lineTo(r[i],r[i+1]);g.closePath()}));g.fill('evenodd');g.globalAlpha=1});
+  const lw=Math.max(1.3,Math.min(4,0.18*v.s))/v.s;g.lineJoin='round';g.lineCap='round';
+  R.groups.forEach(G=>{if(!TOPO.on[G.k])return;g.strokeStyle=G.c;g.lineWidth=lw;g.beginPath();
+    G.lines.forEach(p=>{g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1])});g.stroke()});
+  // annotations (diamètres, cotes…) quand elles deviennent lisibles, ou toutes celles qui correspondent à la recherche
+  const q=TOPO.q.trim().toLowerCase();
+  g.setTransform(dpr,0,0,dpr,0,0);
+  if(TOPO.lab||q)R.groups.forEach(G=>{if(!TOPO.on[G.k])return;G.texts.forEach(t=>{
+    const hit=q&&t[4].toLowerCase().includes(q),px=t[2]*v.s;if(!hit&&(!TOPO.lab||px<7))return;
+    const sx=v.ox+(t[0]-X0)*v.s,sy=v.oy+(Y1-t[1])*v.s;if(sx<-200||sy<-200||sx>W+200||sy>H+200)return;
+    const fs=Math.max(px,hit?11:7);g.save();g.translate(sx,sy);g.rotate(-t[3]*Math.PI/180);g.font=`600 ${fs}px system-ui,sans-serif`;
+    const a=t[5],m=/^M(\d)$/.exec(a),n=m?+m[1]:0;
+    g.textAlign=(n?[0,'left','center','right'][(n-1)%3+1]:/CENTER|MIDDLE/.test(a)?'center':/RIGHT/.test(a)?'right':'left');
+    g.textBaseline=n?(n<=3?'top':n<=6?'middle':'bottom'):(/^TOP/.test(a)?'top':/^MIDDLE|^MIDDLE_/.test(a)||a==='MIDDLE'?'middle':'alphabetic');
+    const lines=t[4].split('\n');
+    lines.forEach((s,i)=>{const yy=i*fs*1.15;if(hit){g.fillStyle='rgba(255,230,0,.85)';const w=g.measureText(s).width,x=g.textAlign==='center'?-w/2:g.textAlign==='right'?-w:0;g.fillRect(x-2,yy-fs,w+4,fs*1.3)}
+      g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(s,0,yy);g.fillStyle=G.c;g.fillText(s,0,yy)});g.restore()})});
+  // échelle
+  const m=[1,2,5,10,20,50,100,200,500].find(m=>m*v.s>=70)||500,wpx=m*v.s;g.fillStyle='rgba(255,255,255,.85)';g.fillRect(10,H-34,wpx+16,24);
+  g.fillStyle='#14213d';g.fillRect(18,H-16,wpx,3);g.font='12px system-ui,sans-serif';g.textAlign='left';g.textBaseline='alphabetic';g.fillText(m+' m',18,H-21)}
+function topoBind(c){
+  TOPO.cv=c;const P=new Map();let last=null,dist=0,moved=0;
+  c.addEventListener('wheel',e=>{e.preventDefault();const r=c.getBoundingClientRect();topoZoom(Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0018)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(P.size===2){const [a,b]=[...P.values()];dist=Math.hypot(a.x-b.x,a.y-b.y)}});
+  c.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!TOPO.v)return;const p=P.get(e.pointerId),r=c.getBoundingClientRect();
+    if(P.size===1){TOPO.v.ox+=e.clientX-p.x;TOPO.v.oy+=e.clientY-p.y;moved+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);P.set(e.pointerId,{x:e.clientX,y:e.clientY});topoDraw()}
+    else{P.set(e.pointerId,{x:e.clientX,y:e.clientY});const [a,b]=[...P.values()],nd=Math.hypot(a.x-b.x,a.y-b.y);if(dist)topoZoom(nd/dist,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);dist=nd}});
+  const up=e=>{P.delete(e.pointerId);if(P.size<2)dist=0};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  c.addEventListener('dblclick',e=>{const r=c.getBoundingClientRect();topoZoom(e.shiftKey?0.5:2,e.clientX-r.left,e.clientY-r.top)});
+  if(TOPO.ro)TOPO.ro.disconnect();TOPO.ro=new ResizeObserver(()=>topoDraw());TOPO.ro.observe(c);topoDraw()}
+function topoSet(k){if(k==='zones')TOPO.zones=!TOPO.zones;else if(k==='lab')TOPO.lab=!TOPO.lab;else if(k==='tout'){const all=Object.values(TOPO.on).every(Boolean);Object.keys(TOPO.on).forEach(x=>TOPO.on[x]=!all)}else TOPO.on[k]=!TOPO.on[k];
+  const b=$('#topoLeg');if(b)b.outerHTML=topoLeg();topoDraw()}
+function topoLeg(){const R=TOPO.d.reseaux,chip=(k,on,c,l,n)=>`<button class="tchip ${on?'on':''}" onclick="topoSet('${k}')"><i style="background:${c}"></i>${esc(l)}${n!=null?` <small>${n}</small>`:''}</button>`;
+  return `<div id="topoLeg" class="tleg">${R.groups.filter(g=>g.lines.length).map(g=>chip(g.k,TOPO.on[g.k],g.c,g.l,g.lines.length)).join('')}
+    ${chip('zones',TOPO.zones,'linear-gradient(90deg,#6cc070,#7aa7e8,#f0b45a)','Bassins versants (eaux pluviales)')}${chip('lab',TOPO.lab,'#14213d','Annotations')}
+    <button class="btn sm" onclick="topoSet('tout')">Tout / rien</button></div>`}
+function topoSearch(v){TOPO.q=v;topoDraw();const q=v.trim().toLowerCase(),R=TOPO.d&&TOPO.d.reseaux;if(!q||!R)return;
+  const hits=R.groups.filter(g=>TOPO.on[g.k]).flatMap(g=>g.texts.filter(t=>t[4].toLowerCase().includes(q)));const n=$('#topoN');if(n)n.textContent=hits.length?hits.length+' annotation'+(hits.length>1?'s':''):'aucune';}
+function topoFull(){const w=$('#topoWrap');if(!w)return;if(document.fullscreenElement)document.exitFullscreen();else if(w.requestFullscreen)w.requestFullscreen().catch(()=>{})}
+function topoUpload(){
+  modal(`<h2>📤 Mettre à jour le plan topo</h2><p>Choisis le fichier <b>plan-topo.bin</b> (fond de plan + réseaux, préparé depuis le DWG).</p>
+    <input id="topoF" type="file" accept=".bin"><p class="hint">Il remplace le plan actuel pour toute l'équipe. Le fichier est rangé dans Firebase Storage, lisible seulement par les comptes de l'équipe.</p>
+    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="topoGo" onclick="topoUpload2()">Envoyer</button></div>`)}
+async function topoUpload2(){const f=$('#topoF')&&$('#topoF').files[0];if(!f)return toast('Choisis le fichier plan-topo.bin',1);
+  const b=$('#topoGo');b.disabled=true;b.textContent='⏳ Envoi…';
+  try{await topoParse(f);await FB.envoyerPlan('topo.bin',f);closeModal(true);TOPO.d=null;toast('✓ Plan topo mis à jour');topoLoad(true)}
+  catch(e){b.disabled=false;b.textContent='Envoyer';toast(e.message||String(e),1)}}
+function vDocsTopo(el,head){
+  const own=isProprio(),up=own?`<button class="btn" onclick="topoUpload()">📤 Mettre à jour le plan</button>`:'';
+  if(!TOPO.d){if(!TOPO.loading&&!TOPO.err)topoLoad();
+    el.innerHTML=head.replace('<!--topo-->',up)+(TOPO.err?`<div class="docwarn">⚠️ Plan topo indisponible : ${esc(TOPO.err)}${/introuvable/i.test(TOPO.err)?`<br>${own?'Touche « 📤 Mettre à jour le plan » pour déposer le fichier plan-topo.bin.':'Le plan n\'a pas encore été déposé dans l\'appli.'}`:/refus/i.test(TOPO.err)?'<br>Le propriétaire doit publier les nouvelles règles Storage (console Firebase › Storage › Règles).':''}</div>
+      <button class="btn" onclick="TOPO.err='';render()">↻ Réessayer</button>`:`<p class="empty">⏳ Chargement du plan topo…</p>`);return}
+  el.innerHTML=head.replace('<!--topo-->',up)+`<div class="bar chf">${topoLeg()}</div>
+    <div id="topoWrap" class="twrap"><canvas id="topoCv"></canvas>
+      <div class="tctl"><button onclick="topoZoom(1.6)" title="Zoomer">+</button><button onclick="topoZoom(1/1.6)" title="Dézoomer">−</button><button onclick="topoFit()" title="Tout le parc">⤢</button><button onclick="topoFull()" title="Plein écran">⛶</button></div>
+      <div class="tsrch"><input class="search" type="search" placeholder="Chercher une annotation (ex. Ø300, G, HTA…)" value="${esc(TOPO.q)}" oninput="topoSearch(this.value)"><span id="topoN" class="hint"></span></div></div>
+    <p class="hint">Plan des réseaux extérieurs (assainissement, eau, éclairage, électricité, gaz, télécom…) d'après le DWG « Réseaux Décembre 2005 » sur le fond du plan de masse SEPEL. Molette ou pincement pour zoomer, glisser pour se déplacer, double-clic pour zoomer ; les annotations apparaissent en zoomant. Plan de 2005 : vérifier sur place avant de creuser.</p>`;
+  topoBind($('#topoCv'));if(TOPO.q)topoSearch(TOPO.q)}
 
 let DB=null;
 function demoSeed(){

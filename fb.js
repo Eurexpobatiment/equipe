@@ -295,6 +295,31 @@ export async function lireDevis(bid, fid) {
   if (!devisOk()) throw new Error('Stockage des fichiers indisponible');
   try { return await S.getBlob(devisRef(bid, fid)); } catch (e) { throw new Error(errMsg(e)); }
 }
+/* Plan topo des réseaux (onglet Documents › 🗺️ Plan topo) : un fichier plans/topo.bin dans Storage (règles : lu par l'équipe, déposé par le propriétaire).
+ * Gardé sur l'appareil (Cache Storage) tant que le fichier ne change pas ; sans réseau, la dernière copie gardée. */
+const planRef = n => S.ref(st, `plans/${n}`);
+export async function lirePlan(n) {
+  if (!devisOk()) throw new Error('Stockage des fichiers indisponible');
+  const cache = await caches.open('equipe-plans').catch(() => null);
+  let meta = null;
+  try { meta = await S.getMetadata(planRef(n)); }
+  catch (e) {
+    if (cache) { const k = (await cache.keys()).find(r => r.url.includes('/plans/' + n)); if (k) return (await cache.match(k)).blob(); }
+    throw new Error(e && e.code === 'storage/object-not-found' ? 'fichier introuvable dans l\'appli' : errMsg(e));
+  }
+  const key = `${location.origin}/__cache/plans/${n}?g=${meta.generation}`;
+  if (cache) { const hit = await cache.match(key); if (hit) return hit.blob(); }
+  let blob;
+  try { blob = await S.getBlob(planRef(n)); } catch (e) { throw new Error(errMsg(e)); }
+  if (cache) { for (const k of await cache.keys()) if (k.url.includes('/plans/' + n)) await cache.delete(k); await cache.put(key, new Response(blob)).catch(() => {}); }
+  return blob;
+}
+export async function envoyerPlan(n, file) {
+  if (!devisOk()) throw new Error('Stockage des fichiers indisponible');
+  if (!navigator.onLine) throw new Error('Pas de connexion');
+  const meta = { contentType: 'application/octet-stream', customMetadata: { nom: encodeURIComponent(String(file.name || n).slice(0, 150)), par: me || '' } };
+  try { await S.uploadBytes(planRef(n), file, meta); } catch (e) { throw new Error(errMsg(e)); }
+}
 /* Charte des rapports (photo et logo de la page de garde), partagée avec l'appli Consommations : ConsoServeur/charte (lecture libre) */
 export async function lireCharte() {
   try { const d = await F.getDoc(F.doc(db, 'ConsoServeur', 'charte')); return d.exists() ? d.data() : {}; } catch (e) { return {}; }

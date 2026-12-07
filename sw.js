@@ -1,6 +1,6 @@
 /* Service worker : garde l'écran de l'appli sur l'appareil (et la bibliothèque Firebase) pour l'ouvrir même sans réseau.
    Les données hors connexion sont gardées par Firebase lui-même. */
-const CACHE = "equipe-v105";
+const CACHE = "equipe-v106";
 const SHELL = ["./", "index.html", "ebms-salons.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/icon.svg", "logo.png"];
 
 self.addEventListener("install", e => {
@@ -8,7 +8,7 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== "equipe-plans").map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", e => {
