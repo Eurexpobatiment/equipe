@@ -969,7 +969,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '38'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '39'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[]};
@@ -4031,7 +4031,7 @@ function vDesp(el){
       <div class="kpi ${E.late?'neg':''}"><span>Échéances dépassées</span><b>${E.late}</b><small>équipement${E.late>1?'s':''}</small></div>
       <div class="kpi"><span>À prévoir sous 90 j</span><b>${E.soon}</b><small>équipement${E.soon>1?'s':''}</small></div>
       <div class="kpi ${acomp?'warnk':''}"><span>Fiches à compléter</span><b>${acomp}</b><small>sans plan d'inspection</small></div></div>
-    ${D.Desp.some(e=>/^Clim – /.test(e.groupe||''))?'':`<div class="bar"><button class="btn pri" id="dsclim" onclick="despAjoutClim()">⬇️ Ajouter les 11 climatisations relevées (dossier Clim DESP)</button></div>`}
+    ${D.Desp.some(e=>/^Clim – /.test(e.groupe||''))?'':`<div class="bar"><button class="btn pri" id="dsclim" onclick="despAjoutClim()">⬇️ Ajouter les 12 climatisations relevées (dossier Clim DESP)</button></div>`}
     ${EC.length?`<div class="bblock"><h3>📅 Prochaines échéances</h3><div class="dsech">${EC.map(x=>{const j=despJ(x.d);return `<button class="dsec ${despCls(x.d)}" onclick="UI.ds.g=${esc(JSON.stringify(x.g))};render()">
       <b>${fD(x.d,{day:'2-digit',month:'short',year:'numeric'})}</b><span>${esc(libEc[x.k])}</span><small>${esc(x.g)} · ${x.L.length>1?x.L.length+' équipements':esc(x.L[0].repere)}</small>
       <em>${j<0?pl0(-j,'jour')+' de retard':'dans '+(j>60?Math.round(j/30.4)+' mois':pl0(j,'jour'))}</em></button>`}).join('')}</div></div>`:''}
