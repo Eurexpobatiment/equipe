@@ -969,7 +969,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '36'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '37'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[]};
@@ -4031,6 +4031,7 @@ function vDesp(el){
       <div class="kpi ${E.late?'neg':''}"><span>Échéances dépassées</span><b>${E.late}</b><small>équipement${E.late>1?'s':''}</small></div>
       <div class="kpi"><span>À prévoir sous 90 j</span><b>${E.soon}</b><small>équipement${E.soon>1?'s':''}</small></div>
       <div class="kpi ${acomp?'warnk':''}"><span>Fiches à compléter</span><b>${acomp}</b><small>sans plan d'inspection</small></div></div>
+    ${D.Desp.some(e=>/^Clim – /.test(e.groupe||''))?'':`<div class="bar"><button class="btn pri" id="dsclim" onclick="despAjoutClim()">⬇️ Ajouter les 12 climatisations relevées (dossier Clim DESP)</button></div>`}
     ${EC.length?`<div class="bblock"><h3>📅 Prochaines échéances</h3><div class="dsech">${EC.map(x=>{const j=despJ(x.d);return `<button class="dsec ${despCls(x.d)}" onclick="UI.ds.g=${esc(JSON.stringify(x.g))};render()">
       <b>${fD(x.d,{day:'2-digit',month:'short',year:'numeric'})}</b><span>${esc(libEc[x.k])}</span><small>${esc(x.g)} · ${x.L.length>1?x.L.length+' équipements':esc(x.L[0].repere)}</small>
       <em>${j<0?pl0(-j,'jour')+' de retard':'dans '+(j>60?Math.round(j/30.4)+' mois':pl0(j,'jour'))}</em></button>`}).join('')}</div></div>`:''}
@@ -4138,6 +4139,11 @@ async function despImport(){
   const done=setBusy($('#dsimp'),'Reprise en cours…');
   try{if(!window.DESP_SEED)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='desp-seed.js?v='+FB_VER;s.onload=ok;s.onerror=()=>ko(new Error('Liste des équipements introuvable (connexion ?)'));document.head.appendChild(s)});
     const r=await api('importDesp',{items:window.DESP_SEED});if(!FBM)await loadAll(true);toast(r.equipements+' équipements et '+r.operations+' opérations repris ✓')}catch(e){done();toast(e.message,1)}
+}
+async function despAjoutClim(){
+  const done=setBusy($('#dsclim'),'Ajout en cours…');
+  try{if(!window.DESP_CLIM)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='desp-clim.js?v='+FB_VER;s.onload=ok;s.onerror=()=>ko(new Error('Liste des climatisations introuvable (connexion ?)'));document.head.appendChild(s)});
+    const r=await api('ajoutDesp',{items:window.DESP_CLIM});if(!FBM)await loadAll(true);toast(r.equipements+' climatisations ajoutées ✓')}catch(e){done();toast(e.message,1)}
 }
 async function despExport(){
   try{await loadXLSX();const t=today(),wb=XLSX.utils.book_new(),dF=s=>s?parseD(s):'';
@@ -5819,6 +5825,7 @@ function demoHandle(a,p){
   if(!DB.Projets){DB.Projets=[];DB.ProjetMvts=[]}
   if(!DB.Benchmarks){DB.Benchmarks=[];DB.BenchOffres=[]}
   if(!DB.Desp){DB.Desp=[];DB.DespOps=[]}
+  if(a==='ajoutDesp'){let n=DB.Desp.reduce((m,e)=>Math.max(m,+e.ordre||0),0),k=0;p.items.forEach(x=>{if(DB.Desp.some(e=>e.groupe===x.groupe&&e.repere===x.repere))return;const o={...x,id:Math.random().toString(36).slice(2,10),ordre:String(++n),majPar:p.user};delete o.ops;DB.Desp.push(o);k++});if(!k)throw new Error('Ces équipements sont déjà dans le suivi');return {equipements:k,operations:0}}
   if(a==='importDesp'){if(DB.Desp.length)throw new Error('Des équipements DESP existent déjà : reprise refusée');let n=0;p.items.forEach((x,i)=>{const o={...x,id:Math.random().toString(36).slice(2,10),ordre:String(i+1),majPar:p.user};delete o.ops;DB.Desp.push(o);(x.ops||[]).forEach(op=>{n++;DB.DespOps.push({...op,id:Math.random().toString(36).slice(2,10),equipId:o.id,creePar:p.user})})});return {equipements:DB.Desp.length,operations:n}}
   if(a==='saveDespOps'){(p.equips||[]).forEach(it=>demoHandle('save',{sheet:'Desp',user:p.user,item:it}));return p.ops.map(it=>demoHandle('save',{sheet:'DespOps',user:p.user,item:it}))}
   if(a==='save'&&p.sheet==='Benchmarks'&&!p.item.id)p.item.proprio=p.user;

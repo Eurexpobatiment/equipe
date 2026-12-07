@@ -389,6 +389,22 @@ async function importDesp(items) {
   journal('reprise', 'Desp', '', E.length + ' équipements, ' + O.length + ' opérations');
   return { equipements: E.length, operations: O.length };
 }
+// Conformité › DESP : ajout d'équipements à un suivi existant (sans doublon : même groupe + repère, ou même n° de série)
+async function ajoutDesp(items) {
+  if (!Array.isArray(items) || !items.length) throw new Error('Liste vide');
+  const cur = D_.Desp || [], sn = v => String(v || '').trim().toLowerCase();
+  const existe = x => cur.some(e => (e.groupe === x.groupe && e.repere === x.repere) || (sn(x.numSerie) && sn(e.numSerie) === sn(x.numSerie)));
+  let n = cur.reduce((m, e) => Math.max(m, +e.ordre || 0), 0);
+  const E = [], O = [];
+  items.filter(x => !existe(x)).forEach(x => {
+    const e = prepare('Desp', Object.assign({}, x, { ordre: String(++n) }), me, null, [], {}); E.push(e);
+    (x.ops || []).forEach(op => O.push(prepare('DespOps', Object.assign({}, op, { equipId: e.id }), me, null, [], {})));
+  });
+  if (!E.length) throw new Error('Ces équipements sont déjà dans le suivi');
+  await bulk('Desp', E); if (O.length) await bulk('DespOps', O);
+  journal('ajout', 'Desp', '', E.length + ' équipements ajoutés');
+  return { equipements: E.length, operations: O.length };
+}
 // Opération saisie pour plusieurs équipements à la fois (+ mise à jour de leurs dates) : une seule écriture
 async function saveDespOps(ops, equips) {
   const b = F.writeBatch(db), out = [];
@@ -478,6 +494,7 @@ export async function api(action, p = {}) {
     case 'lu': return memoLu(p.id, p.lu);
     case 'importDrapeaux': return importDrapeaux(p.items);
     case 'importDesp': return importDesp(p.items);
+    case 'ajoutDesp': return ajoutDesp(p.items);
     case 'saveDespOps': return saveDespOps(p.ops, p.equips);
     case 'importBudget': return importBudget(p.data);
     case 'importClefs': return importClefs(p.data);
