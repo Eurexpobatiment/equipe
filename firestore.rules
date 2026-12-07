@@ -10,7 +10,9 @@ service cloud.firestore {
     function isOwner() { return signedIn() && myEmail() == 'VOTRE_EMAIL'; }
     function accPath() { return /databases/$(db)/documents/Acces/$(myEmail()); }
     function hasAcc() { return signedIn() && exists(accPath()) && get(accPath()).data.actif != 'non'; }
-    function member() { return isOwner() || hasAcc(); }
+    // Rôle « Devis seul » : accès à l'appli Devis réserves uniquement (pas aux données de l'appli Équipe)
+    function member() { return isOwner() || (hasAcc() && get(accPath()).data.get('role', '') != 'Devis seul'); }
+    function devisOk() { return isOwner() || hasAcc(); }
     function myNom() { return get(accPath()).data.nom; }
     function admin() { return isOwner() || (hasAcc() && get(accPath()).data.role == 'Responsable'); }
     function small() { return request.resource.data.keys().size() <= 40; }
@@ -133,6 +135,15 @@ service cloud.firestore {
     match /Journal/{id} {
       allow create: if member() && (isOwner() || request.resource.data.auteur == myNom());
       allow read: if admin();
+    }
+
+    // Appli Devis réserves : membres de l'équipe et comptes « Devis seul » (ce bloc est aussi dans les règles publiées)
+    match /{col}/{id} {
+      allow read, write: if devisOk() && col in ['DevisBPU', 'DevisParam', 'DevisReserves', 'DevisRegistre'];
+    }
+    // Salons du Planning EBMS (menu « Salon » de l'appli Devis)
+    match /Documents/{id} {
+      allow read: if devisOk() && resource.data.get('ebms', '') == 'oui';
     }
 
     // Verrou de la nacelle (évite deux réservations simultanées)

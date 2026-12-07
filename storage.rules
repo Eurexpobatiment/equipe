@@ -9,7 +9,8 @@ service firebase.storage {
     function myEmail() { return request.auth.token.email.lower(); }
     function isOwner() { return signedIn() && myEmail() == 'herve.desgranges@gl-events.com'; }
     function accPath() { return /databases/(default)/documents/Acces/$(myEmail()); }
-    function member() { return isOwner() || (signedIn() && firestore.exists(accPath()) && firestore.get(accPath()).data.actif != 'non'); }
+    function member() { return isOwner() || (signedIn() && firestore.exists(accPath()) && firestore.get(accPath()).data.actif != 'non'
+                                          && firestore.get(accPath()).data.get('role', '') != 'Devis seul'); }
     function mien(cle) { return signedIn() && firestore.get(/databases/(default)/documents/Demandes/$(cle)).data.get('compte', '') == myEmail(); }
 
     // demandes/{clé de la demande}/{identifiant du fichier}

@@ -654,7 +654,7 @@ const CONFIG = {
   // Suggestions pour les champs « Hall / lieu » (on peut toujours saisir autre chose) — à adapter
   halls: ['Hall 1','Hall 2.1 AB','Hall 2.1 Ext','Hall 2.2','Hall 2.3','Hall 3.1','Hall 3.2','Hall 4.1','Hall 4.2','Hall 4.3','Hall 5.1','Hall 5.2','Hall 6.1','Hall 6.2','Hall 6.3','Hall 7'],
   autresEspaces: ['Bureaux / administratif','Parvis','Parkings','Voiries / extérieurs','Toitures','Locaux techniques','Sous-sol / galeries techniques'],
-  roles: ['Responsable','Technicien','Régisseur'],
+  roles: ['Responsable','Technicien','Régisseur','Devis seul'], // « Devis seul » : accès à l'appli Devis réserves uniquement
   // Onglet Documents : boutons vers les dossiers d'origine (laisser l'adresse vide pour masquer le bouton)
   docsLiens: [
     {l:'📁 Dossier Google Drive', u:''},
@@ -960,7 +960,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '35'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '36'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[]};
@@ -1007,7 +1007,7 @@ const hue=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;retu
 const pcol=s=>`hsl(${hue(s)} 52% 42%)`;
 const initials=n=>String(n).split(/[\s-]+/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const pill=n=>`<span class="pill"><i style="background:${pcol(n)}">${esc(initials(n))}</i>${esc(n)}</span>`;
-const people=role=>{const a=D.Equipe.filter(e=>e.actif!=='non');const f=role?a.filter(e=>e.role===role):a;return (f.length?f:a).map(e=>e.nom).sort((x,y)=>x.localeCompare(y,'fr'))};
+const people=role=>{const a=D.Equipe.filter(e=>e.actif!=='non'&&e.role!=='Devis seul');const f=role?a.filter(e=>e.role===role):a;return (f.length?f:a).map(e=>e.nom).sort((x,y)=>x.localeCompare(y,'fr'))};
 
 function toast(msg,ko){const t=document.createElement('div');t.className='toast'+(ko?' ko':'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ko?4500:2200)}
 function setSync(ok){const s=$('#sync');s.className='dot '+(ok?'ok':'ko');s.title=ok?'À jour':'Hors ligne / erreur'}
@@ -1359,8 +1359,8 @@ function vEquipe(el){
     <div class="eqadd"><input id="eqn" placeholder="Prénom et nom du nouveau membre" autocomplete="off" onkeydown="if(event.key==='Enter')eqAdd()">
       <select id="eqr" class="sel">${CONFIG.roles.map(r=>`<option ${r===(UI.eqRole||'Technicien')?'selected':''}>${r}</option>`).join('')}</select>
       <button class="btn pri" id="eqb" onclick="eqAdd()">+ Ajouter</button></div>
-    <p class="hint">Les personnes avec le rôle <b>Régisseur</b> apparaissent dans le planning de présence. ${FBM?`<br>🔐 <b>L'adresse e-mail sert à se connecter</b> : sans adresse, la personne ne peut pas ouvrir l'appli. Une fois son adresse saisie, elle ouvre l'appli, touche « Première connexion » et choisit son mot de passe. Seuls les <b>Responsables</b> peuvent modifier l'équipe.<br>✉️ La même adresse reçoit un mail dès qu'une tâche lui est attribuée (sauf si c'est elle-même qui se l'attribue).`:`Une fois ajouté, chacun choisit son nom en ouvrant l'appli sur son téléphone.<br>✉️ Avec une adresse e-mail, la personne reçoit un mail dès qu'une tâche lui est attribuée (sauf si c'est elle-même qui se l'attribue). Sans adresse, pas de mail.`}</p>
-    ${CONFIG.roles.map(r=>{const L=act.filter(e=>e.role===r);return `<h3 class="eqh">${r}s <span class="n">${L.length}</span></h3><div class="eqlist">${L.map(row).join('')||'<p class="empty">Personne pour l\'instant.</p>'}</div>`}).join('')}
+    <p class="hint">Les personnes avec le rôle <b>Régisseur</b> apparaissent dans le planning de présence. Le rôle <b>Devis seul</b> ouvre uniquement l'appli Devis réserves : la personne n'a pas accès à l'appli Équipe et n'apparaît dans aucune liste. ${FBM?`<br>🔐 <b>L'adresse e-mail sert à se connecter</b> : sans adresse, la personne ne peut pas ouvrir l'appli. Une fois son adresse saisie, elle ouvre l'appli, touche « Première connexion » et choisit son mot de passe. Seuls les <b>Responsables</b> peuvent modifier l'équipe.<br>✉️ La même adresse reçoit un mail dès qu'une tâche lui est attribuée (sauf si c'est elle-même qui se l'attribue).`:`Une fois ajouté, chacun choisit son nom en ouvrant l'appli sur son téléphone.<br>✉️ Avec une adresse e-mail, la personne reçoit un mail dès qu'une tâche lui est attribuée (sauf si c'est elle-même qui se l'attribue). Sans adresse, pas de mail.`}</p>
+    ${CONFIG.roles.map(r=>{const L=act.filter(e=>e.role===r);return `<h3 class="eqh">${r==='Devis seul'?'Accès « Devis seul »':r+'s'} <span class="n">${L.length}</span></h3><div class="eqlist">${L.map(row).join('')||'<p class="empty">Personne pour l\'instant.</p>'}</div>`}).join('')}
     ${act.filter(e=>!CONFIG.roles.includes(e.role)).map(row).join('')}
     ${off.length?`<h3 class="eqh">Retirés <span class="n">${off.length}</span></h3><div class="eqlist">${off.map(e=>`<div class="eqrow off">${pill(e.nom)}<span class="sp"></span><button class="btn sm" onclick="eqSet('${e.id}','actif','oui',this)">Réactiver</button></div>`).join('')}</div>`:''}`;
 }
@@ -5755,6 +5755,13 @@ async function fbStart(){
   FB.bind(D);
   FB.onBackgroundError(m=>{toast('Pas enregistré : '+m,1)});
   FB.onAuth(st=>{
+    if(st.etat==='ok'&&st.role==='Devis seul'){ // accès limité à l'appli Devis réserves
+      FB.stop(); me=''; loaded=false; $('#view').innerHTML='<div class="loading">Accès limité à l\'appli Devis</div>';
+      return fbModal(`<h2>Accès à l'appli Devis uniquement</h2>
+        <p>Ton compte <b>${esc(st.email)}</b> donne accès à l'appli <b>Devis réserves</b>, pas à l'appli Équipe.</p>
+        <div class="acts"><button class="btn" onclick="FB.logout()">Se déconnecter</button><span class="sp"></span>
+          <a class="btn pri" style="text-decoration:none" href="https://eurexpobatiment.github.io/devis/v2/">Ouvrir l'appli Devis</a></div>`);
+    }
     if(st.etat==='ok'){
       const ch=me!==st.nom; me=st.nom; if(ch)Object.assign(AL,{etat:'',regl:null,ext:null,err:'',f:''}); render();
       if($('.ov.fbauth'))closeModal(true);

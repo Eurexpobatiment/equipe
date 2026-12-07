@@ -113,7 +113,7 @@ const memoActif = (m, auj) => m.statut !== 'Archivé' && !(m.jusquau && m.jusqua
 const svDebut = m => m.dateDebut || m.dateBulletin || String(m.creeLe || '').slice(0, 10);
 
 export function alertesSurete(D, S, auj, moi) {
-  const A = [], equipe = (D.Equipe || []).filter(e => e.actif !== 'non').map(e => e.nom);
+  const A = [], equipe = (D.Equipe || []).filter(e => e.actif !== 'non' && e.role !== 'Devis seul').map(e => e.nom);
   (D.Memos || []).forEach(m => {
     if (!memoActif(m, auj) || !['Critique', 'Important'].includes(m.niveau)) return;
     const sv = m.type === SV; if (!sv && m.type !== 'Vigilance') return;
