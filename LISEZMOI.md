@@ -44,3 +44,9 @@ Les données sont dans un Google Sheet, et la page est hébergée sur GitHub Pag
 - L'onglet **Journal** du Sheet garde la trace de qui a ajouté, modifié ou supprimé quoi.
 
 ⚠️ L'accès se fait sans mot de passe : toute personne qui a le lien peut consulter et modifier. Garde le lien dans l'équipe. Le Journal permet de retrouver qui a fait une modification.
+
+## Supervision Eurexpo (Dashboard) : bouton « 🔎 Vérifier » et États des lieux
+- Chaque alerte du Dashboard a un bouton **🔎 Vérifier** : source (module ou appli), date de lecture des données, dernière saisie, règle appliquée et données de la fiche, puis **Ouvrir la fiche d'origine**. Chaque vérification est notée dans le Journal (qui, quand), lisible par les responsables.
+- Nouveau domaine **📋 États des lieux** (seuils dans ⚙️ Réglages) : EDL non réalisé ou à confirmer, enchaînement sortie / entrée sur un même hall, réserve sécurité ouverte, réserves sans devis envoyé, réserves à répétition sur un hall.
+- En touchant la tuile, panneau **Par salon / Par hall / Par lot** (À venir → En cours → Sortie à faire → Réserves en cours → Clôturé), calculé à partir des fiches EDL de la Régie et des réserves de l'appli Devis EDL (collections DevisReserves et DevisRegistre du même projet Firebase : leur lecture doit être autorisée aux membres dans les règles publiées).
+- Liens directs vers un onglet : `…/equipe/#Regie`, `#Supervision` (Dashboard), `#EDL` (Dashboard filtré sur les états des lieux), `#Veille`, `#Documents`, `#Budget`…

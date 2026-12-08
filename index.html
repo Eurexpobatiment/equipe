@@ -572,6 +572,13 @@ button.doccard.dxd{width:100%;text-align:left;font:inherit;cursor:pointer}button
 .albh h2::before{content:'';flex:none;width:28px;height:10px;background:var(--mint)}
 .albs{font-size:14px;color:#475569}.albs b.n3{color:var(--accent)}.albs b.n2{color:#b9770e}
 .albt{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin-bottom:10px}
+.alvf{margin-left:6px;white-space:nowrap}
+.alpv{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}.alpv th{text-align:left;color:var(--muted);font-weight:600;width:34%;vertical-align:top;padding:4px 8px 4px 0}.alpv td{padding:4px 0;border-bottom:1px solid var(--line)}
+.edlp{margin:12px 0;padding:10px;border:1px solid var(--line);background:#fff}.edlp h3{margin:0 10px 0 0}
+.edlt{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.edlt th{text-align:left;color:var(--muted);font-weight:600;border-bottom:2px solid var(--line);padding:6px 6px}
+.edlt td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.edlt tr:not(:first-child){cursor:pointer}.edlt tr:not(:first-child):hover{background:#f5f7fb}
+.edlt .pill{color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap}
+@media(max-width:820px){.edlt{display:block;overflow-x:auto}}
 .alt{border:1px solid var(--line);background:#fff;border-radius:2px;padding:8px 11px;text-align:left;cursor:pointer;font:inherit;color:var(--txt);border-top:4px solid var(--ok);display:flex;flex-direction:column;gap:1px}
 .alt.n3{border-top-color:var(--accent)}.alt.n2{border-top-color:var(--warn)}.alt.n1{border-top-color:var(--blue)}
 .alt.on{background:#eef2f9;border-color:var(--navy)}
@@ -969,7 +976,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '41'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '42'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[]};
@@ -1623,7 +1630,7 @@ async function alCharger(force){
     if(b.conso){try{const M=await alMetier('../conso/metier.js','M');brut.conso={tous:M.tousCalcules(b.conso).tous};brut.h43=(b.conso.srv||{}).h43||null;prec=M.editionPrecedente}catch(e){brut.errs.conso=e.message}}
     if(b.cpt){try{const M=await alMetier('../compteurs/metier.js','Metier');brut.cptEau=M.getEau(b.cpt);brut.cptCtrl=M.getControles(b.cpt,ALM.periodeCible(today(),S),new Date());
       brut.cptActifs=M.lireCompteurs(b.cpt).filter(c=>c.actif).length}catch(e){brut.errs.cpt=e.message}}
-    brut.temp=b.temp;brut.tickets=b.tickets;brut.demandes=b.demandes;
+    brut.temp=b.temp;brut.tickets=b.tickets;brut.demandes=b.demandes;brut.devis=b.devis;
     AL.ext=ALM.reduire(brut,today(),prec);
     lsSet('equipe.al.ext',JSON.stringify({moi:me,ext:AL.ext}));
   }catch(e){AL.err=e.message}
@@ -1650,8 +1657,8 @@ function alHtml(){
   AL.L=vus;
   const lignes=vus.map((a,i)=>`<div class="alr n${a.niv}" onclick="alAller(${i})"><span class="aln">${ALM.NIVEAUX[a.niv]}</span>
       <div class="alx"><b>${esc(a.titre)}</b><small><i>${esc(dn(a.dom))}${a.cat?' · '+esc(a.cat):''}</i>${a.detail?' — '+esc(a.detail):''}</small></div>
-      ${a.val?`<span class="alv">${esc(a.val)}</span>`:''}<button class="link" onclick="event.stopPropagation();alMasquer(${i})" title="Ne plus afficher cette alerte pendant 7 jours (sur cet appareil)">Masquer</button></div>`).join('');
-  return `<section class="alb">${tete}<div class="albt">${tuiles}</div>
+      ${a.val?`<span class="alv">${esc(a.val)}</span>`:''}<button class="btn sm alvf" onclick="event.stopPropagation();alPreuve(${i})" title="Voir d'où vient ce point et ouvrir la fiche d'origine">🔎 Vérifier</button><button class="link" onclick="event.stopPropagation();alMasquer(${i})" title="Ne plus afficher cette alerte pendant 7 jours (sur cet appareil)">Masquer</button></div>`).join('');
+  return `<section class="alb">${tete}<div class="albt">${tuiles}</div>${AL.f==='edl'?edlPanneau():''}
     ${AL.err?`<p class="hint negt">Lecture des autres applis impossible : ${esc(AL.err)}</p>`:''}
     ${!AL.ext&&AL.charge?'<p class="hint">Lecture des consommations, compteurs, tickets et demandes…</p>':''}
     ${lignes||`<p class="alok">✓ ${AL.f?'Rien à signaler pour '+esc(dn(AL.f))+'.':'Aucune alerte en cours.'}</p>`}
@@ -1670,8 +1677,72 @@ function alAller(i){
   if(k==='sv')return svOpen(v);
   if(k==='tache')return editTache(v);
   if(k==='chantier'){goTab('Travaux');return chEdit(v)}
+  if(k==='edl')return editAg('EDL',v);
+  if(k==='devis')return goTab('Devis');
   if(k==='recharger')return alCharger(true);
 }
+/* ---------- 🔎 Vérifier : d'où vient le point, données de la fiche, ouverture de la source ---------- */
+const AL_SRC={tab:v=>(TABS.find(t=>t.id===v)||{l:v}).l.replace(/^\S+\s/,''),budget:()=>'Budget › ligne budgétaire',budgetTab:()=>'Budget › synthèse',projet:()=>'Suivi projets › fiche projet',
+  memo:()=>'Mémo vigilance › point de vigilance',sv:()=>'Veille sûreté › bulletin',tache:()=>'Tâches › fiche tâche',chantier:()=>'Travaux › fiche chantier',edl:()=>'Régie évènementielle › États des lieux',devis:()=>'Devis EDL (BatiScript)',recharger:()=>'Lecture des autres applis'};
+const AL_EXT=['Conso','Compteurs','Tickets','Demandes','Temp','Devis'];
+function alPreuveHtml(a){
+  const [k,v]=a.go||[],P=a.preuve||{},src=P.src||(AL_SRC[k]?AL_SRC[k](v):'—');
+  const ext=(k==='tab'&&AL_EXT.includes(v))||k==='devis'||(a.id||'').startsWith('edl-secu')||(a.id||'').startsWith('edl-devis')||(a.id||'').startsWith('edl-recur');
+  const lu=ext&&AL.ext?new Date(AL.ext.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'en direct (données de l\'appli)';
+  const ch=(P.champs||[]).map(([l,x])=>`<tr><th>${esc(l)}</th><td>${esc(x)}</td></tr>`).join('');
+  return `<h2>🔎 Vérifier</h2><p><b>${esc(a.titre)}</b><br><small>${esc(ALM.NIVEAUX[a.niv])} · ${esc((ALM.DOMAINES.find(d=>d.id===a.dom)||{}).l||'')}${a.cat?' · '+esc(a.cat):''}</small></p>
+    <table class="alpv"><tr><th>Source</th><td>${esc(src)}</td></tr><tr><th>Données lues</th><td>${esc(lu)}</td></tr>
+      ${P.par||P.le?`<tr><th>Dernière saisie</th><td>${esc([P.par,P.le?fDT(P.le):''].filter(Boolean).join(' · '))}</td></tr>`:''}
+      ${P.regle?`<tr><th>Règle appliquée</th><td>${esc(P.regle)}</td></tr>`:''}
+      ${a.detail?`<tr><th>Constat</th><td>${esc(a.detail)}</td></tr>`:''}${ch}</table>
+    ${ch?'':'<p class="hint">Le détail est sur la fiche d\'origine : ouvre-la pour contrôler.</p>'}
+    <p class="hint">Ce tableau aide à piloter : il ne remplace ni le registre de sécurité ni la main courante, qui font foi.</p>`;
+}
+function alPreuve(i){
+  const a=AL.L[i];if(!a)return;
+  modal(alPreuveHtml(a)+`<div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Fermer</button>${a.go&&a.go[0]!=='recharger'?`<button class="btn pri" onclick="closeModal(true);alAller(${i})">Ouvrir la fiche d'origine</button>`:''}</div>`);
+  try{FB.alTrace&&FB.alTrace(a.id)}catch(e){} // journal : qui a vérifié quoi, quand (consultable par les responsables)
+}
+/* ---------- Panneau États des lieux : par salon, par hall, par lot ---------- */
+const EDL_ETAT_COL={'À venir':'#64748b','En cours':'#2563eb','Sortie à faire':'#d97706','Réserves en cours':'#dc2626','Clôturé':'#16a34a'};
+function edlPanneau(){
+  let Y;try{Y=ALM.edlSynthese(D,AL.ext,today(),Date.now())}catch(e){return `<p class="hint negt">Synthèse des états des lieux impossible : ${esc(e.message)}</p>`}
+  AL.Y=Y;const v=AL.ev||(AL.ev='salon'),c=Y.compte;
+  const seg=`<div class="seg-ctl">${[['salon','🎪 Par salon'],['hall','📍 Par hall'],['lot','🧰 Par lot']].map(([k,l])=>`<button class="${v===k?'on':''}" onclick="AL.ev='${k}';alPeindre()">${l}</button>`).join('')}</div>`;
+  const kp=`<div class="kpis kc"><div class="kpi"><span>EDL en cours</span><b>${c.enCours}</b></div><div class="kpi ${c.reserves?'neg':''}"><span>Réserves en cours</span><b>${c.reserves}</b></div><div class="kpi"><span>Clôturés</span><b>${c.clotures}</b></div><div class="kpi"><span>À venir</span><b>${c.aVenir}</b></div></div>`;
+  const vf=(t,i)=>`<button class="btn sm" onclick="event.stopPropagation();edlVerif('${t}',${i})">🔎 Vérifier</button>`;
+  const ed=x=>x?`${esc(x.statut||'Planifié')} · ${fD(x.date,{day:'numeric',month:'short'})}${x.heure?' '+esc(x.heure):''}${x.confirmation&&x.confirmation!=='Confirmé'&&!['Fait','Fait avec réserves'].includes(x.statut)?' · à confirmer':''}`:'—';
+  let rows='';
+  if(v==='salon')rows=`<table class="edlt"><tr><th>Salon</th><th>État</th><th>Halls</th><th>Entrée</th><th>Sortie</th><th>Réserves ouvertes</th><th>Devis</th><th></th></tr>${Y.salons.map((s,i)=>`<tr onclick="edlSalon(${i})">
+      <td><b>${esc(s.salon)}</b></td><td><span class="pill" style="background:${EDL_ETAT_COL[s.etat]}">${esc(s.etat)}</span></td><td>${esc(s.halls.join(', '))}</td><td>${ed(s.entree)}</td><td>${ed(s.sortie)}</td>
+      <td>${s.ouvertes?`${s.ouvertes}${s.secu?` <b class="negt">dont ${s.secu} sécurité</b>`:''}<br><small>${esc(Object.entries(s.lots).map(([k,n])=>k+' '+n).join(', '))}</small>`:'—'}</td><td>${esc(s.devis||'—')}</td><td>${vf('salon',i)}</td></tr>`).join('')}</table>`;
+  if(v==='hall')rows=`<table class="edlt"><tr><th>Hall</th><th>Occupé par</th><th>Prochain EDL</th><th>Réserves ouvertes</th><th>Réserves sur 6 mois</th><th></th></tr>${Y.halls.map((h,i)=>`<tr>
+      <td><b>${esc(h.hall)}</b></td><td>${h.occupe?esc(h.occupe):'<span class="hint">libre</span>'}</td>
+      <td>${h.prochain?`${esc(h.prochain.type||'EDL')} ${esc(h.prochain.salon||'')} · ${esc(fDT(h.prochain.quand))}${h.prochain.conf!=='Confirmé'?' · <b class="negt">à confirmer</b>':''}`:'—'}</td>
+      <td>${h.ouvertes||'—'}${h.secu?` <b class="negt">dont ${h.secu} sécurité</b>`:''}</td><td>${h.six?`${h.six}<br><small>${esc(Object.entries(h.lots).sort((a,b)=>b[1]-a[1]).map(([k,n])=>k+' '+n).join(', '))}</small>`:'—'}</td><td>${vf('hall',i)}</td></tr>`).join('')}</table>`;
+  if(v==='lot')rows=Y.devisLu?`<table class="edlt"><tr><th>Lot</th><th>Réserves ouvertes</th><th>Total</th><th>Salons concernés</th><th></th></tr>${Y.lots.map((l,i)=>`<tr onclick="goTab('Devis')">
+      <td><b>${esc(l.lot)}</b></td><td>${l.ouvertes||'—'}${l.secu?` <b class="negt">dont ${l.secu} sécurité</b>`:''}</td><td>${l.total}</td><td>${esc(l.salons.join(', '))}</td><td>${vf('lot',i)}</td></tr>`).join('')}</table>`
+    :`<p class="hint">Réserves de l'appli Devis EDL pas encore lues${AL.ext&&AL.ext.errs&&AL.ext.errs.devis?' ('+esc(AL.ext.errs.devis)+')':''} : touche « ↻ Actualiser ».</p>`;
+  return `<div class="edlp"><div class="bar"><h3>📋 États des lieux</h3>${seg}</div>${kp}${rows||'<p class="empty">Aucun état des lieux.</p>'}
+    <p class="hint">États calculés à partir des fiches EDL de la Régie et des réserves importées de BatiScript. « Clôturé » : sortie faite sans réserve, ou réserves levées ou refacturées (devis envoyé).</p></div>`;
+}
+function edlVerif(t,i){
+  const Y=AL.Y;if(!Y)return;const R=((AL.ext&&AL.ext.devis&&AL.ext.devis.reserves)||[]),n=x=>String(x||'').toLowerCase().trim();
+  let a;
+  if(t==='salon'){const s=Y.salons[i],F=D.EDL.filter(x=>s.ids.includes(x.id)),L=R.filter(r=>n(r.ev)===n(s.salon));
+    a={titre:s.salon+' : '+s.etat,niv:1,dom:'edl',cat:'Par salon',go:s.ids.length?['salon',s.salon]:['devis'],preuve:{src:'Régie évènementielle › États des lieux + Devis EDL',
+      regle:'État : À venir → En cours → Sortie à faire → Réserves en cours → Clôturé (sortie sans réserve, ou réserves levées ou refacturées).',
+      champs:[...F.map(x=>[x.type||'EDL',[fD(x.date),x.heure,x.halls,x.statut,x.confirmation,x.responsable&&'fait par '+x.responsable].filter(Boolean).join(' · ')]),...ALM.preuveRes(L).champs,['Devis',s.devis||'aucun']]}}}
+  if(t==='hall'){const h=Y.halls[i],F=D.EDL.filter(x=>x.statut!=='Annulé'&&ALM.hallsDe(x.halls).includes(h.hall)).sort((a,b)=>(b.date+(b.heure||'')).localeCompare(a.date+(a.heure||''))).slice(0,12);
+    a={titre:h.hall+(h.occupe?' : occupé par '+h.occupe:' : libre'),niv:1,dom:'edl',cat:'Par hall',go:['tab','Regie'],preuve:{src:'Régie évènementielle › États des lieux + Devis EDL',regle:'Une fiche EDL qui couvre plusieurs halls compte pour chacun.',
+      champs:[...F.map(x=>[fD(x.date,{day:'numeric',month:'short'})+' · '+(x.type||'EDL'),[x.salon,x.heure,x.statut].filter(Boolean).join(' · ')]),...ALM.preuveRes(R.filter(r=>ALM.hallsDe(r.emp||r.plan).includes(h.hall))).champs]}}}
+  if(t==='lot'){const l=Y.lots[i];a={titre:'Lot '+l.lot+' : '+l.ouvertes+' réserve(s) ouverte(s)',niv:1,dom:'edl',cat:'Par lot',go:['devis'],preuve:ALM.preuveRes(R.filter(r=>(r.lot||'Sans lot')===l.lot))}}
+  AL.V=a;
+  modal(alPreuveHtml(a)+`<div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Fermer</button><button class="btn pri" onclick="closeModal(true);edlOuvrir()">Ouvrir la fiche d'origine</button></div>`);
+  try{FB.alTrace&&FB.alTrace('edl-'+t+'-'+a.titre)}catch(e){}
+}
+function edlSalon(i){const s=AL.Y&&AL.Y.salons[i];if(!s)return;return s.ids.length?salEdl(s.salon):goTab('Devis')}
+function edlOuvrir(){const [k,v]=(AL.V&&AL.V.go)||[];if(k==='salon')return salEdl(v);if(k==='devis')return goTab('Devis');if(k==='tab')return goTab(v)}
 function alReglages(){
   if(!alAdmin())return;
   const S=ALM.seuils(AL.regl),acc=espList(AL.regl&&AL.regl.acces),eq=people();
@@ -5848,12 +5919,18 @@ function demoHandle(a,p){
 let lienTache='';
 function lireLien(){lienTache=(location.hash.match(/^#tache=(\w+)/)||[])[1]||''}
 function ouvrirLien(){
+  ouvrirLienTab(); // lien vers un onglet (#Regie, #Supervision…)
   if(!lienTache||!loaded||!me||$('.ov')) return;
   const id=lienTache; lienTache=''; history.replaceState(null,'',location.pathname+location.search);
   if(!D.Taches.some(t=>t.id===id)) return toast('Tâche introuvable (supprimée ou terminée depuis ?)',1);
   goTab('Taches'); editTache(id);
 }
-lireLien(); window.addEventListener('hashchange',()=>{lireLien();ouvrirLien()});
+/* lien direct vers un onglet : …/equipe/#Regie, #Dash (ou #Supervision), #Veille, #Documents… */
+const LIEN_ALIAS={Supervision:'Dash',Dashboard:'Dash',Ticketing:'Tickets',Documents:'Docs',Departs:'Elec',Veille:'Surete',EDL:'Dash'};
+let lienTab='';
+function lireLienTab(){const h=decodeURIComponent(location.hash.slice(1));const id=LIEN_ALIAS[h]||h;lienTab=TABS.some(t=>t.id===id)?id:'';if(lienTab&&h==='EDL')AL.f='edl'}
+function ouvrirLienTab(){if(!lienTab||!loaded||$('.ov'))return;if(lienTab==='Dash'&&FBM&&AL.etat!=='pret')return;const t=lienTab;lienTab='';history.replaceState(null,'',location.pathname+location.search);goTab(t)}
+lireLien(); lireLienTab(); window.addEventListener('hashchange',()=>{lireLien();lireLienTab();ouvrirLien()});
 
 
 /* ================== FIREBASE : connexion et données en direct ================== */

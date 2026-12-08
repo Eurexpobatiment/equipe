@@ -711,6 +711,8 @@ export async function alSaveReglages(o) {
   journal('reglages', 'Alertes', 'reglages', d.acces || 'responsables');
   return d;
 }
+// 🔎 Vérifier sur le Dashboard : trace qui a vérifié quel point, et quand (Journal, lisible par les responsables)
+export function alTrace(id) { if (me) journal('verification', 'Dashboard', id, ''); }
 // Lecture brute des autres applis. Chaque source qui échoue est notée dans errs, les autres restent utilisables.
 export async function alLire() {
   if (!me) throw new Error('Connexion nécessaire');
@@ -741,7 +743,12 @@ export async function alLire() {
       const s = await F.getDocs(F.query(F.collection(db, 'Tickets'), F.where('statut', 'in', ['Nouveau', 'Envoyé'])));
       out.tickets = s.docs.map(d => d.data());
     }),
-    lot('demandes', async () => { out.demandes = await dtList(); })
+    lot('demandes', async () => { out.demandes = await dtList(); }),
+    // réserves des salons (appli Devis EDL, même projet Firebase) : par lot, par hall, par salon
+    lot('devis', async () => {
+      const [res, reg] = await Promise.all([tous('DevisReserves'), tous('DevisRegistre')]);
+      out.devis = { reserves: res.docs.map(d => d.data()), registre: reg.docs.map(d => d.data()) };
+    })
   ]);
   return out;
 }

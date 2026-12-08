@@ -2,9 +2,10 @@
  * Calculs seuls, sans écran ni Firebase : utilisés par la page (index.html) et par les tests (Node).
  *
  * Une alerte : { id, dom, niv, cat, titre, detail, val, go }
- *   dom : 'energie' | 'eau' | 'budget' | 'surete' | 'exploit'
+ *   dom : 'energie' | 'eau' | 'budget' | 'surete' | 'edl' | 'exploit'
  *   niv : 3 = critique · 2 = à surveiller · 1 = information
- *   go  : où ouvrir dans l'appli, ex. ['tab','Conso'], ['budget',idLigne], ['memo',id], ['sv',id], ['tache',id]…
+ *   go  : où ouvrir dans l'appli, ex. ['tab','Conso'], ['budget',idLigne], ['memo',id], ['sv',id], ['tache',id], ['edl',id]…
+ *   preuve (facultatif) : { src, champs: [[libellé, valeur]…], par, le, regle } — affiché par le bouton « 🔎 Vérifier »
  */
 
 export const DOMAINES = [
@@ -12,6 +13,7 @@ export const DOMAINES = [
   { id: 'eau', l: 'Eau', i: '💧' },
   { id: 'budget', l: 'Budget', i: '💶' },
   { id: 'surete', l: 'Sûreté', i: '🛡️' },
+  { id: 'edl', l: 'États des lieux', i: '📋' },
   { id: 'exploit', l: 'Exploitation', i: '🛠️' }];
 export const NIVEAUX = { 3: 'Critique', 2: 'À surveiller', 1: 'Info' };
 
@@ -26,6 +28,12 @@ export const SEUILS = [
   { k: 'budgetPct', d: 90, u: '%', g: 'budget', l: 'Ligne ou enveloppe budgétaire consommée à plus de' },
   { k: 'budgetFinEx', d: 45, u: 'jours', g: 'budget', l: 'Rappel du reste à engager avant la fin d\'exercice, à partir de' },
   { k: 'memoJours', d: 2, u: 'jours', g: 'surete', l: 'Point critique ou important pas encore lu par toute l\'équipe au bout de' },
+  { k: 'edlRetardH', d: 2, u: 'h', g: 'edl', l: 'EDL toujours « Planifié » après l\'heure prévue, au bout de' },
+  { k: 'edlConfJours', d: 2, u: 'jours', g: 'edl', l: 'EDL pas encore confirmé, signalé à partir de (jours avant)' },
+  { k: 'edlEnchH', d: 24, u: 'h', g: 'edl', l: 'Sortie pas faite alors que l\'entrée suivante sur le même hall est dans moins de' },
+  { k: 'edlDevisJours', d: 7, u: 'jours', g: 'edl', l: 'Réserves d\'un salon sans devis envoyé, au bout de (après la sortie)' },
+  { k: 'edlClotJours', d: 30, u: 'jours', g: 'edl', l: 'EDL avec réserves toujours pas clôturé (critique) au bout de' },
+  { k: 'edlRecur', d: 3, u: 'fois', g: 'edl', l: 'Même lot de réserve sur un hall en 6 mois, signalé à partir de' },
   { k: 'ticketMin', d: 30, u: 'min', g: 'exploit', l: 'Ticket pas pris en charge par l\'entreprise au bout de' },
   { k: 'ticketUrgMin', d: 10, u: 'min', g: 'exploit', l: 'Ticket urgent pas pris en charge au bout de' },
   { k: 'demandeJours', d: 3, u: 'jours', g: 'exploit', l: 'Demande de travaux « Nouvelle » sans suite au bout de' },
@@ -256,7 +264,7 @@ export function alertesExternes(ext, S, auj, maintenant) {
   });
 
   /* --- Sources illisibles : on le dit plutôt que d'afficher « tout va bien » --- */
-  const NOMS = { conso: ['energie', 'Consommations des halls'], cpt: ['eau', 'Relevés de compteurs'], temp: ['energie', 'Températures des halls'], tickets: ['exploit', 'Ticketing'], demandes: ['exploit', 'Demandes de travaux'] };
+  const NOMS = { conso: ['energie', 'Consommations des halls'], cpt: ['eau', 'Relevés de compteurs'], temp: ['energie', 'Températures des halls'], tickets: ['exploit', 'Ticketing'], demandes: ['exploit', 'Demandes de travaux'], devis: ['edl', 'Réserves (Devis EDL)'] };
   Object.keys(ext.errs || {}).forEach(k => { const n = NOMS[k] || ['exploit', k];
     A.push({ id: 'err-' + k, dom: n[0], niv: 1, cat: 'Données', titre: n[1] + ' : données non lues', detail: 'Ces alertes ne sont pas à jour (' + court(ext.errs[k], 120) + ').', val: '', go: ['recharger'], tri: -1 }); });
   return A;
@@ -304,13 +312,151 @@ export function reduire(brut, auj, editionPrecedente) {
   if (brut.tickets) ext.tickets = brut.tickets.map(t => ({ numero: t.numero, statut: t.statut, priorite: t.priorite, creeLe: t.creeLe, hall: t.hall, entreprise: t.entreprise, salon: t.salon, description: court(t.description, 140) }));
   if (brut.demandes) ext.demandes = brut.demandes.filter(d => !['Terminée', 'Refusée'].includes(d.statut))
     .map(d => ({ numero: d.numero, statut: d.statut, creeLe: d.creeLe, intitule: d.intitule, dateImperative: d.dateImperative, chargeDe: d.chargeDe, service: d.service, demandeur: d.demandeur, lieu: d.lieu }));
+  if (brut.devis) ext.devis = {
+    reserves: (brut.devis.reserves || []).map(r => ({ num: r.num, ev: r.ev, lot: r.lot, int: court(r.int, 120), obs: court(r.obs, 120), cre: r.cre, etat: r.etat, plan: r.plan, emp: r.emp })),
+    registre: (brut.devis.registre || []).map(r => ({ salon: r.salon, num: r.num, statut: r.statut, envoyeLe: r.envoyeLe })) };
   return ext;
+}
+
+/* ================== ÉTATS DES LIEUX (Régie + réserves de l'appli Devis EDL) ==================
+ * EDL : fiches de la Régie (D.EDL) : salon, type (Entrée / Sortie / Intermédiaire), date, heure, halls, responsable,
+ *       coordinateur, confirmation, presenceClient, statut (Planifié / Fait / Fait avec réserves / Annulé), note, majPar.
+ * Réserves : ext.devis.reserves (appli Devis EDL, import BatiScript) : num, ev (salon), lot, int, obs, cre, etat, plan, emp.
+ * Devis : ext.devis.registre : salon, num, statut (Brouillon / Envoyé), envoyeLe.
+ * Hypothèse à confirmer : une réserve est « ouverte » tant que son état BatiScript n'est pas levé / clôturé / réalisé / abandonné. */
+const nrm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const edlFait = s => s === 'Fait' || s === 'Fait avec réserves';
+const resOuverte = r => !/^(lev|clotur|realis|termin|abandon|sold|repar|trait)/.test(nrm(r.etat));
+const resAbandon = r => nrm(r.etat).indexOf('abandon') === 0;
+// Réserve qui touche la sécurité incendie ou l'évacuation : responsabilité de l'exploitant tant qu'elle n'est pas levée
+const SECU = /issue|degagement|extincteur|\bdas\b|coupe[- ]?feu|baes|eclairage de secu|\bria\b|desenfum|sprinkl|detecteur|detection|anti[- ]?panique|porte de secours|evacuation|signaletique de secu|cmsi|declencheur/;
+export const estSecu = r => SECU.test(nrm((r.int || '') + ' ' + (r.obs || '')));
+// « Hall 4.1 - 4.2 - 5.1 », « 3, Hall 2, Hall 2.1 AB », « Hall 1-2.1-2.2 » → ['Hall 4.1','Hall 4.2','Hall 5.1']…
+export function hallsDe(s) {
+  const t = String(s || ''), out = [];
+  (t.match(/(?:^|[^\d.])([1-7](?:\.[1-3])?)(?![\d.])/g) || []).forEach(m => { const h = 'Hall ' + m.replace(/[^\d.]/g, ''); if (out.indexOf(h) < 0) out.push(h); });
+  return out.length ? out : (t.trim() ? [t.trim()] : []);
+}
+const quandEdl = x => x.date + 'T' + (/^\d{2}:\d{2}/.test(x.heure || '') ? x.heure.slice(0, 5) : '09:00');
+const hLoc = s => Date.parse(String(s).slice(0, 16) + ':00Z') / 3600000; // heures, sur une heure locale « AAAA-MM-JJTHH:MM »
+const maintenantLoc = ms => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }).format(new Date(ms)).replace(' ', 'T');
+const dateRes = s => { s = String(s || ''); let m = /^(\d{4}-\d{2}-\d{2})/.exec(s); if (m) return m[1]; m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
+const dhFr = q => dFr(q) + ' ' + String(q).slice(11, 16);
+export function preuveEdl(x) {
+  return { src: 'Régie évènementielle › États des lieux', par: x.majPar || x.responsable || '', le: x.majLe || '',
+    champs: [['Salon', x.salon], ['Type', x.type], ['Date', dFr(x.date)], ['Heure', x.heure], ['Halls / zones', x.halls], ['Fait par', x.responsable],
+      ['Coordinateur', x.coordinateur], ['État de l\'état des lieux', x.confirmation], ['Présence client', x.presenceClient], ['Statut', x.statut], ['Note', x.note]].filter(c => c[1]) };
+}
+export function preuveRes(L, salon) {
+  return { src: 'Devis EDL (réserves importées de BatiScript)' + (salon ? ' › ' + salon : ''),
+    champs: L.slice(0, 30).map(r => ['N° ' + r.num, [r.lot, court(r.int, 90), r.emp || r.plan, r.etat, dFr(dateRes(r.cre))].filter(Boolean).join(' · ')]) };
+}
+const parLot = L => { const o = {}; L.forEach(r => { const k = r.lot || 'Sans lot'; o[k] = (o[k] || 0) + 1; }); return o; };
+const lotsTxt = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => k + ' ' + o[k]).join(', ');
+
+/* Synthèse : par salon, par hall, par lot (lue aussi par l'écran du Dashboard) */
+export function edlSynthese(D, ext, auj, maintenant) {
+  const now = maintenantLoc(maintenant || Date.now()), E = (D.EDL || []).filter(x => x.date && x.statut !== 'Annulé');
+  const R = ((ext && ext.devis && ext.devis.reserves) || []).filter(r => !resAbandon(r)), REG = (ext && ext.devis && ext.devis.registre) || [];
+  const devisDe = nom => REG.find(r => nrm(r.salon) === nrm(nom));
+  const S = {};
+  E.forEach(x => { const k = nrm(x.salon); if (!k) return; const s = S[k] || (S[k] = { salon: x.salon.trim(), edl: [], halls: [] });
+    s.edl.push(x); hallsDe(x.halls).forEach(h => { if (s.halls.indexOf(h) < 0) s.halls.push(h); }); });
+  R.forEach(r => { const k = nrm(r.ev); if (!k) return; (S[k] || (S[k] = { salon: r.ev, edl: [], halls: [] })); });
+  const salons = Object.values(S).map(s => {
+    s.edl.sort((a, b) => quandEdl(a).localeCompare(quandEdl(b)));
+    const ent = s.edl.filter(x => x.type === 'Entrée')[0], sor = s.edl.filter(x => x.type === 'Sortie').slice(-1)[0];
+    const res = R.filter(r => nrm(r.ev) === nrm(s.salon)), ouv = res.filter(resOuverte), dv = devisDe(s.salon), envoye = !!dv && nrm(dv.statut) === 'envoye';
+    let etat;
+    if (sor && sor.statut === 'Fait' && !ouv.length) etat = 'Clôturé';
+    else if (sor && edlFait(sor.statut)) etat = envoye || !ouv.length ? 'Clôturé' : 'Réserves en cours';
+    else if (ent ? edlFait(ent.statut) || quandEdl(ent) <= now : !!sor || s.edl.some(x => quandEdl(x) <= now)) etat = sor && quandEdl(sor) <= now ? 'Sortie à faire' : 'En cours';
+    else if (!s.edl.length) etat = ouv.length && !envoye ? 'Réserves en cours' : 'Clôturé';
+    else etat = 'À venir';
+    return { salon: s.salon, halls: s.halls, ids: s.edl.map(x => x.id), entree: ent || null, sortie: sor || null, inter: s.edl.filter(x => x.type === 'Intermédiaire').length,
+      reserves: res.length, ouvertes: ouv.length, secu: ouv.filter(estSecu).length, lots: parLot(ouv), devis: dv ? (dv.num ? dv.num + ' · ' : '') + dv.statut : '', envoye, etat,
+      d0: s.edl.length ? s.edl[0].date : '', d1: s.edl.length ? s.edl[s.edl.length - 1].date : dateRes((res[0] || {}).cre) };
+  }).filter(s => !s.d1 || s.d1 >= plus(auj, -120)).sort((a, b) => String(b.d0 || b.d1).localeCompare(String(a.d0 || a.d1)));
+  // halls : salon en place (entrée passée, sortie pas faite), prochain EDL, réserves ouvertes et cumul 6 mois
+  const lim6 = plus(auj, -183), H = {};
+  const hallRes = r => { const h = hallsDe(r.emp || r.plan).filter(x => /^Hall /.test(x)); if (h.length) return h; const s = S[nrm(r.ev)]; return s && s.halls.length === 1 ? s.halls : []; };
+  E.forEach(x => hallsDe(x.halls).forEach(h => { (H[h] || (H[h] = { hall: h, occupe: '', prochain: null, ouvertes: 0, secu: 0, six: 0, lots: {} })); }));
+  salons.forEach(s => { if (s.etat === 'En cours' || s.etat === 'Sortie à faire') s.halls.forEach(h => { if (H[h]) H[h].occupe = (H[h].occupe ? H[h].occupe + ', ' : '') + s.salon; }); });
+  E.filter(x => quandEdl(x) >= now && !edlFait(x.statut)).sort((a, b) => quandEdl(a).localeCompare(quandEdl(b)))
+    .forEach(x => hallsDe(x.halls).forEach(h => { if (H[h] && !H[h].prochain) H[h].prochain = { id: x.id, type: x.type, salon: x.salon, quand: quandEdl(x), conf: x.confirmation }; }));
+  R.forEach(r => hallRes(r).forEach(h => { const o = H[h] || (H[h] = { hall: h, occupe: '', prochain: null, ouvertes: 0, secu: 0, six: 0, lots: {} });
+    if (resOuverte(r)) { o.ouvertes++; if (estSecu(r)) o.secu++; }
+    const d = dateRes(r.cre); if (!d || d >= lim6) { o.six++; const k = r.lot || 'Sans lot'; o.lots[k] = (o.lots[k] || 0) + 1; } }));
+  const halls = Object.values(H).sort((a, b) => a.hall.localeCompare(b.hall, 'fr', { numeric: true }));
+  // lots : réserves ouvertes et salons concernés
+  const LO = {};
+  R.forEach(r => { const k = r.lot || 'Sans lot', o = LO[k] || (LO[k] = { lot: k, total: 0, ouvertes: 0, secu: 0, salons: [] }); o.total++;
+    if (resOuverte(r)) { o.ouvertes++; if (estSecu(r)) o.secu++; if (o.salons.indexOf(r.ev) < 0) o.salons.push(r.ev); } });
+  const lots = Object.values(LO).sort((a, b) => b.ouvertes - a.ouvertes || b.total - a.total);
+  const n = e => salons.filter(s => s.etat === e).length;
+  return { salons, halls, lots, compte: { enCours: n('En cours') + n('Sortie à faire'), reserves: n('Réserves en cours'), clotures: n('Clôturé'), aVenir: n('À venir') }, devisLu: !!(ext && ext.devis) };
+}
+
+export function alertesEDL(D, ext, S, auj, maintenant) {
+  const A = [], now = maintenantLoc(maintenant || Date.now()), hNow = hLoc(now);
+  const E = (D.EDL || []).filter(x => x.date && x.statut !== 'Annulé');
+  const planifie = x => !x.statut || x.statut === 'Planifié', nom = x => x.salon || 'salon non précisé', deTyp = x => ({ 'Entrée': 'd\'entrée ', 'Sortie': 'de sortie ', 'Intermédiaire': 'intermédiaire ' })[x.type] || '';
+  const enRetard = new Set();
+  // 1. EDL en cours : prévu, heure passée, toujours « Planifié »
+  E.filter(planifie).forEach(x => { const q = quandEdl(x), h = hNow - hLoc(q); if (h < S.edlRetardH) return; enRetard.add(x.id);
+    A.push({ id: 'edl-retard-' + x.id, dom: 'edl', niv: h >= 24 ? 3 : 2, cat: 'En cours', titre: 'EDL ' + deTyp(x) + 'non réalisé : ' + nom(x),
+      detail: [x.halls, 'prévu le ' + dhFr(q), x.responsable ? 'fait par ' + x.responsable : 'personne désignée'].filter(Boolean).join(' · '),
+      val: duree(h * 60) + ' de retard', go: ['edl', x.id], tri: h,
+      preuve: Object.assign(preuveEdl(x), { regle: 'Statut toujours « Planifié » ' + S.edlRetardH + ' h après l\'heure prévue (critique au-delà de 24 h).' }) }); });
+  // 2. EDL à confirmer dans les prochains jours
+  E.filter(x => planifie(x) && x.confirmation !== 'Confirmé' && !enRetard.has(x.id) && x.date >= auj && ecartJ(x.date, auj) <= S.edlConfJours).forEach(x => { const j = ecartJ(x.date, auj);
+    A.push({ id: 'edl-conf-' + x.id, dom: 'edl', niv: j === 0 ? 3 : 2, cat: 'En cours', titre: 'EDL ' + deTyp(x) + 'à confirmer : ' + nom(x),
+      detail: [x.halls, 'le ' + dhFr(quandEdl(x)), x.coordinateur ? 'coordinateur ' + x.coordinateur : '', 'présence client : ' + (x.presenceClient || 'non renseignée')].filter(Boolean).join(' · '),
+      val: j === 0 ? 'aujourd\'hui' : 'dans ' + pl(j, 'jour'), go: ['edl', x.id], tri: -j,
+      preuve: Object.assign(preuveEdl(x), { regle: 'EDL « ' + (x.confirmation || 'non confirmé') + ' » à moins de ' + S.edlConfJours + ' jours.' }) }); });
+  // 3. Enchaînement sortie / entrée sur un même hall
+  E.filter(x => x.type === 'Sortie' && !edlFait(x.statut)).forEach(s => { const hs = hallsDe(s.halls);
+    E.filter(e => e.type === 'Entrée' && nrm(e.salon) !== nrm(s.salon) && quandEdl(e) >= quandEdl(s) && hallsDe(e.halls).some(h => hs.indexOf(h) >= 0)).forEach(e => {
+      const reste = hLoc(quandEdl(e)) - hNow; if (reste > S.edlEnchH || reste < -48) return;
+      const communs = hallsDe(e.halls).filter(h => hs.indexOf(h) >= 0).join(', ');
+      A.push({ id: 'edl-ench-' + s.id + '-' + e.id, dom: 'edl', niv: reste <= 0 ? 3 : 2, cat: 'Enchaînement', titre: communs + ' : sortie ' + nom(s) + ' pas faite avant l\'entrée ' + nom(e),
+        detail: 'Sortie prévue le ' + dhFr(quandEdl(s)) + ' (' + (s.statut || 'Planifié') + '), entrée ' + nom(e) + ' le ' + dhFr(quandEdl(e)) + '. Dégradations non imputables si le hall change de main sans EDL de sortie.',
+        val: reste <= 0 ? 'entrée passée' : 'entrée dans ' + duree(reste * 60), go: ['edl', s.id], tri: -reste,
+        preuve: { src: 'Régie évènementielle › États des lieux', regle: 'Sortie non faite moins de ' + S.edlEnchH + ' h avant l\'entrée suivante sur le même hall.',
+          champs: [...preuveEdl(s).champs.map(c => ['Sortie · ' + c[0], c[1]]), ...preuveEdl(e).champs.map(c => ['Entrée · ' + c[0], c[1]])], par: s.majPar || '' } }); }); });
+  // 4. Réserves (appli Devis EDL)
+  if (ext && ext.devis) {
+    const syn = edlSynthese(D, ext, auj, maintenant), R = (ext.devis.reserves || []).filter(r => !resAbandon(r));
+    // réserve sécurité ouverte
+    R.filter(r => resOuverte(r) && estSecu(r)).forEach(r => A.push({ id: 'edl-secu-' + r.num, dom: 'edl', niv: 3, cat: 'Réserve sécurité', titre: 'Réserve sécurité ouverte : ' + court(r.int, 70),
+      detail: [r.ev, r.lot, r.emp || r.plan, 'créée le ' + dFr(dateRes(r.cre)), 'état « ' + (r.etat || '?') + ' »'].filter(Boolean).join(' · '), val: 'à lever', go: ['devis', r.ev],
+      tri: dateRes(r.cre), preuve: Object.assign(preuveRes([r], r.ev), { regle: 'Réserve ouverte qui touche un équipement de sécurité ou l\'évacuation : responsabilité de l\'exploitant tant qu\'elle n\'est pas levée (remonte aussi en Conformité).' }) }));
+    // par salon / par lot : réserves sans devis envoyé après la sortie
+    syn.salons.filter(s => s.ouvertes && !s.envoye).forEach(s => {
+      const ref = s.sortie && edlFait(s.sortie.statut) ? s.sortie.date : s.d1; if (!ref) return; const j = ecartJ(auj, ref); if (j < S.edlDevisJours) return;
+      const L = R.filter(r => nrm(r.ev) === nrm(s.salon) && resOuverte(r));
+      A.push({ id: 'edl-devis-' + nrm(s.salon), dom: 'edl', niv: j >= S.edlClotJours ? 3 : 2, cat: 'Par lot', titre: 'Réserves sans devis envoyé : ' + s.salon,
+        detail: pl(s.ouvertes, 'réserve') + ' ouverte' + (s.ouvertes > 1 ? 's' : '') + ' · par lot : ' + lotsTxt(s.lots) + (s.devis ? ' · devis ' + s.devis : ' · aucun devis'),
+        val: 'J+' + j + ' après la sortie', go: ['devis', s.salon], tri: j,
+        preuve: Object.assign(preuveRes(L, s.salon), { regle: 'Réserves ouvertes et devis non envoyé ' + S.edlDevisJours + ' jours après la sortie (critique à ' + S.edlClotJours + ' jours : EDL non clôturé).' }) }); });
+    // EDL « Fait avec réserves » sans aucune réserve dans l'appli Devis
+    syn.salons.filter(s => s.sortie && s.sortie.statut === 'Fait avec réserves' && !s.reserves && ecartJ(auj, s.sortie.date) >= 2).forEach(s => A.push({ id: 'edl-import-' + s.sortie.id, dom: 'edl', niv: 1,
+      cat: 'Par salon', titre: 'Sortie « avec réserves » sans réserve importée : ' + s.salon, detail: 'Aucune réserve de ce salon dans l\'appli Devis EDL : import BatiScript à faire ou nom du salon différent.',
+      val: 'J+' + ecartJ(auj, s.sortie.date), go: ['edl', s.sortie.id], tri: 0, preuve: Object.assign(preuveEdl(s.sortie), { regle: 'Sortie « Fait avec réserves » et aucune réserve du salon dans Devis EDL après 2 jours.' }) }));
+    // par hall : même lot qui revient
+    syn.halls.forEach(h => Object.keys(h.lots).forEach(k => { const n = h.lots[k]; if (n < S.edlRecur || k === 'Sans lot') return;
+      const L = R.filter(r => (r.lot || 'Sans lot') === k && hallsDe(r.emp || r.plan).indexOf(h.hall) >= 0);
+      A.push({ id: 'edl-recur-' + nrm(h.hall + k), dom: 'edl', niv: 1, cat: 'Par hall', titre: h.hall + ' : réserves « ' + k + ' » à répétition',
+        detail: pl(n, 'réserve') + ' de ce lot en 6 mois : point à traiter en travaux ou en CAPEX plutôt que salon par salon.', val: n + ' en 6 mois', go: ['tab', 'Devis'], tri: n,
+        preuve: Object.assign(preuveRes(L), { regle: 'Au moins ' + S.edlRecur + ' réserves du même lot sur le même hall en 6 mois.' }) }); }));
+  }
+  return A;
 }
 
 /* ================== Tout ensemble ================== */
 export function calculer({ D, ext, regl, auj, maintenant, moi, manquesPav }) {
   const S = seuils(regl);
-  const A = [...alertesExternes(ext, S, auj, maintenant), ...alertesBudget(D, S, auj, moi), ...alertesSurete(D, S, auj, moi), ...alertesExploitInternes(D, S, auj, manquesPav)];
+  const A = [...alertesExternes(ext, S, auj, maintenant), ...alertesBudget(D, S, auj, moi), ...alertesSurete(D, S, auj, moi), ...alertesEDL(D, ext, S, auj, maintenant), ...alertesExploitInternes(D, S, auj, manquesPav)];
   const od = DOMAINES.map(d => d.id);
   const cmp = (a, b) => typeof a === 'string' || typeof b === 'string' ? String(b).localeCompare(String(a)) : (b || 0) - (a || 0);
   A.sort((a, b) => b.niv - a.niv || od.indexOf(a.dom) - od.indexOf(b.dom) || cmp(a.tri, b.tri));
