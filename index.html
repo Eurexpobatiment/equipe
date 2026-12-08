@@ -2041,7 +2041,8 @@ function agList(sheet){
   const key=x=>(x.date||'')+(x.heure||'99:99');
   L.sort((a,b)=>st.m==='passes'?key(b).localeCompare(key(a)):key(a).localeCompare(key(b)));
   const g={}; L.forEach(x=>(g[x.date]=g[x.date]||[]).push(x));
-  $('#aglist').innerHTML=Object.keys(g).map(d=>`<div class="ag-day ${d===t?'today':''}"><h3>${d===t?'Aujourd\'hui · ':''}${fD(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3>
+  const reste=agReste(sheet,L);
+  $('#aglist').innerHTML=(reste.length?`<div class="bar" style="margin-bottom:8px"><span class="hint" style="margin:0;flex:1">${reste.length} ${sheet==='EDL'?'état'+(reste.length>1?'s':'')+' des lieux':'mouvement'+(reste.length>1?'s':'')} déjà commencé${reste.length>1?'s':''} pas encore marqué${reste.length>1?'s':''} « Fait »${st.q?' (selon la recherche)':''}</span><button class="btn pri" onclick="agToutFait('${sheet}')">✅ Tout passer en « Fait »</button></div>`:'')+Object.keys(g).map(d=>`<div class="ag-day ${d===t?'today':''}"><h3>${d===t?'Aujourd\'hui · ':''}${fD(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3>
     ${g[d].map(x=>`<div class="it" onclick="editAg('${sheet}','${x.id}')"><span class="hr">${esc(x.heure||'—')}</span>
       <div class="bd"><div>${A.line(x)}</div><div class="sub">${A.sub(x).filter(Boolean).map(s=>`<span>${esc(s)}</span>`).join('')}</div></div>
       <button class="st" style="background:${ST_COL[x.statut]||'#64748b'}" title="${A.next[x.statut]?'Passer à « '+A.next[x.statut]+' »':''}" onclick="event.stopPropagation();agNext('${sheet}','${x.id}',this)">${esc(x.statut||'')}</button></div>`).join('')}</div>`).join('')
@@ -2054,6 +2055,22 @@ function newAg(sheet,d,objet){d=d||today();const F=agForm(sheet,objet);
   openForm(sheet,{date:d,responsable:'',...(sheet==='Cloisons'?{dateFin:d,objet:objet||'Cloison'}:{})},F.title,{fields:F.fields,validate:F.validate,after:agAfter,extra:edlCoordDl(sheet)})}
 function editAg(sheet,id){const x=D[sheet].find(i=>i.id===id);if(!x)return;const F=agForm(sheet,x.objet);
   openForm(sheet,sheet==='Cloisons'&&!x.dateFin?{...x,dateFin:x.date}:x,F.title,{fields:F.fields,validate:F.validate,after:agAfter,extra:edlCoordDl(sheet)+(x.majPar?`<div class="made">Dernière modification par ${esc(x.majPar)}</div>`:'')})}
+/* « Tout passer en Fait » : éléments de la liste affichée (recherche comprise) déjà commencés, encore au premier statut (Planifié / Prévu) */
+function agReste(sheet,L){const t=today(),A=AG[sheet];return L.filter(x=>x.date&&x.date<=t&&A.next[x.statut])}
+function agVisibles(sheet){const st=UI.ag[sheet];let L=D[sheet].slice();
+  if(sheet==='Cloisons'&&st.o)L=L.filter(x=>objOf(x)===st.o);
+  if(st.m==='avenir')L=L.filter(x=>agFin(x)>=today());else if(st.m==='passes')L=L.filter(x=>agFin(x)<today());
+  if(st.q){const q=st.q.toLowerCase();L=L.filter(x=>Object.values(x).join(' ').toLowerCase().includes(q))}
+  return agReste(sheet,L)}
+function agToutFait(sheet){const R=agVisibles(sheet),A=AG[sheet];if(!R.length)return;
+  modal(`<h3>Tout passer en « Fait »</h3><p>${R.length} élément${R.length>1?'s':''} ${R.length>1?'vont':'va'} passer en « Fait » :</p>
+    <ul style="max-height:40vh;overflow:auto;margin:8px 0 14px;padding-left:18px">${R.map(x=>`<li>${fD(x.date)} · ${A.line(x)}</li>`).join('')}</ul>
+    <p class="hint">Le responsable vide est rempli avec ton nom. Chaque élément reste modifiable ensuite.</p>
+    <div class="err" id="ferr"></div><div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="agtf" onclick="agToutFaitGo('${sheet}')">Tout passer en « Fait »</button></div>`)}
+async function agToutFaitGo(sheet){const R=agVisibles(sheet),A=AG[sheet],b=$('#agtf');b.disabled=true;let ok=0,ko=0;
+  for(const x of R){b.textContent=`… ${ok+ko+1}/${R.length}`;
+    try{await saveItem(sheet,{...x,statut:A.next[x.statut],responsable:x.responsable||me});ok++}catch(e){ko++}}
+  closeModal(true);render();toast(ko?`${ok} passé${ok>1?'s':''} en « Fait », ${ko} en erreur`:`${ok} élément${ok>1?'s':''} passé${ok>1?'s':''} en « Fait »`,ko?1:0)}
 async function agNext(sheet,id,btn){
   const x=D[sheet].find(i=>i.id===id), n=x&&AG[sheet].next[x.statut]; if(!n){editAg(sheet,id);return}
   btn.disabled=true; btn.textContent='…';
