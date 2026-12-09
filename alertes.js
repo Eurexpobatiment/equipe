@@ -3,9 +3,9 @@
  *
  * Une alerte : { id, dom, niv, cat, titre, detail, val, go }
  *   dom : 'energie' | 'eau' | 'budget' | 'surete' | 'edl' | 'exploit'
- *   niv : 3 = critique · 2 = à surveiller · 1 = information
+ *   niv : 3 = critique · 2 = à surveiller · 1 = information (le budget et la coactivité ne sont jamais critiques)
  *   Critique = à traiter aujourd'hui : personnes exposées (salon en place), fuite importante en cours,
- *   dépassement budgétaire lourd, échéance réglementaire dépassée. Le reste (retards administratifs,
+ *   échéance réglementaire dépassée. Le reste (retards administratifs,
  *   petits écarts, réserves dans un hall vide) est « à surveiller », jamais critique.
  *   go  : où ouvrir dans l'appli, ex. ['tab','Conso'], ['budget',idLigne], ['memo',id], ['sv',id], ['tache',id], ['edl',id]…
  *   preuve (facultatif) : { src, champs: [[libellé, valeur]…], par, le, regle } — affiché par le bouton « 🔎 Vérifier »
@@ -30,8 +30,6 @@ export const SEUILS = [
   { k: 'pvJours', d: 7, u: 'jours', g: 'energie', l: 'PV hall 4.3 : production nulle ou absente regardée sur les derniers' },
   { k: 'cptJourMois', d: 10, u: 'du mois', g: 'eau', l: 'Relevés mensuels de compteurs manquants signalés à partir du' },
   { k: 'budgetPct', d: 90, u: '%', g: 'budget', l: 'Ligne ou enveloppe budgétaire consommée à plus de' },
-  { k: 'budgetCritEur', d: 10000, u: '€', g: 'budget', l: 'Ligne hors budget critique (sinon à surveiller) à partir d\'un dépassement de' },
-  { k: 'budgetCritPct', d: 50, u: '%', g: 'budget', l: 'ou dépassement d\'au moins ce % du budget de la ligne (et de la moitié du montant ci-dessus)' },
   { k: 'budgetFinEx', d: 45, u: 'jours', g: 'budget', l: 'Rappel du reste à engager avant la fin d\'exercice, à partir de' },
   { k: 'memoJours', d: 2, u: 'jours', g: 'surete', l: 'Point critique ou important pas encore lu par toute l\'équipe au bout de' },
   { k: 'veilleJours', d: 3, u: 'jours', g: 'surete', l: 'Synthèse de veille pas à jour (supervision) au bout de' },
@@ -89,16 +87,16 @@ export function alertesBudget(D, S, auj, moi) {
       const c = budgetLigne(l, mvts); tot.bud += c.bud; tot.eng += c.eng;
       if (c.bud === 0 && c.eng === 0) return;
       const nom = [l.code, l.intitule].filter(Boolean).join(' · '), qui = l.prestataire ? ' (' + l.prestataire + ')' : '';
-      const dep = -c.rest, lourd = dep >= S.budgetCritEur || (c.bud > 0 && dep / c.bud * 100 >= S.budgetCritPct && dep >= S.budgetCritEur / 2);
-      if (c.rest < -0.005) A.push({ id: 'bl-' + l.id + '-hors', dom: 'budget', niv: lourd ? 3 : 2, cat: TYPES[type], titre: 'Ligne hors budget : ' + nom,
+      const dep = -c.rest;
+      if (c.rest < -0.005) A.push({ id: 'bl-' + l.id + '-hors', dom: 'budget', niv: 2, cat: TYPES[type], titre: 'Ligne hors budget : ' + nom,
         detail: 'Engagé ' + eur(c.eng) + ' pour ' + eur(c.bud) + ' de budget' + qui + '.', val: 'dépassement ' + eur(-c.rest), go: ['budget', l.id], tri: -c.rest,
-        preuve: { src: 'Budget', regle: 'Critique si le dépassement atteint ' + eur(S.budgetCritEur) + ', ou ' + S.budgetCritPct + ' % du budget de la ligne (et au moins ' + eur(S.budgetCritEur / 2) + ') ; sinon à surveiller.', champs: [['Ligne', nom], ['Budget', eur(c.bud)], ['Engagé', eur(c.eng)], ['Dépassement', eur(dep) + (c.bud ? ' (' + fr(dep / c.bud * 100) + ' %)' : '')]] } });
+        preuve: { src: 'Budget', regle: 'Dépassement budgétaire : à surveiller, jamais critique (pas de danger immédiat).', champs: [['Ligne', nom], ['Budget', eur(c.bud)], ['Engagé', eur(c.eng)], ['Dépassement', eur(dep) + (c.bud ? ' (' + fr(dep / c.bud * 100) + ' %)' : '')]] } });
       else if (c.bud > 0 && c.pct >= seuil) A.push({ id: 'bl-' + l.id + '-pct', dom: 'budget', niv: 2, cat: TYPES[type], titre: 'Ligne presque épuisée : ' + nom,
         detail: 'Engagé ' + eur(c.eng) + ' sur ' + eur(c.bud) + qui + '.', val: 'reste ' + eur(c.rest), go: ['budget', l.id], tri: c.pct });
     });
     if (!tot.bud) return;
     const p = tot.eng / tot.bud, rest = tot.bud - tot.eng;
-    if (rest < -0.005) A.push({ id: 'bt-' + type + '-hors', dom: 'budget', niv: 3, cat: TYPES[type], titre: 'Enveloppe ' + TYPES[type] + ' dépassée',
+    if (rest < -0.005) A.push({ id: 'bt-' + type + '-hors', dom: 'budget', niv: 2, cat: TYPES[type], titre: 'Enveloppe ' + TYPES[type] + ' dépassée',
       detail: 'Engagé ' + eur(tot.eng) + ' pour ' + eur(tot.bud) + ' de budget.', val: 'dépassement ' + eur(-rest), go: ['budgetTab', type], tri: 1e12 });
     else if (p >= seuil) A.push({ id: 'bt-' + type + '-pct', dom: 'budget', niv: 2, cat: TYPES[type], titre: 'Enveloppe ' + TYPES[type] + ' consommée à ' + fr(p * 100) + ' %',
       detail: 'Engagé ' + eur(tot.eng) + ' sur ' + eur(tot.bud) + '.', val: 'reste ' + eur(rest), go: ['budgetTab', type], tri: 1e11 });
@@ -115,7 +113,7 @@ export function alertesBudget(D, S, auj, moi) {
     (D.ProjetMvts || []).forEach(m => { if (m.projetId !== p.id) return; const v = num(m.montant);
       if (m.nature === 'BDC') bdc += v; else if (m.nature === 'Facture') fac += v; else if (m.nature === 'Avoir') fac -= v; });
     const bud = num(p.budget), eng = Math.max(bdc, fac);
-    if (p.budget !== '' && bud > 0 && eng > bud + 0.005) A.push({ id: 'pj-' + p.id + '-hors', dom: 'budget', niv: 3, cat: 'Projet', titre: 'Projet au-dessus de son budget : ' + p.titre,
+    if (p.budget !== '' && bud > 0 && eng > bud + 0.005) A.push({ id: 'pj-' + p.id + '-hors', dom: 'budget', niv: 2, cat: 'Projet', titre: 'Projet au-dessus de son budget : ' + p.titre,
       detail: 'BDC ' + eur(bdc) + ', factures ' + eur(fac) + ' pour ' + eur(bud) + ' de budget.', val: 'dépassement ' + eur(eng - bud), go: ['projet', p.id], tri: eng - bud });
     else if (p.budget !== '' && bud > 0 && bdc / bud >= seuil) A.push({ id: 'pj-' + p.id + '-pct', dom: 'budget', niv: 2, cat: 'Projet', titre: 'Projet presque au bout de son budget : ' + p.titre,
       detail: 'BDC ' + eur(bdc) + ' sur ' + eur(bud) + '.', val: 'reste ' + eur(bud - bdc), go: ['projet', p.id], tri: bdc / bud });

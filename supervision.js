@@ -65,15 +65,15 @@ export function indicateurDe(a) {
 // env (fourni par l'écran) : { salons: [{nom, halls[], ph, debut, fin, pub, trav[]}], syntheseLe, bulletins }
 function coactivite(env, auj) {
   const A = [], S = (env.salons || []).filter(s => s.ph && s.ph !== 'À venir' && s.ph !== 'Terminé');
-  S.forEach(s => (s.trav || []).forEach(c => A.push({ id: 'sup-coact-' + nrm(s.nom) + '-' + (c.id || nrm(c.titre)), dom: 'sup', niv: s.ph === 'Ouvert au public' ? 3 : 2, cat: 'Coactivité travaux',
+  S.forEach(s => (s.trav || []).forEach(c => A.push({ id: 'sup-coact-' + nrm(s.nom) + '-' + (c.id || nrm(c.titre)), dom: 'sup', niv: 2, cat: 'Coactivité travaux',
     titre: 'Travaux pendant ' + s.nom + ' : ' + (c.titre || 'chantier'), detail: [s.ph, s.halls.join(', '), c.entreprise, 'du ' + dFr(c.dateDebut) + ' au ' + dFr(c.dateFin || c.dateDebut)].filter(Boolean).join(' · '),
     val: s.ph === 'Ouvert au public' ? 'public présent' : s.ph, go: ['chantier', c.id],
-    preuve: { src: 'Veille sûreté › Salons sur le parc + Travaux', regle: 'Chantier actif sur un hall du salon pendant sa présence sur site (critique pendant l\'ouverture au public).',
+    preuve: { src: 'Veille sûreté › Salons sur le parc + Travaux', regle: 'Chantier actif sur un hall du salon pendant sa présence sur site (à surveiller, renforcé pendant l\'ouverture au public).',
       champs: [['Salon', s.nom], ['Phase', s.ph], ['Halls du salon', s.halls.join(', ')], ['Chantier', c.titre], ['Espaces du chantier', [].concat(c.espace || []).join(', ')], ['Entreprise', c.entreprise], ['Dates', dFr(c.dateDebut) + ' → ' + dFr(c.dateFin || c.dateDebut)], ['Statut', c.statut]].filter(x => x[1]) } })));
   // deux salons dans un même hall, l'un ouvert au public, l'autre en montage ou démontage
   S.filter(s => s.ph === 'Ouvert au public').forEach(o => S.filter(m => m !== o && /Montage|Démontage|Sur site/.test(m.ph)).forEach(m => {
     const h = o.halls.filter(x => m.halls.includes(x)); if (!h.length) return;
-    A.push({ id: 'sup-coact2-' + nrm(o.nom + m.nom), dom: 'sup', niv: 3, cat: 'Coactivité salons', titre: h.join(', ') + ' : ' + m.nom + ' (' + m.ph.toLowerCase() + ') pendant l\'ouverture de ' + o.nom,
+    A.push({ id: 'sup-coact2-' + nrm(o.nom + m.nom), dom: 'sup', niv: 2, cat: 'Coactivité salons', titre: h.join(', ') + ' : ' + m.nom + ' (' + m.ph.toLowerCase() + ') pendant l\'ouverture de ' + o.nom,
       detail: 'Montage ou démontage dans un hall ouvert au public : plan de prévention et séparation des flux à vérifier.', val: 'public présent', go: ['tab', 'Surete'],
       preuve: { src: 'Veille sûreté › Salons sur le parc', regle: 'Montage ou démontage dans un hall où un autre salon est ouvert au public.', champs: [['Salon ouvert', o.nom + ' · ' + o.halls.join(', ')], ['Salon en ' + m.ph.toLowerCase(), m.nom + ' · ' + m.halls.join(', ')]] } }); }));
   return A;
