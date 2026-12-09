@@ -38,6 +38,8 @@ export const SCHEMA = {
   Desp:         ['id', 'groupe', 'repere', 'famille', 'localisation', 'fabricant', 'modele', 'numSerie', 'annee', 'miseService', 'fluide', 'charge',
                  'categorie', 'ps', 'composants', 'accessoires', 'organisme', 'refPI', 'perIP', 'perRQ', 'perRex', 'dateVI', 'dateIP', 'dateRQ', 'dateRex',
                  'prochIP', 'prochRQ', 'prochRex', 'statut', 'dossier', 'observations', 'ordre', 'creeLe', 'majLe', 'majPar'],
+  // Planning global › Bureaux de contrôle : visites des organismes (SOCOTEC, APAVE…) sur le parc
+  Controles:    ['id', 'organisme', 'objet', 'espace', 'zone', 'dateDebut', 'dateFin', 'horaires', 'accompagnant', 'statut', 'rapport', 'note', 'creeLe', 'majLe', 'majPar'],
   DespOps:      ['id', 'equipId', 'type', 'date', 'intervenant', 'reference', 'resultat', 'note', 'creePar', 'creeLe', 'majPar']
 };
 export const DESP_OPS = ['Mise en service', 'Vérification initiale', 'Inspection périodique', 'Requalification périodique', 'REX USNEF',
@@ -46,7 +48,7 @@ export const DESP_STATUTS = ['Suivi CTP', 'À compléter', 'Hors suivi'];
 export const ST_BENCH = ['En consultation', 'En analyse', 'Attribué', 'Abandonné'];
 export const NAT_PROJET = ['Devis', 'BDC', 'Facture', 'Avoir'];
 // Collections créées dans Firebase (absentes de l'ancien Google Sheet) : jamais touchées par la reprise / mise à jour depuis le Sheet
-export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps'];
+export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps', 'Controles'];
 
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RE_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -397,6 +399,16 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
       if (!cur) { o.creePar = user; o.creeLe = now; }
       o.majPar = user;
       break;
+    case 'Controles':
+      if (!o.organisme) throw new Error('Bureau de contrôle obligatoire');
+      if (!RE_DATE.test(o.dateDebut || '')) throw new Error('Date obligatoire');
+      if (!o.dateFin) o.dateFin = o.dateDebut;
+      if (!RE_DATE.test(o.dateFin)) throw new Error('Date de fin invalide');
+      if (o.dateFin < o.dateDebut) throw new Error('La date de fin est avant la date de début');
+      if (!o.statut) o.statut = 'Prévu';
+      if (!cur) o.creeLe = now;
+      o.majLe = now; o.majPar = user;
+      break;
     default: // EDL
       if (!RE_DATE.test(o.date || '')) throw new Error('Date obligatoire');
       o.majPar = user;
@@ -444,6 +456,7 @@ export function summary_(name, o) {
     case 'BenchOffres': return 'Offre de benchmark de ' + o.proprio;
     case 'Desp': return 'DESP ' + o.repere + ' · ' + [o.fabricant, o.modele, o.numSerie].filter(Boolean).join(' ') + ' · ' + o.statut;
     case 'DespOps': return 'DESP opération ' + o.type + ' du ' + o.date + (o.reference ? ' · ' + o.reference : '');
+    case 'Controles': return 'Bureau de contrôle ' + o.organisme + (o.objet ? ' · ' + o.objet : '') + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
     case 'Chantiers': return o.titre + ' · ' + o.espace + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
   }
   return '';

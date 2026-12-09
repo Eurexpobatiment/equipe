@@ -870,7 +870,7 @@ const FORMS = {
     {k:'titre',l:'Chantier / travaux',req:1,full:1},
     {k:'espace',l:'Espace(s) — plusieurs choix possibles',t:'multi',o:()=>ESPACES(),req:1,full:1},
     {k:'zone',l:'Zone / précision (niveau, local, repère…)'},
-    {k:'type',l:'Type de travaux',t:'select',o:['','Électricité','Éclairage','CVC / Chauffage','Plomberie / Sanitaires','Peinture','Sols','Menuiserie / Vitrerie','Serrurerie / Portes','Couverture / Étanchéité','Maçonnerie / VRD','Cloisons mobiles','Sécurité incendie','Courants faibles / Vidéo','Bureau de contrôle','Espaces verts','Signalétique','Nettoyage','Autre']},
+    {k:'type',l:'Type de travaux',t:'select',o:['','Électricité','Éclairage','CVC / Chauffage','Plomberie / Sanitaires','Peinture','Sols','Menuiserie / Vitrerie','Serrurerie / Portes','Couverture / Étanchéité','Maçonnerie / VRD','Cloisons mobiles','Sécurité incendie','Courants faibles / Vidéo','Espaces verts','Signalétique','Nettoyage','Autre']},
     {k:'entreprise',l:'Entreprise',t:'dl',dl:'dl-presta'},
     {k:'dateDebut',l:'Début',t:'date',req:1},
     {k:'dateFin',l:'Fin',t:'date',req:1},
@@ -883,7 +883,19 @@ const FORMS = {
     {k:'demande',l:'N° demande de travaux'},
     {k:'nacelle',l:'Nacelle nécessaire',t:'select',o:['','oui']},
     {k:'contraintes',l:'Contraintes (consignation, coupure, accès, coactivité…)',t:'textarea'},
-    {k:'note',l:'Note',t:'textarea'}]
+    {k:'note',l:'Note',t:'textarea'}],
+  Controles: [
+    {k:'organisme',l:'Bureau de contrôle',t:'dl',dl:'dl-ctorg',req:1},
+    {k:'objet',l:'Vérification',t:'select',o:['','Installations électriques','SSI / sécurité incendie','Désenfumage','Ascenseurs / monte-charges','Appareils de levage / nacelle','Appareils sous pression','Gaz','Portes et portails automatiques','Paratonnerre','Tribune / gradins','Rayonnages','Vérification initiale / réception','Autre']},
+    {k:'espace',l:'Espace(s) — plusieurs choix possibles',t:'multi',o:()=>ESPACES(),full:1},
+    {k:'zone',l:'Précision (niveau, local, équipements…)'},
+    {k:'dateDebut',l:'Début',t:'date',req:1},
+    {k:'dateFin',l:'Fin',t:'date'},
+    {k:'horaires',l:'Horaires (ex. 8h30-12h)'},
+    {k:'accompagnant',l:'Accompagné par',t:'person'},
+    {k:'statut',l:'Statut',t:'select',o:['Prévu','Fait','Rapport reçu','Reporté','Annulé'],def:'Prévu'},
+    {k:'rapport',l:'Rapport (n° ou lien)'},
+    {k:'note',l:'Note (observations, suites à donner…)',t:'textarea'}]
 };
 
 const MNIV = {'Info':'#3a6ea5','Important':'#e09a2b','Critique':'#e63946'};
@@ -976,10 +988,10 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '42'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '43'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
-let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[]};
+let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[]};
 let SRV=null; // onglets renvoyés par le serveur (pour repérer un Code.gs pas encore mis à jour)
 let me = FBM ? '' : (lsGet('equipe.me') || '');
 let tab = lsGet('equipe.tab') || 'Memo';
@@ -2356,13 +2368,12 @@ function dtOpen(id){
 /* ================== TRAVAUX : CHANTIERS + PLANNING ================== */
 const CH_TYPES={'Électricité':'#e09a2b','Éclairage':'#c9a400','CVC / Chauffage':'#e63946','Plomberie / Sanitaires':'#3a6ea5','Peinture':'#8e5bd1','Sols':'#a0522d',
   'Menuiserie / Vitrerie':'#6b8e23','Serrurerie / Portes':'#5b5fc7','Couverture / Étanchéité':'#2f4f4f','Maçonnerie / VRD':'#8b7355','Cloisons mobiles':'#0f766e',
-  'Sécurité incendie':'#b3202c','Courants faibles / Vidéo':'#1f77b4','Bureau de contrôle':'#be185d','Espaces verts':'#2a9d5c','Signalétique':'#ff7f50','Nettoyage':'#7f8c8d','Autre':'#64748b'};
+  'Sécurité incendie':'#b3202c','Courants faibles / Vidéo':'#1f77b4','Espaces verts':'#2a9d5c','Signalétique':'#ff7f50','Nettoyage':'#7f8c8d','Autre':'#64748b'};
 const CH_ST={'Prévu':'#3a6ea5','En cours':'#0f766e','Suspendu':'#e09a2b','Reporté':'#9aa3b2','Terminé':'#2a9d5c','Annulé':'#6b7280'};
 const CH_ACTIF=s=>!['Terminé','Annulé'].includes(s||'Prévu');
 const espList=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
 const ESPACES=()=>[...new Set([...CONFIG.halls,...CONFIG.autresEspaces,...D.Chantiers.flatMap(c=>espList(c.espace))])];
 const chCol=c=>CH_TYPES[c.type]||'#64748b';
-const CH_BC='Bureau de contrôle';
 function chConflicts(c){
   const es=espList(c.espace).map(x=>x.toLowerCase());
   if(!CH_ACTIF(c.statut)||!es.length) return [];
@@ -5126,10 +5137,11 @@ function pgEvents(){
   const E=[], S=PG_SRC, t=today();
   const add=(src,o)=>E.push({src,col:S[src].c,qui:[],lieu:'',h:'',sub:'',...o});
   evtList().forEach((a,i)=>add('Agenda',{d0:a.d0,d1:a.d1||a.d0,titre:a.nom,lieu:a.hall?'Eurexpo · '+a.hall:'Eurexpo',sub:[a.type,a.annonce&&'dates annoncées'].filter(Boolean).join(' · '),click:`agOpen(${i})`}));
-  // Visites des bureaux de contrôle (SOCOTEC, APAVE…) : saisies comme un chantier de type « Bureau de contrôle », à part dans le planning global
-  D.Chantiers.filter(c=>c.statut!=='Annulé'&&c.dateDebut).forEach(c=>add(c.type===CH_BC?'Controles':'Chantiers',{d0:c.dateDebut,d1:c.dateFin||c.dateDebut,titre:c.titre,col:chCol(c),
+  D.Chantiers.filter(c=>c.statut!=='Annulé'&&c.dateDebut).forEach(c=>add('Chantiers',{d0:c.dateDebut,d1:c.dateFin||c.dateDebut,titre:c.titre,col:chCol(c),
     lieu:[c.espace,c.zone].filter(Boolean).join(' · '),qui:[c.responsable].filter(Boolean),h:c.horaires||'',
     sub:[c.entreprise,c.type,c.statut&&c.statut!=='Prévu'&&c.statut,chConflicts(c).length&&'⚠️ chevauchement'].filter(Boolean).join(' · '),click:`chEdit('${c.id}')`}));
+  (D.Controles||[]).filter(c=>c.statut!=='Annulé'&&c.dateDebut).forEach(c=>add('Controles',{d0:c.dateDebut,d1:c.dateFin||c.dateDebut,titre:[c.organisme,c.objet].filter(Boolean).join(' · '),col:CT_ST[c.statut]||PG_SRC.Controles.c,
+    lieu:[c.espace,c.zone].filter(Boolean).join(' · '),qui:[c.accompagnant].filter(Boolean),h:c.horaires||'',sub:[c.statut,c.rapport&&'📄 '+c.rapport].filter(Boolean).join(' · '),click:`ctEdit('${c.id}')`}));
   D.Cloisons.filter(x=>x.statut!=='Annulé'&&x.date).forEach(x=>add(objOf(x)==='Tribune'?'Tribune':'Cloisons',{d0:x.date,d1:agFin(x),h:x.heure||'',titre:objOf(x)==='Tribune'?['Tribune',x.mouvement].filter(Boolean).join(' · '):[x.mouvement,x.cloison].filter(Boolean).join(' · ')||'Mouvement de cloison',
     lieu:x.hall||'',qui:[x.responsable].filter(Boolean),sub:[x.salon&&'🎪 '+x.salon,x.statut].filter(Boolean).join(' · '),click:`editAg('Cloisons','${x.id}')`}));
   D.Pavoisements.filter(p=>p.statut!=='Annulé'&&p.dateDebut).forEach(p=>{const M=pvManques(p);add('Pavoisements',{d0:p.dateDebut,d1:p.dateFin||p.dateDebut,titre:'Pavoisement · '+p.titre,
@@ -5170,6 +5182,7 @@ function vPlanning(el){
       <span class="sp"></span><button class="btn" onclick="window.print()">🖨️ Imprimer</button><button class="btn pri" onclick="pgAdd()">+ Ajouter</button></div>
     <div class="mine pgtoday"><b>Aujourd'hui :</b> ${Object.keys(PG_SRC).filter(cnt).map(k=>`${PG_SRC[k].e} ${cnt(k)} ${esc(PG_SRC[k].l.toLowerCase())}`).join(' · ')||'rien de prévu'}</div>
     <div class="pgsrc">${Object.entries(PG_SRC).map(([k,s])=>`<button class="pgchip ${off.includes(k)?'off':''}" style="--c:${s.c}" onclick="pgToggle('${k}')">${s.e} ${esc(s.l)}</button>`).join('')}</div>
+    ${globalThis.CTRL_ERR&&!off.includes('Controles')?`<div class="docwarn">⚠️ Règles Firebase à mettre à jour pour les bureaux de contrôle (${esc(globalThis.CTRL_ERR)}).<br>Publie les nouvelles règles : console Firebase › Firestore Database › Règles (collection <b>Controles</b>).</div>`:''}
     ${mqLien('ag')?`<p class="hint">🎟️ Agenda Eurexpo : ${mqLien('ag')}.</p>`:''}
     <div class="bar chf"><input class="search" type="search" placeholder="Rechercher (salon, entreprise, personne…)" value="${esc(st.q)}" oninput="UI.pg.q=this.value;pgRefresh()">
       <select class="sel" onchange="UI.pg.esp=this.value;render()"><option value="">Tous les espaces</option>${ESPACES().map(e=>`<option ${e===st.esp?'selected':''}>${esc(e)}</option>`).join('')}</select>
@@ -5221,8 +5234,15 @@ function pgFrise(el,E){
     <div class="gantt pgfrise" style="--n:${N}"><div class="ghead"><div class="glab">${fD(d0,{day:'numeric',month:'short'})} → ${fD(d1,{day:'numeric',month:'short',year:'numeric'})}</div><div class="gtrack gweeks">${weeks}</div></div>
       ${rows||`<div class="empty" style="padding:16px">Rien sur cette période.</div>`}</div>`;
 }
+/* Bureaux de contrôle : visites des organismes (SOCOTEC, APAVE…), collection Controles à part des travaux */
+const CT_ST={'Prévu':'#be185d','Fait':'#9d174d','Rapport reçu':'#2a9d5c','Reporté':'#9aa3b2'};
+const ctDl=()=>`<datalist id="dl-ctorg">${[...new Set(['SOCOTEC','APAVE','Bureau Veritas','DEKRA','Qualiconsult','Kiwa',...(D.Controles||[]).map(c=>c.organisme)].filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+const ctVal=o=>o.dateFin&&o.dateFin<o.dateDebut?'La date de fin est avant la date de début':'';
+function ctNew(d){d=d||today();openForm('Controles',{dateDebut:d,dateFin:d,statut:'Prévu',accompagnant:me||''},'Visite d\'un bureau de contrôle',{validate:ctVal,extra:ctDl()})}
+function ctEdit(id){const c=(D.Controles||[]).find(x=>x.id===id);if(!c)return;
+  openForm('Controles',c,'Bureau de contrôle',{validate:ctVal,extra:ctDl()+`<div class="made">Créé le ${fDT(c.creeLe)}${c.majPar?' · modifié par '+esc(c.majPar)+' le '+fDT(c.majLe):''}</div>`})}
 function pgAdd(d){d=d||today();
-  const opts=[['🚧 Chantier / travaux',`chNew({dateDebut:'${d}',dateFin:'${d}'})`],['🔍 Visite d\'un bureau de contrôle',`chNew({dateDebut:'${d}',dateFin:'${d}',type:CH_BC})`],['🧱 Mouvement de cloison',`newAg('Cloisons','${d}')`],['🏟️ Mouvement de la tribune',`newAg('Cloisons','${d}','Tribune')`],['🚩 Pavoisement',`pvNew('${d}')`],['📋 État des lieux',`newAg('EDL','${d}')`],
+  const opts=[['🚧 Chantier / travaux',`chNew({dateDebut:'${d}',dateFin:'${d}'})`],['🔍 Visite d\'un bureau de contrôle',`ctNew('${d}')`],['🧱 Mouvement de cloison',`newAg('Cloisons','${d}')`],['🏟️ Mouvement de la tribune',`newAg('Cloisons','${d}','Tribune')`],['🚩 Pavoisement',`pvNew('${d}')`],['📋 État des lieux',`newAg('EDL','${d}')`],
     ['🏗️ Réservation nacelle',`newNac('${d}')`],['🎧 Période régisseur',`newReg('','${d}')`],['✅ Tâche',`openForm('Taches',{assigne:me,echeance:'${d}'},'Nouvelle tâche')`]];
   modal(`<h2>Ajouter le ${fD(d,{weekday:'long',day:'numeric',month:'long'})}</h2>
     <div class="eqlist">${opts.map(([l,a])=>`<div class="eqrow" style="cursor:pointer" onclick="closeModal(true);${a}"><span><b>${l}</b></span></div>`).join('')}</div>
@@ -5916,6 +5936,7 @@ function demoHandle(a,p){
   if(!DB.Projets){DB.Projets=[];DB.ProjetMvts=[]}
   if(!DB.Benchmarks){DB.Benchmarks=[];DB.BenchOffres=[]}
   if(!DB.Desp){DB.Desp=[];DB.DespOps=[]}
+  if(!DB.Controles)DB.Controles=[];
   if(a==='ajoutDesp'){let n=DB.Desp.reduce((m,e)=>Math.max(m,+e.ordre||0),0),k=0;p.items.forEach(x=>{if(DB.Desp.some(e=>e.groupe===x.groupe&&e.repere===x.repere))return;const o={...x,id:Math.random().toString(36).slice(2,10),ordre:String(++n),majPar:p.user};delete o.ops;DB.Desp.push(o);k++});if(!k)throw new Error('Ces équipements sont déjà dans le suivi');return {equipements:k,operations:0}}
   if(a==='importDesp'){if(DB.Desp.length)throw new Error('Des équipements DESP existent déjà : reprise refusée');let n=0;p.items.forEach((x,i)=>{const o={...x,id:Math.random().toString(36).slice(2,10),ordre:String(i+1),majPar:p.user};delete o.ops;DB.Desp.push(o);(x.ops||[]).forEach(op=>{n++;DB.DespOps.push({...op,id:Math.random().toString(36).slice(2,10),equipId:o.id,creePar:p.user})})});return {equipements:DB.Desp.length,operations:n}}
   if(a==='saveDespOps'){(p.equips||[]).forEach(it=>demoHandle('save',{sheet:'Desp',user:p.user,item:it}));return p.ops.map(it=>demoHandle('save',{sheet:'DespOps',user:p.user,item:it}))}
