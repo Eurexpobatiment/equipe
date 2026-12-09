@@ -426,7 +426,13 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}a.btn.pri{color:#f
 .ebb{position:absolute;top:5px;height:22px;border-radius:6px 6px 0 0;font-size:11.5px;font-weight:600;line-height:22px;color:#fff;white-space:nowrap;overflow:clip;cursor:pointer;box-sizing:border-box;z-index:1;transition:filter .12s}
 .ebb span{position:relative;display:block;box-sizing:border-box;padding:0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:1}.ebb span.nt{text-overflow:clip;padding:0 0 0 4px}.ebb span.nt i{display:none}.ebb span i{font-style:normal}.ebb.rep span i{opacity:.6;font-weight:500}.ebb em{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px;box-shadow:0 0 0 1.5px rgba(255,255,255,.75)}
 .ebb u{position:absolute;top:0;bottom:0;text-decoration:none;background:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 3px,transparent 3px 7px)}
-.ebb:hover{filter:brightness(1.1) saturate(1.1)}.ebb.dim,.ebb.dim+.ebp{opacity:.16}
+.ebb:hover{filter:brightness(1.1) saturate(1.1)}
+.ebq{position:relative;flex:1 1 260px;max-width:380px;min-width:200px;display:flex}.ebq input.search{flex:1;max-width:none;font-size:14px;border-color:var(--blue)}
+.ebqs{position:absolute;top:calc(100% + 4px);left:0;width:max(100%,380px);max-width:92vw;max-height:60vh;overflow:auto;background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);z-index:60}.ebqs:empty{display:none}
+.ebqi{display:flex;align-items:center;gap:10px;padding:8px 12px;border-left:5px solid var(--c);cursor:pointer;border-bottom:1px solid var(--line)}.ebqi span{flex:1;min-width:0;display:flex;flex-direction:column}
+.ebqi b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ebqi small{color:#64748b;font-size:12px}.ebqi.on,.ebqi:hover{background:#f1f5f9}.ebqi em{font-style:normal;flex:none;align-self:center;margin:0}
+.ebqv{padding:10px 12px;color:#64748b;font-size:13px}.ebst-p{background:#e2e8f0;color:#475569}
+.ebb.flash{animation:ebfl 1.1s ease-in-out 3;z-index:3}@keyframes ebfl{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 3px #fff,0 0 0 6px #f59e0b}}.ebb.dim,.ebb.dim+.ebp{opacity:.16}
 .ebp{position:absolute;top:27px;height:9px;border-radius:0 0 3px 3px;box-sizing:border-box}.ebp-m{background:#f5b63a}.ebp-e{background:#1fa971}.ebp-d{background:#8b9bb0}.ebp-x{background:repeating-linear-gradient(135deg,#d5dae2 0 3px,#eef0f4 3px 6px)}.ebp.pl,.ebleg i.pl{opacity:.42}
 .ebl.ebpar{cursor:pointer;padding-left:0;font-weight:600;user-select:none}
 .ebcv{display:inline-block;width:6px;height:6px;box-sizing:border-box;border-right:2px solid #64748b;border-bottom:2px solid #64748b;transform:rotate(-45deg);margin:0 6px 0 2px;vertical-align:2px;transition:transform .12s}.ebcv.o{transform:rotate(45deg);vertical-align:3px}
@@ -5404,12 +5410,42 @@ function ebEspTxt(E){const N=E.map(e=>ebNom(e.n)),S=new Set(N),K=N.filter(n=>!S.
 function ebZoom(z){const st=ebSt(),sc=$('#ebsc'),w0=EB_Z[st.z][1];if(sc)st.sl=Math.round(sc.scrollLeft/w0*EB_Z[z][1]);st.z=z;render()}
 function ebAller(i){const st=ebSt();st.sl=Math.max(0,(i-1)*EB_Z[st.z][1]);const sc=$('#ebsc');if(sc)sc.scrollLeft=st.sl}
 function ebAuj(){const X=ebData();if(!X)return;const t=ebDn(today())-X.a0;ebAller(Math.max(0,Math.min(X.n-1,t))-2)}
+// Recherche d'un évènement : suggestions au fil de la frappe (en cours, puis à venir, puis passés) ; un choix amène la frise dessus et le fait clignoter
+function ebQRes(X,q,t){q=ebNorm(q);if(!q)return [];const w=q.split(/\s+/).filter(Boolean);
+  const L=X.evs.map((v,i)=>({v,i,n:ebNorm([v.t,...(v.lies||[])].join(' '))})).filter(o=>w.every(x=>o.n.includes(x)));
+  const rg=v=>v.f<t?2:v.s>t?1:0;
+  return L.sort((a,b)=>rg(a.v)-rg(b.v)||(rg(a.v)===2?b.v.f-a.v.f:a.v.s-b.v.s)).map(o=>o.i)}
+function ebQBox(X,st,t){const q=st.q||'';
+  return `<div class="ebq"><input class="search" id="ebqi" type="search" autocomplete="off" placeholder="🔍 Trouver un salon, un évènement…" value="${esc(q)}" title="Tape une partie du nom : choisis-le dans la liste pour aller dessus sur le planning"
+    oninput="UI.pg.eb.q=this.value;UI.pg.eb.qo=true;UI.pg.eb.qa=0;pgRefresh()" onfocus="if(this.value){UI.pg.eb.qo=true;ebQFill()}" onblur="setTimeout(ebQBlur,150)" onkeydown="ebQKey(event)">
+    <div class="ebqs" id="ebqs">${st.qo&&q?ebQHtml(X,st,t):''}</div></div>`}
+function ebQHtml(X,st,t){const R=ebQRes(X,st.q,t);if(!R.length)return `<div class="ebqv">Aucun évènement ne correspond à « ${esc(st.q)} ».</div>`;
+  const an=new Date().getFullYear(), fj=n=>{const d=ebYmd(X.a0+n);return fD(d,{day:'numeric',month:'short',...(+d.slice(0,4)!==an?{year:'numeric'}:{})})};
+  const qa=Math.min(st.qa||0,Math.min(R.length,10)-1);
+  return R.slice(0,10).map((i,k)=>{const v=X.evs[i],E=v.ph.e,ph=v.s<=t&&v.f>=t?ebPhaseLe(X,v,t):'', j=v.s-t;
+    const etat=v.f<t?['Passé','p']:ph?[({e:'En exploitation',m:'En montage',d:'En démontage',x:'En cours'})[ph],ph]:[j===1?'Demain':'Dans '+j+' j','v'];
+    return `<div class="ebqi${k===qa?' on':''}" data-i="${i}" onmousedown="event.preventDefault();ebTrouve(${i})" style="--c:${v.k}"><span><b>${esc(v.t)}</b>
+      <small>${E?'Exploitation '+(E.s===E.f?'le '+fj(E.s):'du '+fj(E.s)+' au '+fj(E.f)):'Réservé du '+fj(v.s)+' au '+fj(v.f)}</small></span><em class="ebst ebst-${etat[1]}">${etat[0]}</em></div>`}).join('')
+    +(R.length>10?`<div class="ebqv">… et ${R.length-10} autre${R.length-10>1?'s':''} : précise la recherche</div>`:'')}
+function ebQFill(){const X=ebData(),st=ebSt(),b=$('#ebqs');if(!X||!b)return;b.innerHTML=st.qo&&st.q?ebQHtml(X,st,ebDn(today())-X.a0):''}
+function ebQBlur(){const a=document.activeElement;if(a&&a.id==='ebqi')return;ebSt().qo=false;const b=$('#ebqs');if(b)b.innerHTML=''}
+function ebQKey(ev){const st=ebSt(),L=[...document.querySelectorAll('#ebqs .ebqi')];
+  if(ev.key==='Escape'){st.qo=false;ebQFill();return}
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){if(!L.length)return;ev.preventDefault();st.qa=((st.qa||0)+(ev.key==='ArrowDown'?1:-1)+L.length)%L.length;L.forEach((x,k)=>x.classList.toggle('on',k===st.qa));L[st.qa].scrollIntoView({block:'nearest'});return}
+  if(ev.key==='Enter'){ev.preventDefault();const o=L[Math.min(st.qa||0,L.length-1)];if(o)ebTrouve(+o.dataset.i)}}
+function ebTrouve(i){const X=ebData(),st=ebSt(),v=X&&X.evs[i];if(!v)return;
+  st.q=v.t;st.qo=false;st.qa=0;st.sl=Math.max(0,(v.s-2)*EB_Z[st.z][1]);render();
+  const sc=$('#ebsc');if(!sc)return;const B=[...sc.querySelectorAll(`.ebb[data-i="${i}"]`)];if(!B.length)return;
+  const h=sc.querySelector('.ebh'),r0=sc.getBoundingClientRect(),r1=B[0].getBoundingClientRect();
+  sc.scrollTop+=r1.top-r0.top-(h?h.offsetHeight:0)-12;st.st=sc.scrollTop;
+  sc.scrollIntoView({block:'nearest',behavior:'smooth'});
+  B.forEach(b=>{b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')})}
 function ebView(el){
   const X=ebData(), st=ebSt();
   const imp=`<button class="btn ${X?'':'pri'}" onclick="ebPick()">⬆️ Importer un export EBMS</button><input type="file" id="ebfile" accept=".xlsx,.xlsm,.xls" multiple hidden onchange="ebFiles(this.files)">`;
   if(!X){el.innerHTML=`<p class="empty">Aucun planning EBMS dans l'appli pour l'instant.</p>
     <p class="hint">Dans EBMS, exporte le « Planning réservations » en Excel (un fichier par trimestre, plusieurs à la fois si besoin), puis importe-le ici. L'appli le lit et le montre à toute l'équipe ; le fichier lui-même n'est pas gardé.</p><div class="bar">${imp}</div>`;return}
-  const W=EB_Z[st.z][1], N=X.n, t=ebDn(today())-X.a0, q=ebNorm(st.q), hit=b=>!q||ebNorm(b.t).includes(q);
+  const W=EB_Z[st.z][1], N=X.n, t=ebDn(today())-X.a0, q=ebNorm(st.q), qw=q.split(/\s+/).filter(Boolean), hit=b=>!q||qw.every(x=>ebNorm(b.t).includes(x));
   if(st.g&&!X.esp.some(e=>e.g===st.g))st.g='';
   const tous=X.esp.filter(e=>(!st.g||e.g===st.g)&&(q?e.b.some(hit):(st.vides||e.b.length)));
   // sous-espaces rangés sous leur hall entier quand il est affiché ; une recherche déplie tout
@@ -5430,7 +5466,7 @@ function ebView(el){
   const fer=[...X.jours].filter(([,c])=>c==='FF0000').map(([i])=>`<i class="ebfer" style="left:calc(var(--lw) + ${i*W}px);width:${W}px"></i>`).join('');
   // barres d'un résumé (groupe réduit ou vue par salon) : txt(seg) = texte dans la barre
   const sumBars=(R,txt,tit)=>R.segs.map(g=>{const v=X.evs[g.i],top=5+g.ln*36,bg=st.ebc?'#'+v.c:v.k,cl=st.ebc&&ebClair(v.c)?';color:#1c1c1c':'',dm=hit(v)?'':' dim';
-      return `<div class="ebb${dm}" data-l="${g.s*W+1}" data-w="${(g.f-g.s+1)*W-2}" style="top:${top}px;left:${g.s*W+1}px;width:${(g.f-g.s+1)*W-2}px;background:${bg}${cl}" onclick="ebOpen(${g.i})" title="${esc(tit(g))}"><span>${st.ebc?'':`<em style="background:#${v.c}"></em>`}<i>${esc(txt(g))}</i></span></div>`
+      return `<div class="ebb${dm}" data-i="${g.i}" data-l="${g.s*W+1}" data-w="${(g.f-g.s+1)*W-2}" style="top:${top}px;left:${g.s*W+1}px;width:${(g.f-g.s+1)*W-2}px;background:${bg}${cl}" onclick="ebOpen(${g.i})" title="${esc(tit(g))}"><span>${st.ebc?'':`<em style="background:#${v.c}"></em>`}<i>${esc(txt(g))}</i></span></div>`
         +g.ph.map(p=>`<div class="ebp ebp-${p.k||'x'}${dm}" style="top:${top+22}px;left:${p.s*W+1}px;width:${(p.f-p.s+1)*W-2}px" title="${esc(EB_PKL[p.k||'x']+' · '+ebDu(ebYmd(X.a0+p.s),ebYmd(X.a0+p.f)))}"></div>`).join('')}).join('');
   const sumH=R=>Math.max(42,8+R.n*36);
   const gNoms=[...new Set(tous.map(e=>e.g))].filter(x=>tous.filter(e=>e.g===x).length>1), gOuv=x=>!!q||ebGOuvert(x), gToutFerme=gNoms.length>0&&gNoms.every(x=>!ebGOuvert(x));
@@ -5451,14 +5487,14 @@ function ebView(el){
     // réservations qui se chevauchent sur l'espace (ex. les deux lignes « Accueil Principal » réunies) : rangées l'une sous l'autre, aucune n'en cache une autre
     const fl=[],ln=new Map();[...e.b].sort((a,b)=>a.s-b.s||b.f-a.f).forEach(b=>{let k=fl.findIndex(f=>f<b.s);if(k<0){k=fl.length;fl.push(0)}fl[k]=b.f;ln.set(b,k)});
     const nL=Math.max(1,fl.length), TOP=b=>nL>1?`top:${5+ln.get(b)*36}px;`:'';
-    const bars=e.b.map(b=>`<div class="ebb${hit(b)?'':' dim'}${prev&&prev.b.some(p=>p.i===b.i&&p.s===b.s&&p.f===b.f)?' rep':''}" data-l="${b.s*W+1}" data-w="${(b.f-b.s+1)*W-2}" style="${TOP(b)}left:${b.s*W+1}px;width:${(b.f-b.s+1)*W-2}px;background:${st.ebc?'#'+b.c:X.evs[b.i].k}${st.ebc&&ebClair(b.c)?';color:#1c1c1c':''}" onclick="ebOpen(${b.i})" title="${esc(b.t+' · '+ebNom(e.n)+' · '+ebDu(ebYmd(X.a0+b.s),ebYmd(X.a0+b.f)))}"><span>${st.ebc?'':`<em style="background:#${b.c}"></em>`}<i>${esc(b.t)}</i></span>${b.m.map(([s,f,nb])=>`<u style="left:${(s-b.s)*W}px;width:${(f-s+1)*W}px" title="${nb} réservations sur cet espace ${s===f?'ce jour-là':'ces jours-là'} : seule la première est nommée dans l'export EBMS"></u>`).join('')}</div>`).join('');
+    const bars=e.b.map(b=>`<div class="ebb${hit(b)?'':' dim'}${prev&&prev.b.some(p=>p.i===b.i&&p.s===b.s&&p.f===b.f)?' rep':''}" data-i="${b.i}" data-l="${b.s*W+1}" data-w="${(b.f-b.s+1)*W-2}" style="${TOP(b)}left:${b.s*W+1}px;width:${(b.f-b.s+1)*W-2}px;background:${st.ebc?'#'+b.c:X.evs[b.i].k}${st.ebc&&ebClair(b.c)?';color:#1c1c1c':''}" onclick="ebOpen(${b.i})" title="${esc(b.t+' · '+ebNom(e.n)+' · '+ebDu(ebYmd(X.a0+b.s),ebYmd(X.a0+b.f)))}"><span>${st.ebc?'':`<em style="background:#${b.c}"></em>`}<i>${esc(b.t)}</i></span>${b.m.map(([s,f,nb])=>`<u style="left:${(s-b.s)*W}px;width:${(f-s+1)*W}px" title="${nb} réservations sur cet espace ${s===f?'ce jour-là':'ces jours-là'} : seule la première est nommée dans l'export EBMS"></u>`).join('')}</div>`).join('');
     // phases : sous chaque barre quand l'espace en a plusieurs niveaux
     const PH=nL>1?e.b.flatMap(b=>e.p.filter(p=>p.s<=b.f&&p.f>=b.s).map(p=>({...p,s:Math.max(p.s,b.s),f:Math.min(p.f,b.f),top:5+ln.get(b)*36+22}))):e.p;
     const phs=PH.map(p=>{const k=EB_PK(p);return `<div class="ebp ebp-${k}${k!=='x'&&EB_PALE(p)?' pl':''}" style="${p.top!=null?`top:${p.top}px;`:''}left:${p.s*W+1}px;width:${(p.f-p.s+1)*W-2}px" title="${esc(EB_PKL[k]+(k==='x'?' (hors montage, exploitation et démontage)':EB_PALE(p)?' (case blanche dans EBMS)':'')+' · '+ebDu(ebYmd(X.a0+p.s),ebYmd(X.a0+p.f)))}"></div>`}).join('');
     // hall réduit : en teinte pâle, les réservations qui ne portent que sur une partie du hall
     const S=sub.get(e), ferme=S&&plie(e);let gh='';
     if(ferme){const G=new Map();S.forEach(c=>c.b.forEach(b=>{if(e.b.some(p=>p.i===b.i&&p.s<=b.f&&p.f>=b.s))return;const k=b.i+':'+b.s+':'+b.f,o=G.get(k)||{b,n:[]};o.n.push(ebNom(c.n));G.set(k,o)}));
-      nGh+=G.size;gh=[...G.values()].map(({b,n})=>`<div class="ebb gh${hit(b)?'':' dim'}" data-l="${b.s*W+1}" data-w="${(b.f-b.s+1)*W-2}" style="left:${b.s*W+1}px;width:${(b.f-b.s+1)*W-2}px;background:${st.ebc?'#'+b.c:X.evs[b.i].k}${st.ebc&&ebClair(b.c)?';color:#1c1c1c':''}" onclick="ebOpen(${b.i})" title="${esc(b.t+' · '+n.join(', ')+' seulement · '+ebDu(ebYmd(X.a0+b.s),ebYmd(X.a0+b.f)))}"><span><i>${esc(b.t)}</i></span></div>`).join('')}
+      nGh+=G.size;gh=[...G.values()].map(({b,n})=>`<div class="ebb gh${hit(b)?'':' dim'}" data-i="${b.i}" data-l="${b.s*W+1}" data-w="${(b.f-b.s+1)*W-2}" style="left:${b.s*W+1}px;width:${(b.f-b.s+1)*W-2}px;background:${st.ebc?'#'+b.c:X.evs[b.i].k}${st.ebc&&ebClair(b.c)?';color:#1c1c1c':''}" onclick="ebOpen(${b.i})" title="${esc(b.t+' · '+n.join(', ')+' seulement · '+ebDu(ebYmd(X.a0+b.s),ebYmd(X.a0+b.f)))}"><span><i>${esc(b.t)}</i></span></div>`).join('')}
     const lab=S?`<div class="ebl ebpar" role="button" tabindex="0" aria-expanded="${!ferme}" data-p="${esc(ebNom(e.n))}" onclick="ebPli(this.dataset.p)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ebPli(this.dataset.p)}" title="${esc(ebNom(e.n)+' : '+(ferme?'afficher':'masquer')+' '+S.map(c=>ebNom(c.n)).join(', '))}"><i class="ebcv${ferme?'':' o'}"></i>${esc(ebNom(e.n))}${ferme?`<small>+${S.length}</small>`:''}</div>`
       :`<div class="ebl" title="${esc(e.n)}"${nL>1?` style="line-height:${8+nL*36}px"`:''}>${esc(ebNom(e.n))}</div>`;
     return `${head}<div class="ebr${par.has(e)?' ebsub':''}">${lab}<div class="ebt"${nL>1?` style="height:${8+nL*36}px"`:''}>${gh}${bars}${phs}</div></div>`}).join('');
@@ -5476,12 +5512,11 @@ function ebView(el){
       <small>${E?'Exploitation '+(E.s===E.f?'le '+fj(E.s):'du '+fj(E.s)+' au '+fj(E.f)):'Réservé du '+fj(v.s)+' au '+fj(v.f)}</small>
       <span class="ebst ebst-${k||'v'}">${k?({e:'En exploitation',m:'En montage',d:'En démontage',x:'En cours'})[k]:j===1?'Demain':'Dans '+j+' jours'}</span></div>`}).join('');
   const der=X.per[X.per.length-1];
-  el.innerHTML=`<div class="bar chf"><div class="seg-ctl" title="Par espace : une ligne par hall ou espace · Résumé : tous les salons sur une seule ligne"><button class="${vS?'':'on'}" onclick="ebVue('e')">Par espace</button><button class="${vS?'on':''}" onclick="ebVue('s')">Résumé</button></div>
+  el.innerHTML=`<div class="bar chf">${ebQBox(X,st,t)}<div class="seg-ctl" title="Par espace : une ligne par hall ou espace · Résumé : tous les salons sur une seule ligne"><button class="${vS?'':'on'}" onclick="ebVue('e')">Par espace</button><button class="${vS?'on':''}" onclick="ebVue('s')">Résumé</button></div>
       <button class="btn" onclick="ebAuj()">Aujourd'hui</button>
       <select class="sel" onchange="ebAller(+this.value);this.selectedIndex=0"><option value="">Aller au mois…</option>${opts}</select>
       <div class="seg-ctl">${Object.entries(EB_Z).map(([k,z])=>`<button class="${st.z===k?'on':''}" onclick="ebZoom('${k}')">${z[0]}</button>`).join('')}</div>
       ${X.groupes.length>1?`<select class="sel" onchange="UI.pg.eb.g=this.value;render()"><option value="">Tous les espaces</option>${X.groupes.map(x=>`<option ${x===st.g?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
-      <input class="search" type="search" placeholder="Rechercher un salon, un évènement…" value="${esc(st.q)}" oninput="UI.pg.eb.q=this.value;pgRefresh()">
       ${!vS&&gNoms.length?`<button class="btn" ${q?'disabled':''} data-n="${esc(JSON.stringify(gNoms))}" onclick="ebGPli(JSON.parse(this.dataset.n),${gToutFerme})" title="${gToutFerme?'Afficher tous les espaces de chaque groupe':'Résumer chaque groupe (Hall 2, Hall 5…) sur une seule ligne'}">${gToutFerme?'Tout déplier':'Tout réduire'}</button>`:''}
       ${!vS&&noms.length?`<button class="btn" ${q?'disabled':''} data-n="${esc(JSON.stringify(noms))}" onclick="ebPli(JSON.parse(this.dataset.n),${!toutPlie})" title="${toutPlie?'Afficher':'Masquer'} les parties des halls découpés (2.1 A, 2.3 B, 6.3 A+B…)">${toutPlie?'Déplier les halls':'Réduire les halls'}</button>`:''}
       ${vS?'':`<label class="chk"><input type="checkbox" ${st.vides?'checked':''} onchange="UI.pg.eb.vides=this.checked;render()"> Espaces sans réservation</label>`}
