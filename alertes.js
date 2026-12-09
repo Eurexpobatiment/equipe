@@ -26,7 +26,7 @@ export const SEUILS = [
   { k: 'consoEcartEdition', d: 15, u: '%', g: 'energie', l: 'Salon : consommation au-dessus de l\'édition précédente de plus de' },
   { k: 'consoJours', d: 45, u: 'jours', g: 'energie', l: 'Salons regardés : en cours ou terminés depuis moins de' },
   { k: 'consoIndexJours', d: 3, u: 'jours', g: 'energie', l: 'Index d\'un salon toujours incomplets après la fin du salon, au bout de' },
-  { k: 'eauCritM3', d: 50, u: 'm³', g: 'eau', l: 'Fuite ou hausse d\'eau critique (sinon à surveiller) si le surplus du mois atteint' },
+  { k: 'eauCritM3', d: 50, u: 'm³', g: 'eau', l: 'Eau consommée sans salon dans le mois : critique (sinon à surveiller) si le surplus atteint' },
   { k: 'pvJours', d: 7, u: 'jours', g: 'energie', l: 'PV hall 4.3 : production nulle ou absente regardée sur les derniers' },
   { k: 'cptJourMois', d: 10, u: 'du mois', g: 'eau', l: 'Relevés mensuels de compteurs manquants signalés à partir du' },
   { k: 'budgetPct', d: 90, u: '%', g: 'budget', l: 'Ligne ou enveloppe budgétaire consommée à plus de' },
@@ -179,7 +179,17 @@ export function alertesExploitInternes(D, S, auj, manquesPav) {
 }
 
 /* ================== DONNÉES DES AUTRES APPLIS (ext : voir reduire() plus bas) ================== */
-export function alertesExternes(ext, S, auj, maintenant) {
+// Salons présents sur une période : appli Conso (salons créés d'après le Planning EBMS) + états des lieux de la Régie
+export function salonsPeriode(D, ext, du, au) {
+  const P = [];
+  ((ext && ext.salons) || []).forEach(s => { if (estJour(s.debut) && estJour(s.fin)) P.push({ nom: s.salon, debut: s.debut, fin: s.fin }); });
+  const E = {}; ((D && D.EDL) || []).forEach(x => { if (x.statut === 'Annulé' || !estJour(x.date) || !x.salon) return; const k = String(x.salon).trim().toLowerCase();
+    const o = E[k] || (E[k] = { nom: String(x.salon).trim(), debut: x.date, fin: x.date }); if (x.date < o.debut) o.debut = x.date; if (x.date > o.fin) o.fin = x.date; });
+  Object.values(E).forEach(o => P.push(o));
+  const vus = new Set(); return P.filter(p => p.debut <= au && p.fin >= du).filter(p => { const k = String(p.nom).toLowerCase().replace(/\s*20\d\d\s*$/, '').trim(); if (vus.has(k)) return false; vus.add(k); return true; });
+}
+
+export function alertesExternes(ext, S, auj, maintenant, D) {
   const A = []; if (!ext) return A;
   const now = maintenant || Date.now();
 
@@ -235,10 +245,17 @@ export function alertesExternes(ext, S, auj, maintenant) {
   // « 148 m³ contre ~4 m³/mois » ou « 3 988 m³ le mois dernier (habituellement ~0) » : surplus du mois
   const m3 = s => { const m = /(\d[\d\s\u00a0\u202f]*(?:,\d+)?)\s*m³/.exec(s || ''); return m ? num(m[1]) : null; };
   const surplus = t => { const v = m3(t); if (v == null) return null; const h = /~\s*(\d[\d\s\u00a0\u202f]*(?:,\d+)?)/.exec(t); return v - (h ? num(h[1]) : 0); };
+  // Mois avec salons : la hausse est normale (simple info). On n'alerte que sur l'eau consommée sans salon.
+  const mDu = ext.eauMois ? ext.eauMois + '-01' : '', mAu = mDu ? plus(plus(mDu, 32).slice(0, 8) + '01', -1) : '';
+  const salonsMois = mDu ? salonsPeriode(D, ext, mDu, mAu) : [];
   (ext.eau || []).forEach((a, i) => {
-    const sp = surplus(a.detail), niv = a.niveau === 'haute' ? (sp == null || sp >= S.eauCritM3 ? 3 : 2) : a.niveau === 'moyenne' ? 2 : 1;
+    const sp = surplus(a.detail);
+    let niv = a.niveau === 'haute' ? (sp == null || sp >= S.eauCritM3 ? 3 : 2) : a.niveau === 'moyenne' ? 2 : 1;
+    if (salonsMois.length) niv = 1;
     A.push({ id: 'eau-' + (ext.eauMois || '') + '-' + (a.num || 'bilan') + '-' + i, dom: 'eau', niv, cat: a.num ? 'Compteur ' + a.num : 'Bilan',
-      titre: a.titre, detail: court(a.detail, 200), val: ext.eauMois ? 'relevés de ' + ext.eauMois.slice(5, 7) + '/' + ext.eauMois.slice(0, 4) : '', go: ['tab', 'Compteurs'], tri: 0 });
+      titre: a.titre, detail: court(a.detail, 200) + (salonsMois.length ? ' — Mois avec salons (' + court(salonsMois.map(p => p.nom).join(', '), 90) + ') : hausse considérée normale.' : ' — Aucun salon ce mois-là.'),
+      preuve: { src: 'Relevés compteurs + salons (Conso / EDL)', regle: 'Hausse d\'eau : simple info si des salons ont eu lieu ce mois-là ; sinon alerte, critique à partir de ' + S.eauCritM3 + ' m³ de surplus.', champs: [['Compteur', a.titre], ['Constat', a.detail], ['Mois', ext.eauMois], ['Salons du mois', salonsMois.map(p => p.nom + ' (' + dFr(p.debut) + ' → ' + dFr(p.fin) + ')').join(', ') || 'aucun']] },
+      val: ext.eauMois ? 'relevés de ' + ext.eauMois.slice(5, 7) + '/' + ext.eauMois.slice(0, 4) : '', go: ['tab', 'Compteurs'], tri: 0 });
   });
   const TYPE = { EAU: ['eau', 'Eau'], GAZ: ['energie', 'Gaz'], ELC: ['energie', 'Élec'], FUEL: ['energie', 'Fioul'] };
   const C = ext.ctrl;
@@ -480,7 +497,7 @@ export function alertesEDL(D, ext, S, auj, maintenant) {
 /* ================== Tout ensemble ================== */
 export function calculer({ D, ext, regl, auj, maintenant, moi, manquesPav }) {
   const S = seuils(regl);
-  const A = [...alertesExternes(ext, S, auj, maintenant), ...alertesBudget(D, S, auj, moi), ...alertesSurete(D, S, auj, moi), ...alertesEDL(D, ext, S, auj, maintenant), ...alertesExploitInternes(D, S, auj, manquesPav)];
+  const A = [...alertesExternes(ext, S, auj, maintenant, D), ...alertesBudget(D, S, auj, moi), ...alertesSurete(D, S, auj, moi), ...alertesEDL(D, ext, S, auj, maintenant), ...alertesExploitInternes(D, S, auj, manquesPav)];
   const od = DOMAINES.map(d => d.id);
   const cmp = (a, b) => typeof a === 'string' || typeof b === 'string' ? String(b).localeCompare(String(a)) : (b || 0) - (a || 0);
   A.sort((a, b) => b.niv - a.niv || od.indexOf(a.dom) - od.indexOf(b.dom) || cmp(a.tri, b.tri));
