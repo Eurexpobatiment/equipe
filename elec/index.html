@@ -1128,7 +1128,9 @@ function rebuild(){
   for(const n of N.values()){if(n.t==='feuille')continue;
     const f=n.f||{};
     n._own=norm([n.l,n.r,n.c,n.x,f.nom,f.etiq,f.schema,f.numSchema].filter(Boolean).join(' '));
-    const an=anc(n);n._tg=an.find(x=>x.t==='tgbt');n._ctx=norm(an.slice(0,-1).map(x=>x.l+' '+(x.c||'')).join(' '));}
+    n._w=[...new Set(words(n._own))];
+    const an=anc(n);n._tg=an.find(x=>x.t==='tgbt');n._ctx=norm(an.slice(0,-1).map(x=>x.l+' '+(x.c||'')).join(' '));n._cw=[...new Set(words(n._ctx))];}
+  buildVocab();QCACHE.clear();
 }
 function anc(n){const a=[];let p=n;let g=0;while(p&&g++<60){a.unshift(p);p=p._pid?N.get(p._pid):null}return a}
 function desc(n){const out=[];(function r(x){(KIDS.get(x.id)||[]).forEach(k=>{out.push(k);r(k)})})(n);return out}
@@ -1139,28 +1141,109 @@ function posteOf(t){if(!t)return null;const k=tgbtKey(t);return POSTES.find(p=>(
 
 /* ================= RECHERCHE ================= */
 const q=$('q'),resEl=$('results'),det=$('detail');let chipK='',sel=null;
-function hlt(text,toks){let s=esc(text);toks.forEach(t=>{if(t.length<2)return;const re=new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');s=s.replace(re,'<mark>$1</mark>')});return s}
+/* ---- Recherche intelligente : synonymes, pluriels, fautes de frappe, mots facultatifs ---- */
+const STOP=new Set('le la les l un une des du de d au aux a et en sur dans pour par avec ou qui que y est ce cette ces mon ma mes son sa ses notre nos plus ne pas rien coupe coupee coupees coupes marche marchent fonctionne fonctionnent plus panne disjonte disjoncte'.split(' '));
+const SYN=[
+ ['eclairage','ecl','eclair','lumiere','luminaire','lampe','allumage','reallumage','eclaire','lum','spot','projecteur','projo'],
+ ['prise','pc','pc16','pcs','courant'],
+ ['sanitaire','wc','toilette','sani','lavabo','urinoir'],
+ ['alimentation','alim'],
+ ['fm','force','motrice'],
+ ['cvc','cta','chauffage','ventilation','clim','climatisation','extracteur','extraction','vmc','soufflage','destratificateur','aerotherme'],
+ ['desenfumage','exutoire','enfumage','dac'],
+ ['porte','portail','rideau','levante','sectionnelle','pl'],
+ ['ascenseur','monte','charge','elevateur'],
+ ['securite','secu','ssi','alarme','incendie'],
+ ['signaletique','enseigne','ecran','affichage'],
+ ['sono','sonorisation','audio'],
+ ['video','camera','cctv','videosurveillance','videoprotection'],
+ ['reunion','salle'],
+ ['mezza','mezzanine'],
+ ['tetra','triphase','tri','3ph'],
+ ['mono','monophase'],
+ ['ext','exterieur','dehors'],
+ ['gtc','gtb','automate'],
+ ['vdi','baie','informatique','info','reseau','wifi'],
+ ['ecs','ballon','cumulus','chauffe'],
+ ['convecteur','radiateur'],
+ ['chargeur','borne','irve','recharge'],
+ ['tgbt','tableau'],
+ ['armoire','coffret','td','tableau'],
+ ['reserve','reserv','dispo','disponible'],
+ ['depart','circuit','ligne'],
+ ['cuisine','office','preparation','plonge'],
+ ['restaurant','brasserie','self','bar','restauration'],
+ ['accueil','acceuil','reception'],
+ ['froid','chambre','frigo','refrigeration','frigorifique'],
+ ['vestiaire','loge'],
+ ['caisse','billetterie'],
+ ['parking','stationnement'],
+ ['escalier','escalator'],
+];
+const SYNMAP=new Map();for(const g of SYN)for(const w of g){if(!SYNMAP.has(w))SYNMAP.set(w,new Set());g.forEach(x=>x!==w&&SYNMAP.get(w).add(x))}
+const stem=w=>/^[a-z]{4,}$/.test(w)?w.replace(/eaux$/,'eau').replace(/aux$/,'al').replace(/[sx]$/,''):w;
+const words=s=>norm(s).replace(/(\d),(\d)/g,'$1.$2').replace(/(\d)-(\d)/g,'$1.$2').split(/[^a-z0-9.]+/).map(w=>w.replace(/^\.+|\.+$/g,'')).filter(Boolean);
+function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i),pp=null;
+  for(let i=1;i<=a.length;i++){const c=[i];let m=i;for(let j=1;j<=b.length;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+    if(pp&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,pp[j-2]+1);c.push(v);if(v<m)m=v}if(m>max)return max+1;pp=p;p=c}return p[b.length]}
+let VOCAB=[];
+function buildVocab(){const s=new Set();for(const n of N.values()){if(!n._w)continue;n._w.forEach(w=>s.add(w));n._cw.forEach(w=>s.add(w))}VOCAB=[...s]}
+/* Pour un mot tapé : Map(mot du référentiel -> qualité 0..1) */
+const QCACHE=new Map();
+function expand(t){
+  if(QCACHE.has(t))return QCACHE.get(t);
+  const out=new Map(),put=(w,v)=>{if((out.get(w)||0)<v)out.set(w,v)};
+  const cands=[[t,1]];
+  const st=stem(t);
+  let hm=t.match(/^h(\d\.\d)$/);if(hm)cands.push([hm[1],1]);
+  for(const [k,set] of SYNMAP){const ex=k===t||k===st;if(ex||(t.length>=5&&k.length>=5&&lev(st,stem(k),t.length>=8?2:1)<=(t.length>=8?2:1)))set.forEach(x=>cands.push([x,ex?.8:.6]))}
+  const hasDigit=/\d/.test(t);
+  for(const w of VOCAB){
+    const sw=stem(w);
+    for(const [c,q] of cands){const sc=stem(c);
+      if(w===c||sw===sc){put(w,q);continue}
+      if(c.length>=2&&w.startsWith(c)){put(w,q*(c.length>=3?.85:.6));continue}
+      if(c.length>=3&&w.includes(c)){put(w,q*.6);continue}
+      if(q===1&&!hasDigit&&!/\d/.test(w)&&c.length>=4){const mx=c.length>=8?2:1;const d=lev(sc,sw,mx);if(d<=mx){put(w,q*(d===1?.65:.45));continue}
+        if(w.length>c.length&&lev(sc,w.slice(0,c.length),1)<=1)put(w,q*.5)}
+    }
+  }
+  if(QCACHE.size>300)QCACHE.clear();QCACHE.set(t,out);return out;
+}
+function bestIn(ws,ex){let b=0,bw='';for(const w of ws){const v=ex.get(w);if(v&&v>b){b=v;bw=w}}return [b,bw]}
+const ACC={a:'[aàâä]',e:'[eéèêë]',i:'[iîï]',o:'[oôö]',u:'[uùûü]',c:'[cç]'};
+function hlt(text,toks){let s=esc(text);const terms=[...new Set(toks)].filter(t=>t&&t.length>=2).sort((a,b)=>b.length-a.length);if(!terms.length)return s;
+  const pat=terms.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/[aeiouc]/g,ch=>ACC[ch])).join('|');
+  return s.replace(new RegExp('('+pat+')','ig'),'<mark>$1</mark>')}
 function fillTgbt(){const fT=$('fTgbt'),v=fT.value;fT.innerHTML='<option value="">Tous</option>'+[...N.values()].filter(n=>n.t==='tgbt').map(t=>`<option value="${esc(t.id)}">${esc(t.l)}</option>`).join('');fT.value=v}
 function search(){
-  const toks=norm(q.value).split(' ').filter(Boolean),chipT=chipK?chipK.split(' '):[],tg=$('fTgbt').value,ty=$('fType').value;
+  const raw=words(q.value),toks=raw.filter(t=>!STOP.has(t)||/\d/.test(t)),chipT=chipK?chipK.split(' '):[],tg=$('fTgbt').value,ty=$('fType').value;
   if(!toks.length&&!chipT.length&&!tg){resEl.innerHTML='<div class="muted">Tape un mot-clé ou choisis un raccourci.</div>';$('resTitle').textContent='Résultats';return}
-  const out=[];
+  const EX=toks.map(expand),out=[],hl=new Set(toks);
+  const maxMiss=toks.length>=3?Math.floor(toks.length/3):0;
   for(const n of N.values()){
     if(n.t==='feuille')continue;
     if(tg&&(!n._tg||n._tg.id!==tg))continue;
     const k=kind(n);if(ty==='arm'&&k==='dep')continue;if(ty==='dep'&&k!=='dep')continue;
     if(chipT.length&&!chipT.some(c=>n._own.includes(c)))continue;
-    let sc=0,ok=true;
-    for(const t of toks){
-      if(n._own.includes(t)){sc+=10;if(norm(n.r)===t||ncode(n.c).toLowerCase()===t)sc+=25;if(new RegExp('(^|\\W)'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(n._own))sc+=4}
-      else if(n._ctx.includes(t))sc+=3;else{ok=false;break}
+    let sc=0,miss=0,hw=[];
+    for(let i=0;i<toks.length;i++){const t=toks[i];
+      const [v,w]=bestIn(n._w,EX[i]);
+      if(v){sc+=12*v;if(v===1&&(norm(n.r)===t||ncode(n.c).toLowerCase()===t))sc+=25;hw.push(w);continue}
+      const [v2,w2]=bestIn(n._cw,EX[i]);
+      if(v2){sc+=4*v2;hw.push(w2);continue}
+      if(n._own.includes(t)){sc+=8;continue}
+      if(n._ctx.includes(t)){sc+=3;continue}
+      miss++;if(miss>maxMiss)break;
     }
-    if(!ok)continue;if(k==='arm')sc+=2;if(n.t==='tgbt')sc+=3;if(/^\(départ sans libellé\)$|^reserv|^réserv/i.test(n.l))sc-=6;
+    if(miss>maxMiss)continue;
+    sc-=miss*15;hw.forEach(w=>hl.add(w));
+    if(k==='arm')sc+=2;if(n.t==='tgbt')sc+=3;if(/^\(départ sans libellé\)$|^reserv|^réserv/i.test(n.l))sc-=6;
     out.push([sc,n]);
   }
   out.sort((a,b)=>b[0]-a[0]);
   $('resTitle').textContent=out.length+' résultat'+(out.length>1?'s':'');
-  const th=toks.concat(chipT);
+  const th=[...hl].concat(chipT);
   resEl.innerHTML=out.slice(0,250).map(([s,n])=>{const k=kind(n),path=anc(n).slice(1,-1).map(x=>(x.r?x.r+' ':'')+x.l).join(' › ');const f=n.f||{};
     return `<div class="res${sel===n.id?' sel':''}" data-id="${esc(n.id)}"><div class="t"><span class="badge ${k}">${k==='tgbt'?'TGBT':k==='arm'?'Armoire':'Départ'}</span>${n.r?`<span class="rep">${esc(n.r)}</span>`:''}<span>${hlt(n.l,th)}</span>${n.c?`<span class="code">${esc(n.c)}</span>`:''}</div><div class="p">${hlt(path,th)}${f.nom&&norm(f.nom)!==norm(n.l)?` · <b>${hlt(f.nom,th)}</b>`:''}${f.etiq?` · étiquette : « ${hlt(f.etiq,th)} »`:''}</div></div>`}).join('')+(out.length>250?'<div class="muted">… affine la recherche pour voir la suite.</div>':'')||'<div class="muted">Rien trouvé. Essaie un autre mot (ou juste le n° du local).</div>';
 }
