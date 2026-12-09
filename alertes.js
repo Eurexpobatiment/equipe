@@ -3,7 +3,7 @@
  *
  * Une alerte : { id, dom, niv, cat, titre, detail, val, go }
  *   dom : 'energie' | 'eau' | 'budget' | 'surete' | 'edl' | 'exploit'
- *   niv : 3 = critique · 2 = à surveiller · 1 = information (le budget et la coactivité ne sont jamais critiques)
+ *   niv : 3 = critique · 2 = à surveiller · 1 = information (budget, coactivité et réserves ne sont jamais critiques)
  *   Critique = à traiter aujourd'hui : personnes exposées (salon en place), fuite importante en cours,
  *   échéance réglementaire dépassée. Le reste (retards administratifs,
  *   petits écarts, réserves dans un hall vide) est « à surveiller », jamais critique.
@@ -38,7 +38,7 @@ export const SEUILS = [
   { k: 'edlEnchH', d: 24, u: 'h', g: 'edl', l: 'Sortie pas faite alors que l\'entrée suivante sur le même hall est dans moins de' },
   { k: 'edlDevisJours', d: 7, u: 'jours', g: 'edl', l: 'Réserves d\'un salon sans devis envoyé, au bout de (après la sortie)' },
   { k: 'edlClotJours', d: 30, u: 'jours', g: 'edl', l: 'EDL avec réserves toujours pas clôturé (critique) au bout de' },
-  { k: 'edlSecuH', d: 48, u: 'h', g: 'edl', l: 'Réserve sécurité critique si son hall est occupé ou reçoit une entrée dans moins de (sinon à surveiller)' },
+  { k: 'edlSecuH', d: 48, u: 'h', g: 'edl', l: 'Réserve sécurité signalée « hall occupé » si un salon y entre dans moins de' },
   { k: 'edlRecur', d: 3, u: 'fois', g: 'edl', l: 'Même lot de réserve sur un hall en 6 mois, signalé à partir de' },
   { k: 'ticketMin', d: 30, u: 'min', g: 'exploit', l: 'Ticket pas pris en charge par l\'entreprise au bout de' },
   { k: 'ticketUrgMin', d: 10, u: 'min', g: 'exploit', l: 'Ticket urgent pas pris en charge au bout de' },
@@ -446,15 +446,15 @@ export function alertesEDL(D, ext, S, auj, maintenant) {
     const hallsRes = t => (nrm(t).match(/hall\s*[1-7](?:\.[1-3])?(?![\d.])/g) || []).map(x => 'Hall ' + x.replace(/[^\d.]/g, '')); // « Salle 1 », « Porte N6 » ne sont pas des halls
     const occupant = r => { for (const h of hallsRes(r.emp || r.plan)) { const k = Object.keys(occ).find(o => memeHall(o, h)); if (k) return k + ' : ' + occ[k]; } return ''; };
     const G = {};
-    R.filter(r => resOuverte(r) && estSecu(r)).forEach(r => { const o = /^corrig/.test(nrm(r.etat)) ? '' : occupant(r), niv = o ? 3 : 2, k = (r.ev || 'Sans salon') + '|' + niv;
+    R.filter(r => resOuverte(r) && estSecu(r)).forEach(r => { const o = /^corrig/.test(nrm(r.etat)) ? '' : occupant(r), niv = 2, k = (r.ev || 'Sans salon') + '|' + (o ? 'occ' : 'libre');
       const g = G[k] || (G[k] = { ev: r.ev || 'Sans salon', niv, L: [], occ: [] }); g.L.push(r); if (o && g.occ.indexOf(o) < 0) g.occ.push(o); });
     Object.values(G).forEach(g => { const n = g.L.length, un = n === 1 ? g.L[0] : null, quoi = {}; g.L.forEach(r => { const k = court(r.int, 30); quoi[k] = (quoi[k] || 0) + 1; });
-      A.push({ id: 'edl-secu-' + nrm(g.ev) + '-' + g.niv, dom: 'edl', niv: g.niv, cat: 'Réserve sécurité',
-        titre: (un ? 'Réserve sécurité ouverte : ' + court(un.int, 60) : pl(n, 'réserve') + ' sécurité ouvertes') + (g.niv === 3 ? ' · hall occupé' : '') + ' — ' + g.ev,
-        detail: g.niv === 3 ? 'Public ou salon dans le hall : ' + g.occ.join(' ; ') + (un ? '' : ' · ' + lotsTxt(quoi))
+      A.push({ id: 'edl-secu-' + nrm(g.ev) + '-' + (g.occ.length ? 'occ' : 'libre'), dom: 'edl', niv: g.niv, cat: 'Réserve sécurité',
+        titre: (un ? 'Réserve sécurité ouverte : ' + court(un.int, 60) : pl(n, 'réserve') + ' sécurité ouvertes') + (g.occ.length ? ' · hall occupé' : '') + ' — ' + g.ev,
+        detail: g.occ.length ? 'Public ou salon dans le hall : ' + g.occ.join(' ; ') + (un ? '' : ' · ' + lotsTxt(quoi))
           : (un ? [un.lot, un.emp || un.plan, 'créée le ' + dFr(dateRes(un.cre)), 'état « ' + (un.etat || '?') + ' »'].filter(Boolean).join(' · ') : lotsTxt(quoi)) + ' · aucun salon dans ces halls d\'ici ' + S.edlSecuH + ' h (ou correction faite à valider)',
-        val: g.niv === 3 ? 'à lever avant ouverture' : 'à lever', go: ['devis', g.ev], tri: n,
-        preuve: Object.assign(preuveRes(g.L, g.ev), { regle: 'Réserve ouverte qui touche un équipement de sécurité ou l\'évacuation. Critique quand son hall est occupé (salon en place) ou reçoit une entrée dans moins de ' + S.edlSecuH + ' h ; sinon à surveiller, à lever avant le prochain salon.' }) }); });
+        val: g.occ.length ? 'à lever avant ouverture' : 'à lever', go: ['devis', g.ev], tri: n,
+        preuve: Object.assign(preuveRes(g.L, g.ev), { regle: 'Réserve ouverte qui touche un équipement de sécurité ou l\'évacuation. À surveiller (jamais critique) ; signalée « hall occupé » quand un salon est en place ou entre dans moins de ' + S.edlSecuH + ' h.' }) }); });
     // par salon / par lot : réserves sans devis envoyé après la sortie
     syn.salons.filter(s => s.ouvertes && !s.envoye).forEach(s => {
       const ref = s.sortie && edlFait(s.sortie.statut) ? s.sortie.date : s.d1; if (!ref) return; const j = ecartJ(auj, ref); if (j < S.edlDevisJours) return;
