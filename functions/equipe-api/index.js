@@ -242,6 +242,10 @@ functions.http('api', async (req, res) => {
       case 'dt-nouvelle': data = await dtNouvelle(p, qui); break;
       case 'dt-message': data = await dtMessageDemandeur(p, qui); break;
       case 'dt-mail': data = await dtMailBatiment(p, qui); break;
+      case 'essai': // mail d'essai, au propriétaire seulement
+        if (qui.email !== PROPRIETAIRE) throw err('Accès refusé', 403);
+        await envoyer(PROPRIETAIRE, 'Essai des mails des applis Eurexpo', cadre('<p>Si tu lis ce mail, l\'envoi par la fonction Firebase equipe-api fonctionne.</p>'));
+        data = { envoye: true }; break;
       default: throw err('Action inconnue', 400);
     }
     res.json({ ok: true, data });
