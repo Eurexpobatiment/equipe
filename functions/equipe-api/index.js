@@ -59,7 +59,10 @@ function smtp() {
     secure: Number(process.env.SMTP_PORT || 587) === 465, requireTLS: true, auth: { user, pass } });
   return transport;
 }
+// Mails en pause tant que MAILS_ACTIFS n'est pas à 1 (la boîte Outlook GL events refuse l'envoi SMTP, déc. 2026) :
+// les applis fonctionnent normalement, simplement sans mail.
 async function envoyer(to, sujet, html, texte, nom) {
+  if (process.env.MAILS_ACTIFS !== '1') return false;
   const dest = liste(to).filter(a => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a));
   if (!dest.length) return false;
   await smtp().sendMail({ from: { name: nom || 'Bâtiment Eurexpo', address: process.env.SMTP_USER }, to: dest.join(', '), subject: sujet, html, text: texte || undefined });
@@ -244,6 +247,7 @@ functions.http('api', async (req, res) => {
       case 'dt-mail': data = await dtMailBatiment(p, qui); break;
       case 'essai': // mail d'essai, au propriétaire seulement
         if (qui.email !== PROPRIETAIRE) throw err('Accès refusé', 403);
+        if (process.env.MAILS_ACTIFS !== '1') { data = { envoye: false, raison: 'mails en pause (MAILS_ACTIFS)' }; break; }
         await envoyer(PROPRIETAIRE, 'Essai des mails des applis Eurexpo', cadre('<p>Si tu lis ce mail, l\'envoi par la fonction Firebase equipe-api fonctionne.</p>'));
         data = { envoye: true }; break;
       default: throw err('Action inconnue', 400);

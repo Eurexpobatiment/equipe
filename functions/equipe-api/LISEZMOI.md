@@ -9,6 +9,9 @@ Remplace les derniers usages des scripts Google des applis **Équipe** et **Dema
   - statut ou message du Bâtiment → demandeur : `{ action: 'dt-mail', cle, sid }`.
 - **Agenda Eurexpo** (site gl-lyonevents.com) pour le Planning global : `{ action: 'agenda' }`, gardé 6 h dans Firestore `Cache/agenda`.
 
+> **Mails en pause (déc. 2026)** : la boîte Outlook GL events refuse l'envoi SMTP (erreur 535 5.7.139). La fonction n'envoie
+> rien tant que la variable `MAILS_ACTIFS` ne vaut pas `1` ; les applis marchent normalement, sans mail.
+
 Accès : jeton de connexion Firebase (compte vérifié). Mails du Bâtiment et agenda : membres de l'appli Équipe seulement.
 App Check vérifié s'il est présent (`REQUIRE_APP_CHECK=1` pour l'exiger). Un même mail n'est jamais envoyé deux fois
 (trace dans Firestore `MailsEnvoyes`, invisible des applis).
