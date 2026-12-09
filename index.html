@@ -761,7 +761,8 @@ input,select,textarea{border-radius:2px}
 <script>
 /* ================== CONFIGURATION ================== */
 const CONFIG = {
-  apiUrl: 'https://script.google.com/macros/s/AKfycbzs97SgzoAu5lkRlOOmE5djTGIUIomRK7bX41f_56xrNUaYGukbiQGeCldVRZGARwvy/exec', // URL de l'application Web Apps Script (se termine par /exec). Vide = mode démo.
+  apiUrl: '', // ancien script Google : débranché depuis déc. 2026 (données dans Firebase)
+  fnUrl: 'https://europe-west9-equipe-batiment.cloudfunctions.net/equipe-api', // fonction Firebase : mails d'attribution, agenda GL events
   titre: 'Équipe Bâtiment',
   // Suggestions pour les champs « Hall / lieu » (on peut toujours saisir autre chose) — à adapter
   halls: ['Hall 1','Hall 2.1 AB','Hall 2.1 Ext','Hall 2.2','Hall 2.3','Hall 3.1','Hall 3.2','Hall 4.1','Hall 4.2','Hall 4.3','Hall 5.1','Hall 5.2','Hall 6.1','Hall 6.2','Hall 6.3','Hall 7'],
@@ -769,7 +770,6 @@ const CONFIG = {
   roles: ['Responsable','Technicien','Régisseur','Devis seul'], // « Devis seul » : accès à l'appli Devis réserves uniquement
   // Onglet Documents : boutons vers les dossiers d'origine (laisser l'adresse vide pour masquer le bouton)
   docsLiens: [
-    {l:'📁 Dossier Google Drive', u:''},
     {l:'💬 Fichiers Teams', u:''}],
   refreshSec: 60,
   // Projet Firebase (console Firebase › Paramètres du projet › Vos applications › firebaseConfig). Vide = ancien fonctionnement (Google Sheet).
@@ -1084,7 +1084,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '47'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '48'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[]};
@@ -1139,7 +1139,7 @@ function setSync(ok){const s=$('#sync');s.className='dot '+(ok?'ok':'ko');s.titl
 /* ---------- API ---------- */
 async function api(action,p={}){
   if(DEMO) return demoApi(action,JSON.parse(JSON.stringify({user:me,...p})));
-  if(FBM&&action!=='agenda'){if(!FB)throw new Error('Appli en cours de démarrage…');return FB.api(action,p)}
+  if(FBM){if(!FB)throw new Error('Appli en cours de démarrage…');return action==='agenda'?FB.fn('agenda',p):FB.api(action,p)}
   const r=await fetch(CONFIG.apiUrl,{method:'POST',body:JSON.stringify({action,user:me,...p})});
   if(!r.ok) throw new Error('Serveur injoignable ('+r.status+')');
   const j=await r.json();
@@ -2522,7 +2522,7 @@ ${G.map(g=>{const plan=clxPlan(g.L.filter(m=>m.m.P.length),geo);
 
 /* ================== DEMANDES DE TRAVAUX (appli « travaux ») ================== */
 const DT = {
-  api: 'https://script.google.com/macros/s/AKfycbw7DpxVxpeE0VHa1Vi2dZ4Pg0BvIYKr67Ty4Ucx2SboRD0k-rlxSZwigtzyclStUdO1/exec',
+  api: '', // ancien script Google des demandes de travaux : débranché (demandes dans Firebase)
   app: 'https://eurexpobatiment.github.io/travaux/',
   statuts: ['Nouvelle',"À l'étude",'Chiffrage','Validée','Planifiée','En cours','Terminée','Refusée'],
   col: {'Nouvelle':'#e63946',"À l'étude":'#e09a2b','Chiffrage':'#b7791f','Validée':'#3a6ea5','Planifiée':'#5b5fc7','En cours':'#0f766e','Terminée':'#2a9d5c','Refusée':'#6b7280'},
@@ -5363,7 +5363,7 @@ function evtList(){ // base + ce que le serveur a déjà renvoyé (gardé en loc
   return AGE.list=Object.values(m).sort((a,b)=>(a.annonce?1:0)-(b.annonce?1:0)).filter(e=>{const k=agKey(e);if(vus[k])return false;vus[k]=1;return true}).sort((a,b)=>a.d0.localeCompare(b.d0));
 }
 async function agLoad(){
-  if(DEMO||AGE.loading||AGE.done||!CONFIG.apiUrl) return;
+  if(DEMO||AGE.loading||AGE.done||!(FBM?CONFIG.fnUrl:CONFIG.apiUrl)) return;
   AGE.loading=true;
   try{const L=await api('agenda');
     if(Array.isArray(L)&&L.length){let c=[];try{c=JSON.parse(lsGet('equipe.agenda')||'[]')}catch(e){}

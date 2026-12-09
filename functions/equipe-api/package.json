@@ -1,0 +1,12 @@
+{
+  "name": "equipe-api",
+  "version": "1.0.0",
+  "description": "E-mails (tâches, demandes de travaux) et agenda Eurexpo des applis Équipe et Demandes de travaux – remplace les scripts Google",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "dependencies": {
+    "@google-cloud/functions-framework": "^3.4.0",
+    "firebase-admin": "^12.6.0",
+    "nodemailer": "^6.9.16"
+  }
+}

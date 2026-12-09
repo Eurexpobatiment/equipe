@@ -1,6 +1,6 @@
 /* Appli Équipe – Eurexpo · couche Firebase (connexion, données en direct, enregistrements)
- * Remplace les appels au script Google (Code.gs) pour les données. Le script ne sert plus
- * qu'à l'agenda GL events et à l'envoi des mails d'attribution.
+ * Plus aucun script Google depuis déc. 2026 : les mails d'attribution et l'agenda GL events passent par la
+ * fonction Firebase « equipe-api » (functions/equipe-api).
  */
 const V = '10.14.1';
 const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
@@ -14,7 +14,7 @@ const AC_SITE = '6Le3lBguAAAAAGb774RgCJp5Gd_jfG38Tks9out3';
 const AC = await Promise.race([import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`), new Promise(r => setTimeout(() => r(null), 4000))]).catch(() => null);
 let acInst = null;
 function appCheck(app) { if (!AC) return; try { acInst = AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(AC_SITE), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check :', e); } }
-// Jeton App Check transmis au script Google (e-mails) : il le renvoie à Firestore quand il relit les données
+// Jeton App Check transmis à la fonction Firebase equipe-api
 async function acJeton() {
   if (!acInst) return '';
   try { const r = await Promise.race([AC.getToken(acInst, false), new Promise(ok => setTimeout(() => ok(null), 4000))]); return (r && r.token) || ''; } catch (e) { return ''; }
@@ -207,12 +207,21 @@ function journal(action, name, id, detail) {
   bg(F.addDoc(F.collection(db, 'Journal'), { date: now_(), auteur: me, action, feuille: name, id: String(id || ''), detail: String(detail || '').slice(0, 200) }));
 }
 
+/** Appel de la fonction Firebase equipe-api (mails, agenda) avec le jeton de connexion et App Check */
+export async function fn(action, p = {}) {
+  if (!CFG.fnUrl) throw new Error('Adresse de la fonction equipe-api non renseignée');
+  if (!auth.currentUser) throw new Error('Connexion nécessaire');
+  const h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await auth.currentUser.getIdToken() };
+  const ac = await acJeton(); if (ac) h['X-Firebase-AppCheck'] = ac;
+  const r = await fetch(CFG.fnUrl, { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ action, appUrl: location.href.split('#')[0] }, p)) });
+  const j = await r.json().catch(() => ({ ok: false, error: 'Réponse illisible (' + r.status + ')' }));
+  if (!j.ok) throw new Error(j.error || ('Erreur ' + r.status));
+  return j.data;
+}
+
 async function notifier(o, nouveaux) {
-  if (!nouveaux.length || !CFG.apiUrl) return;
-  try {
-    const idToken = await auth.currentUser.getIdToken();
-    await fetch(CFG.apiUrl, { method: 'POST', body: JSON.stringify({ action: 'notify', idToken, appCheck: await acJeton(), id: o.id, nouveaux, appUrl: location.href.split('#')[0] }) });
-  } catch (e) { /* le mail n'est pas indispensable */ }
+  if (!nouveaux.length) return;
+  try { await fn('notify', { id: o.id, nouveaux }); } catch (e) { /* le mail n'est pas indispensable */ console.warn('Mail d\'attribution :', e.message); }
 }
 
 async function save(name, item, opts = {}) {
@@ -510,6 +519,7 @@ export async function api(action, p = {}) {
 /* ---------- Reprise des données du Google Sheet (une seule fois, par le propriétaire) ---------- */
 
 async function oldCall(user) {
+  if (!CFG.apiUrl) throw new Error('Ancien serveur (script Google) débranché depuis déc. 2026');
   const r = await fetch(CFG.apiUrl, { method: 'POST', body: JSON.stringify({ action: 'all', user }) });
   if (!r.ok) throw new Error('Ancien serveur injoignable (' + r.status + ')');
   const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Erreur de l\'ancien serveur'); return j.data;
