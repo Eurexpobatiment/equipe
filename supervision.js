@@ -105,7 +105,7 @@ export function superviser({ D, ext, regl, auj, maintenant, moi, manquesPav, env
     36: () => ['Veille sûreté › Salons sur le parc', auJour.length ? auJour.map(s => s.nom + ' (' + s.ph.toLowerCase() + ')').join(', ') : 'aucun salon sur le parc aujourd\'hui'],
     39: () => ['Veille sûreté › Salons sur le parc + Travaux', pl(auJour.length, 'salon') + ' sur le parc croisé' + (auJour.length > 1 ? 's' : '') + ' avec ' + pl(nb((D.Chantiers || []).filter(c => !['Annulé', 'Terminé'].includes(c.statut))), 'chantier') + ' actif' + (nb((D.Chantiers || []).filter(c => !['Annulé', 'Terminé'].includes(c.statut))) > 1 ? 's' : '')],
     veille: () => ['Veille sûreté', 'Synthèse du ' + dFr(env.syntheseLe) + ', ' + pl(nb(env.bulletins || []), 'bulletin') + ' en cours'],
-    57: () => ['Régie évènementielle › États des lieux', pl(nb((D.EDL || []).filter(x => x.statut !== 'Annulé')), 'fiche EDL') + ' examinée' + (nb(D.EDL || []) > 1 ? 's' : '') + ' · ' + syn.compte.enCours + ' salon(s) en cours'],
+    57: () => { const k = nb((D.EDL || []).filter(x => x.statut !== 'Annulé')); return ['Régie évènementielle › États des lieux', k + (k > 1 ? ' fiches EDL examinées' : ' fiche EDL examinée') + ' · ' + syn.compte.enCours + ' salon(s) en cours']; },
     58: () => ['Devis EDL (réserves BatiScript)', syn.lots.reduce((t, l) => t + l.ouvertes, 0) + ' réserve(s) ouverte(s) sur ' + syn.lots.reduce((t, l) => t + l.total, 0)],
     59: () => ['Régie + Devis EDL', syn.compte.clotures + ' salon(s) clôturé(s), ' + syn.compte.reserves + ' avec réserves en cours'],
     60: () => ['Régie évènementielle › États des lieux', 'Sorties et entrées croisées par hall'],

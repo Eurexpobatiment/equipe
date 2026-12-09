@@ -1728,7 +1728,8 @@ function supHtml(){
   let R;try{R=supCalc()}catch(e){console.warn('Supervision :',e);return `<section class="alb"><div class="albh"><h2>Supervision</h2></div><p class="empty">Calcul impossible : ${esc(e.message)}</p></section>`}
   const T=R.total,f=AL.fe||'',m=AL.m||'';
   const lu=AL.charge?'lecture des autres applis…':AL.ext?'autres applis lues '+(ymd(new Date(AL.ext.at))===today()?'à ':'le '+fD(ymd(new Date(AL.ext.at)),{day:'numeric',month:'short'})+' à ')+new Date(AL.ext.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):AL.err?'autres applis non lues':'';
-  const res=['rouge','orange','vert','gris'].map(e=>T[e]?`<b style="color:${SUP_ETAT[e][1]}">${T[e]} ${SUP_ETAT[e][0].toLowerCase()}${e==='vert'?'':''}</b>`:'').filter(Boolean).join(' · ');
+  const LIB={rouge:['critique','critiques'],orange:['à surveiller','à surveiller'],vert:['OK','OK'],gris:['non vérifiable','non vérifiables']};
+  const res=['rouge','orange','vert','gris'].map(e=>T[e]?`<b style="color:${SUP_ETAT[e][1]}">${T[e]} ${LIB[e][T[e]>1?1:0]}</b>`:'').filter(Boolean).join(' · ');
   const tete=`<div class="albh"><h2>Supervision Eurexpo</h2><span class="albs">${T.n} indicateurs : ${res}</span><span class="sp"></span><small>${esc(lu)}</small>
       <button class="btn sm" onclick="alCharger(true)" ${AL.charge?'disabled':''} title="Relire les consommations, compteurs, températures, tickets, demandes et réserves">↻ Actualiser</button>
       <a class="btn sm" href="${SUP_SHEET}" target="_blank" rel="noopener" title="Le cahier des charges des indicateurs (seuils, porteurs, références)">📑 Cahier des charges</a>
