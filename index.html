@@ -870,7 +870,7 @@ const FORMS = {
     {k:'titre',l:'Chantier / travaux',req:1,full:1},
     {k:'espace',l:'Espace(s) — plusieurs choix possibles',t:'multi',o:()=>ESPACES(),req:1,full:1},
     {k:'zone',l:'Zone / précision (niveau, local, repère…)'},
-    {k:'type',l:'Type de travaux',t:'select',o:['','Électricité','Éclairage','CVC / Chauffage','Plomberie / Sanitaires','Peinture','Sols','Menuiserie / Vitrerie','Serrurerie / Portes','Couverture / Étanchéité','Maçonnerie / VRD','Cloisons mobiles','Sécurité incendie','Courants faibles / Vidéo','Espaces verts','Signalétique','Nettoyage','Autre']},
+    {k:'type',l:'Type de travaux',t:'select',o:['','Électricité','Éclairage','CVC / Chauffage','Plomberie / Sanitaires','Peinture','Sols','Menuiserie / Vitrerie','Serrurerie / Portes','Couverture / Étanchéité','Maçonnerie / VRD','Cloisons mobiles','Sécurité incendie','Courants faibles / Vidéo','Bureau de contrôle','Espaces verts','Signalétique','Nettoyage','Autre']},
     {k:'entreprise',l:'Entreprise',t:'dl',dl:'dl-presta'},
     {k:'dateDebut',l:'Début',t:'date',req:1},
     {k:'dateFin',l:'Fin',t:'date',req:1},
@@ -2356,12 +2356,13 @@ function dtOpen(id){
 /* ================== TRAVAUX : CHANTIERS + PLANNING ================== */
 const CH_TYPES={'Électricité':'#e09a2b','Éclairage':'#c9a400','CVC / Chauffage':'#e63946','Plomberie / Sanitaires':'#3a6ea5','Peinture':'#8e5bd1','Sols':'#a0522d',
   'Menuiserie / Vitrerie':'#6b8e23','Serrurerie / Portes':'#5b5fc7','Couverture / Étanchéité':'#2f4f4f','Maçonnerie / VRD':'#8b7355','Cloisons mobiles':'#0f766e',
-  'Sécurité incendie':'#b3202c','Courants faibles / Vidéo':'#1f77b4','Espaces verts':'#2a9d5c','Signalétique':'#ff7f50','Nettoyage':'#7f8c8d','Autre':'#64748b'};
+  'Sécurité incendie':'#b3202c','Courants faibles / Vidéo':'#1f77b4','Bureau de contrôle':'#be185d','Espaces verts':'#2a9d5c','Signalétique':'#ff7f50','Nettoyage':'#7f8c8d','Autre':'#64748b'};
 const CH_ST={'Prévu':'#3a6ea5','En cours':'#0f766e','Suspendu':'#e09a2b','Reporté':'#9aa3b2','Terminé':'#2a9d5c','Annulé':'#6b7280'};
 const CH_ACTIF=s=>!['Terminé','Annulé'].includes(s||'Prévu');
 const espList=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
 const ESPACES=()=>[...new Set([...CONFIG.halls,...CONFIG.autresEspaces,...D.Chantiers.flatMap(c=>espList(c.espace))])];
 const chCol=c=>CH_TYPES[c.type]||'#64748b';
+const CH_BC='Bureau de contrôle';
 function chConflicts(c){
   const es=espList(c.espace).map(x=>x.toLowerCase());
   if(!CH_ACTIF(c.statut)||!es.length) return [];
@@ -5018,6 +5019,7 @@ function trCarte(){
 const PG_SRC={
   Agenda:{l:'Agenda Eurexpo',e:'🎟️',c:'#1d4ed8'},
   Chantiers:{l:'Travaux',e:'🚧',c:'#0f766e'},
+  Controles:{l:'Bureaux de contrôle',e:'🔍',c:'#be185d'},
   Cloisons:{l:'Cloisons',e:'🧱',c:'#a0522d'},
   Tribune:{l:'Tribune',e:'🏟️',c:'#b45309'},
   Pavoisements:{l:'Pavoisements',e:'🚩',c:'#c2410c'},
@@ -5124,7 +5126,8 @@ function pgEvents(){
   const E=[], S=PG_SRC, t=today();
   const add=(src,o)=>E.push({src,col:S[src].c,qui:[],lieu:'',h:'',sub:'',...o});
   evtList().forEach((a,i)=>add('Agenda',{d0:a.d0,d1:a.d1||a.d0,titre:a.nom,lieu:a.hall?'Eurexpo · '+a.hall:'Eurexpo',sub:[a.type,a.annonce&&'dates annoncées'].filter(Boolean).join(' · '),click:`agOpen(${i})`}));
-  D.Chantiers.filter(c=>c.statut!=='Annulé'&&c.dateDebut).forEach(c=>add('Chantiers',{d0:c.dateDebut,d1:c.dateFin||c.dateDebut,titre:c.titre,col:chCol(c),
+  // Visites des bureaux de contrôle (SOCOTEC, APAVE…) : saisies comme un chantier de type « Bureau de contrôle », à part dans le planning global
+  D.Chantiers.filter(c=>c.statut!=='Annulé'&&c.dateDebut).forEach(c=>add(c.type===CH_BC?'Controles':'Chantiers',{d0:c.dateDebut,d1:c.dateFin||c.dateDebut,titre:c.titre,col:chCol(c),
     lieu:[c.espace,c.zone].filter(Boolean).join(' · '),qui:[c.responsable].filter(Boolean),h:c.horaires||'',
     sub:[c.entreprise,c.type,c.statut&&c.statut!=='Prévu'&&c.statut,chConflicts(c).length&&'⚠️ chevauchement'].filter(Boolean).join(' · '),click:`chEdit('${c.id}')`}));
   D.Cloisons.filter(x=>x.statut!=='Annulé'&&x.date).forEach(x=>add(objOf(x)==='Tribune'?'Tribune':'Cloisons',{d0:x.date,d1:agFin(x),h:x.heure||'',titre:objOf(x)==='Tribune'?['Tribune',x.mouvement].filter(Boolean).join(' · '):[x.mouvement,x.cloison].filter(Boolean).join(' · ')||'Mouvement de cloison',
@@ -5178,8 +5181,8 @@ function vPlanning(el){
 function pgRefresh(){const s=$('.search'),pos=s?s.selectionStart:0;render();const n=$('.search');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}
 const pgItem=(e,d)=>{const S=PG_SRC[e.src], multi=e.d0!==e.d1;
   return `<div class="pgit" style="border-left-color:${e.col}" onclick="${esc(e.click)}" title="${esc(S.l+' · '+e.titre+(multi?' · du '+fD(e.d0)+' au '+fD(e.d1):''))}">
-    <div class="pgt">${S.e} ${e.h&&(!multi||e.d0===d)&&e.src!=='Chantiers'?`<b class="pgh">${esc(e.h.slice(0,5))}</b> `:''}${esc(e.titre)}</div>
-    <small>${[e.lieu&&'📍 '+esc(e.lieu),e.qui.length&&e.src!=='Nacelle'&&e.src!=='Regisseurs'&&'👤 '+esc(e.qui.join(', ')),e.src==='Chantiers'&&e.h&&'🕒 '+esc(e.h),e.sub&&esc(e.sub),
+    <div class="pgt">${S.e} ${e.h&&(!multi||e.d0===d)&&!['Chantiers','Controles'].includes(e.src)?`<b class="pgh">${esc(e.h.slice(0,5))}</b> `:''}${esc(e.titre)}</div>
+    <small>${[e.lieu&&'📍 '+esc(e.lieu),e.qui.length&&e.src!=='Nacelle'&&e.src!=='Regisseurs'&&'👤 '+esc(e.qui.join(', ')),['Chantiers','Controles'].includes(e.src)&&e.h&&'🕒 '+esc(e.h),e.sub&&esc(e.sub),
       multi&&(d?(d===e.d0?'▶ début':d===e.d1?'■ fin':'↔ jusqu\'au '+fD(e.d1,{day:'numeric',month:'short'})):'du '+fD(e.d0)+' au '+fD(e.d1))].filter(Boolean).join(' · ')}</small></div>`};
 function pgDayBlock(E,d,full){const t=today(), L=pgOn(E,d);
   const g=full?Object.keys(PG_SRC).map(k=>[k,L.filter(e=>e.src===k)]).filter(x=>x[1].length):[];
@@ -5195,7 +5198,7 @@ function pgSem(el,E){const st=UI.pg, ws=monday(st.w), days=[...Array(7)].map((_,
     <b style="margin-left:6px">Du ${fD(ws,{day:'numeric',month:'long'})} au ${fD(days[6],{day:'numeric',month:'long',year:'numeric'})}</b></div>
     <div class="pgweek">${days.map(d=>pgDayBlock(E,d,false)).join('')}</div>`}
 function pgMois(el,E){const st=UI.pg, ms=monthStart(st.m);
-  const evs=d=>pgOn(E,d).map(e=>({html:esc(PG_SRC[e.src].e+' '+(e.d0===d&&e.h&&e.src!=='Chantiers'?e.h.slice(0,5)+' ':'')+(e.d0!==d?'↔ ':'')+e.titre),col:e.col,
+  const evs=d=>pgOn(E,d).map(e=>({html:esc(PG_SRC[e.src].e+' '+(e.d0===d&&e.h&&!['Chantiers','Controles'].includes(e.src)?e.h.slice(0,5)+' ':'')+(e.d0!==d?'↔ ':'')+e.titre),col:e.col,
     title:PG_SRC[e.src].l+' · '+e.titre+(e.lieu?' · '+e.lieu:'')+(e.d0!==e.d1?' · '+fD(e.d0)+' → '+fD(e.d1):''),click:e.click}));
   el.innerHTML=`<div class="bar"><button class="btn" onclick="UI.pg.m--;render()">‹</button><button class="btn" onclick="UI.pg.m=0;render()">Ce mois</button><button class="btn" onclick="UI.pg.m++;render()">›</button><b style="margin-left:6px">${fMonth(ms)}</b></div>
     <p class="hint">Touche un élément pour l'ouvrir, ou un jour pour voir sa journée en détail.</p>
@@ -5219,7 +5222,7 @@ function pgFrise(el,E){
       ${rows||`<div class="empty" style="padding:16px">Rien sur cette période.</div>`}</div>`;
 }
 function pgAdd(d){d=d||today();
-  const opts=[['🚧 Chantier / travaux',`chNew({dateDebut:'${d}',dateFin:'${d}'})`],['🧱 Mouvement de cloison',`newAg('Cloisons','${d}')`],['🏟️ Mouvement de la tribune',`newAg('Cloisons','${d}','Tribune')`],['🚩 Pavoisement',`pvNew('${d}')`],['📋 État des lieux',`newAg('EDL','${d}')`],
+  const opts=[['🚧 Chantier / travaux',`chNew({dateDebut:'${d}',dateFin:'${d}'})`],['🔍 Visite d\'un bureau de contrôle',`chNew({dateDebut:'${d}',dateFin:'${d}',type:CH_BC})`],['🧱 Mouvement de cloison',`newAg('Cloisons','${d}')`],['🏟️ Mouvement de la tribune',`newAg('Cloisons','${d}','Tribune')`],['🚩 Pavoisement',`pvNew('${d}')`],['📋 État des lieux',`newAg('EDL','${d}')`],
     ['🏗️ Réservation nacelle',`newNac('${d}')`],['🎧 Période régisseur',`newReg('','${d}')`],['✅ Tâche',`openForm('Taches',{assigne:me,echeance:'${d}'},'Nouvelle tâche')`]];
   modal(`<h2>Ajouter le ${fD(d,{weekday:'long',day:'numeric',month:'long'})}</h2>
     <div class="eqlist">${opts.map(([l,a])=>`<div class="eqrow" style="cursor:pointer" onclick="closeModal(true);${a}"><span><b>${l}</b></span></div>`).join('')}</div>
