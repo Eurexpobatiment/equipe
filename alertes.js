@@ -28,6 +28,7 @@ export const SEUILS = [
   { k: 'budgetPct', d: 90, u: '%', g: 'budget', l: 'Ligne ou enveloppe budgétaire consommée à plus de' },
   { k: 'budgetFinEx', d: 45, u: 'jours', g: 'budget', l: 'Rappel du reste à engager avant la fin d\'exercice, à partir de' },
   { k: 'memoJours', d: 2, u: 'jours', g: 'surete', l: 'Point critique ou important pas encore lu par toute l\'équipe au bout de' },
+  { k: 'veilleJours', d: 3, u: 'jours', g: 'surete', l: 'Synthèse de veille pas à jour (supervision) au bout de' },
   { k: 'edlRetardH', d: 2, u: 'h', g: 'edl', l: 'EDL toujours « Planifié » après l\'heure prévue, au bout de' },
   { k: 'edlConfJours', d: 2, u: 'jours', g: 'edl', l: 'EDL pas encore confirmé, signalé à partir de (jours avant)' },
   { k: 'edlEnchH', d: 24, u: 'h', g: 'edl', l: 'Sortie pas faite alors que l\'entrée suivante sur le même hall est dans moins de' },

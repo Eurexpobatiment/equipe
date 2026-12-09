@@ -50,3 +50,9 @@ Les données sont dans un Google Sheet, et la page est hébergée sur GitHub Pag
 - Nouveau domaine **📋 États des lieux** (seuils dans ⚙️ Réglages) : EDL non réalisé ou à confirmer, enchaînement sortie / entrée sur un même hall, réserve sécurité ouverte, réserves sans devis envoyé, réserves à répétition sur un hall.
 - En touchant la tuile, panneau **Par salon / Par hall / Par lot** (À venir → En cours → Sortie à faire → Réserves en cours → Clôturé), calculé à partir des fiches EDL de la Régie et des réserves de l'appli Devis EDL (collections DevisReserves et DevisRegistre du même projet Firebase : leur lecture doit être autorisée aux membres dans les règles publiées).
 - Liens directs vers un onglet : `…/equipe/#Regie`, `#Supervision` (Dashboard), `#EDL` (Dashboard filtré sur les états des lieux), `#Veille`, `#Documents`, `#Budget`…
+
+## Supervision Eurexpo (remplace le Dashboard, décembre 2026)
+- Onglet **🚦 Supervision** : les **62 indicateurs** du cahier des charges, rangés dans ses 10 modules (Temps réel sécurité → État des lieux), avec pour chacun son état, son seuil, son porteur, le repère ⚖️ (responsabilité pénale) et un bouton **🔎 Vérifier**.
+- États : **Critique / À surveiller** (points remontés), **OK** (source reliée et contrôlée, le bouton montre ce qui a été contrôlé), **Non vérifiable** (source pas reliée, données non lues, ou seuls des signalements indirects). Un indicateur n'est jamais vert sans preuve.
+- Paramétrage : `supervision-indicateurs.js` (recopié du Sheet « Cahier des charges des indicateurs ») ; calculs : `supervision.js` (s'appuie sur `alertes.js`).
+- Les points détectés par l'appli qui ne correspondent à aucun indicateur restent visibles dans « Autres points remontés par l'appli ».
