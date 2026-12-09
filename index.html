@@ -579,6 +579,88 @@ button.doccard.dxd{width:100%;text-align:left;font:inherit;cursor:pointer}button
 .albs{font-size:14px;color:#475569}.albs b.n3{color:var(--accent)}.albs b.n2{color:#b9770e}
 .albt{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin-bottom:10px}
 .alvf{margin-left:6px;white-space:nowrap}
+/* ---- Mur de supervision : tient sur un écran ---- */
+main>#alb:has(.sv-mur){max-width:none}
+main:has(.sv-mur){padding-bottom:12px!important;padding-top:12px!important}
+.sv-mur{--bad:#dc2626;--warn:#d97706;--ok:#16a34a;--fg:#0f172a;--mut:#64748b;--panel:#fff;--line:#e2e8f0;--serif:Georgia,'Times New Roman',serif;color:var(--fg)}
+#alb:fullscreen{background:#f1f5f9;padding:14px;overflow:hidden}
+.sv-mur .w{display:grid;gap:10px;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:auto auto auto minmax(0,1fr) minmax(0,1fr);height:calc(100vh - 82px);height:calc(100dvh - 82px);min-height:600px}
+#alb:fullscreen .sv-mur .w{height:calc(100vh - 28px)}
+.sv-mur .w>*{grid-column:1/-1;min-width:0}
+.sv-mur .w-head{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+.sv-mur .w-title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sv-mur h1{font-size:clamp(20px,1.7vw,34px);font-weight:300;text-transform:uppercase;letter-spacing:.02em;margin:0}
+.sv-mur .w-sites,.sv-mur .w-asof{color:var(--mut);font-size:clamp(12px,.8vw,15px)}
+.sv-mur .w-clock{margin-left:auto;font-size:clamp(14px,1.05vw,20px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sv-mur .w-clock::first-letter{text-transform:uppercase}
+.sv-mur .w-global{font-size:clamp(13px,1.05vw,20px);font-weight:700;padding:4px 14px;border-radius:999px;border:2px solid currentColor;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.sv-mur .sv-bad{color:var(--bad)}.sv-mur .sv-warn{color:var(--warn)}.sv-mur .sv-ok{color:var(--ok)}
+.sv-mur .w-tools{display:flex;gap:4px}
+.sv-mur .w-ticker{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-height:34px}
+.sv-mur .w-ticker-lab{flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--fg);color:#fff;font-family:var(--serif);text-transform:uppercase;letter-spacing:.06em;font-size:clamp(12px,.8vw,15px)}
+.sv-mur .w-live{width:9px;height:9px;border-radius:50%;background:var(--bad)}
+.sv-mur .w-tick-view{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center}
+.sv-mur .w-tick-track{display:inline-flex;white-space:nowrap;min-width:100%}
+.sv-mur .w-tick-copy{display:inline-flex;gap:40px;padding:0 40px 0 16px}
+.sv-mur .w-tick-item{font-size:clamp(12px,.85vw,16px);display:inline-flex;align-items:center;gap:7px}
+.sv-mur .w-tick-item i{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+.sv-mur .w-tick-item.st-Critique i{background:var(--bad)}.sv-mur .w-tick-item.st-Alerte i{background:var(--warn)}.sv-mur .w-tick-item.st-OK i{background:var(--ok)}
+.sv-mur .w-kpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+.sv-mur .w-tile{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--line);border-radius:8px;padding:8px 12px;min-width:0}
+.sv-mur .w-tile.is-bad{border-top-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,#fff)}.sv-mur .w-tile.is-bad .w-big{color:var(--bad)}
+.sv-mur .w-tile.is-warn{border-top-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,#fff)}.sv-mur .w-tile.is-warn .w-big{color:var(--warn)}
+.sv-mur .w-tile.is-ok{border-top-color:var(--ok)}.sv-mur .w-tile.is-ok .w-big{color:var(--ok)}
+.sv-mur .w-lbl{font-size:clamp(11px,.72vw,14px);color:var(--mut);text-transform:uppercase;letter-spacing:.03em;line-height:1.2;min-height:2.4em}
+.sv-mur .w-big{font-family:var(--serif);font-size:clamp(28px,2.6vw,54px);line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap;margin:2px 0}
+.sv-mur .w-big small{font-size:.45em;color:var(--mut)}
+.sv-mur .w-sub{font-size:clamp(11px,.72vw,14px);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-mur .w-panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.sv-mur .w-panel h2{font-family:var(--serif);font-size:clamp(13px,.95vw,18px);text-transform:uppercase;letter-spacing:.05em;font-weight:400;margin:0}
+.sv-mur .w-panel h2 small{font-family:inherit;color:var(--mut);margin-left:6px}
+.sv-mur .w-doms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;flex:1;min-height:0}
+.sv-mur .w-dom{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:8px;padding:6px;background:#fff;cursor:pointer;text-align:left;min-width:0;font:inherit;color:inherit}
+.sv-mur .w-dom:hover{border-color:var(--mut)}
+.sv-mur .w-dom-l{font-size:clamp(11px,.75vw,14px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-mur .w-dom-d{font-size:clamp(10px,.65vw,12px);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-mur .w-cell{border-radius:6px;flex:1;min-height:30px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(11px,.75vw,14px);text-transform:uppercase;letter-spacing:.03em}
+.sv-mur .w-cell.st-Critique{background:var(--bad);color:#fff}
+.sv-mur .w-cell.st-Alerte{background:color-mix(in srgb,var(--warn) 28%,#fff);border:2px solid var(--warn)}
+.sv-mur .w-cell.st-OK{background:color-mix(in srgb,var(--ok) 16%,#fff);color:var(--ok)}
+.sv-mur .w-cell.st-na{border:1px dashed #cbd5e1;color:var(--mut);font-weight:400;text-transform:none}
+.sv-mur .w-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:clamp(10px,.68vw,13px);color:var(--mut)}
+.sv-mur .w-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.sv-mur .l-c{background:var(--bad)}.sv-mur .l-a{background:color-mix(in srgb,var(--warn) 28%,#fff);border:2px solid var(--warn)}.sv-mur .l-o{background:color-mix(in srgb,var(--ok) 16%,#fff)}.sv-mur .l-n{border:1px dashed #94a3b8}
+.sv-mur .w-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+.sv-mur .w-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1px 10px;align-items:baseline;padding:5px 9px;border-left:5px solid var(--line);background:#f8fafc;border-radius:6px;cursor:pointer}
+.sv-mur .w-item:hover{outline:1px solid #cbd5e1}
+.sv-mur .w-item.st-Critique{border-left-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,#fff)}
+.sv-mur .w-item.st-Alerte{border-left-color:var(--warn);background:color-mix(in srgb,var(--warn) 9%,#fff)}
+.sv-mur .w-item.st-Vigilance{border-left-color:color-mix(in srgb,var(--warn) 45%,#fff)}
+.sv-mur .w-item.st-OK{border-left-color:var(--ok)}
+.sv-mur .w-item .a{font-weight:700;font-size:clamp(10px,.68vw,13px);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.sv-mur .w-item.st-Critique .a{color:var(--bad)}.sv-mur .w-item.st-Alerte .a{color:var(--warn)}.sv-mur .w-item.st-OK .a{color:var(--ok)}
+.sv-mur .w-item .b{font-size:clamp(12px,.85vw,16px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sv-mur .w-item .c{color:var(--mut);font-size:clamp(11px,.72vw,14px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sv-mur .w-item .d{grid-column:2/-1;color:var(--mut);font-size:clamp(10px,.66vw,13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sv-mur .w-more{color:var(--mut);font-size:13px;padding-left:4px}
+.sv-mur .w-pg{display:flex;gap:5px;justify-content:flex-end;cursor:default}.sv-mur .w-pg span{width:20px;height:4px;border-radius:2px;background:var(--line)}.sv-mur .w-pg span.on{background:var(--mut)}
+.sv-mur .w-mini{display:flex;gap:6px}.sv-mur .w-mini span{flex:1;background:#f8fafc;border-radius:6px;padding:3px 6px;font-size:11px;color:var(--mut);text-align:center}.sv-mur .w-mini b{display:block;font-family:var(--serif);font-size:clamp(16px,1.2vw,24px);color:var(--fg);font-weight:400}
+.sv-mur .w-mini .sv-bad b{color:var(--bad)}
+@media(min-width:1100px){.sv-mur .w-p-matrice{grid-column:span 7}.sv-mur .w-p-alertes{grid-column:span 5}.sv-mur .w-p-events,.sv-mur .w-p-surete,.sv-mur .w-p-edl,.sv-mur .w-p-conf{grid-column:span 3}}
+@media(max-width:1099px){.sv-mur .w{height:auto;grid-template-rows:none}.sv-mur .w-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.sv-mur .w-doms{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){
+  .sv-mur .w-cell.st-Critique,.sv-mur .w-global.sv-bad{animation:wPulse 1.8s ease-in-out infinite}
+  .sv-mur .w-item.st-Critique{animation:wGlow 1.8s ease-in-out infinite}
+  .sv-mur .w-live{animation:wBlink 1.2s ease-in-out infinite}
+  .sv-mur .w-fade>li{animation:wIn .5s ease-out both}
+  .sv-mur .w-tick-track.is-moving{animation:wTick var(--dur,60s) linear infinite}
+  .sv-mur .w-ticker:hover .w-tick-track{animation-play-state:paused}
+  @keyframes wPulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}
+  @keyframes wGlow{0%,100%{background:rgba(220,38,38,.08)}50%{background:rgba(220,38,38,.2)}}
+  @keyframes wBlink{0%,100%{opacity:1}50%{opacity:.25}}
+  @keyframes wIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes wTick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+}
 .supp{color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap}
 .supd{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.supd i{font-style:normal;color:#fff;border-radius:9px;min-width:20px;padding:0 6px;font-size:12px;text-align:center}
 .supban{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:8px 12px;margin:8px 0;font-size:13px}.supban a{color:#991b1b}
@@ -1633,7 +1715,8 @@ const alMasques=()=>{let o={};try{o=JSON.parse(lsGet('equipe.al.masque')||'{}')|
 function vDash(el){
   if(!FBM||!me||AL.etat==='ko'||(AL.etat==='pret'&&!alVu())){tab='Memo';lsSet('equipe.tab','Memo');return render()}
   try{agLoad()}catch(e){}
-  el.innerHTML=`<div id="alb">${alVu()?supHtml():'<div class="loading">Chargement…</div>'}</div>`;
+  el.innerHTML=`<div id="alb">${alVu()?(AL.vue==='liste'?supHtml():supMurHtml()):'<div class="loading">Chargement…</div>'}</div>`;
+  if(alVu()&&AL.vue!=='liste')murTimers();
 }
 async function alDemarrer(){
   try{ALM=await import('./alertes.js?v='+FB_VER);SUPM=await import('./supervision.js?v='+FB_VER)}catch(e){console.warn('Supervision :',e);AL.etat='ko';return}
@@ -1692,7 +1775,7 @@ function alHtml(){
     <div class="albf">${L.length>MAXI?`<button class="link" onclick="AL.tout=!AL.tout;alPeindre()">${AL.tout?'▴ Réduire la liste':'▾ Voir les '+(L.length-MAXI)+' autres'}</button>`:''}
       ${nm?`<button class="link" onclick="lsSet('equipe.al.masque','{}');alPeindre()">${nm} alerte${nm>1?'s':''} masquée${nm>1?'s':''} · réafficher</button>`:''}</div></section>`;
 }
-function alPeindre(){const el=$('#alb');if(el&&tab==='Dash')el.innerHTML=alVu()?supHtml():'';if(loaded)navRender(D.Taches.filter(aFaire).length)}
+function alPeindre(){const el=$('#alb');if(el&&tab==='Dash'){el.innerHTML=alVu()?(AL.vue==='liste'?supHtml():supMurHtml()):'';if(alVu()&&AL.vue!=='liste')murTimers()}if(loaded)navRender(D.Taches.filter(aFaire).length)}
 function alMasquer(i){const a=AL.L[i];if(!a)return;const o=alMasques();o[a.id]=Date.now()+7*86400000;lsSet('equipe.al.masque',JSON.stringify(o));alPeindre();toast('Alerte masquée 7 jours sur cet appareil')}
 function alAller(i){
   const a=AL.L[i];if(!a)return;const [k,v]=a.go||[];
@@ -1730,7 +1813,7 @@ function supHtml(){
   const lu=AL.charge?'lecture des autres applis…':AL.ext?'autres applis lues '+(ymd(new Date(AL.ext.at))===today()?'à ':'le '+fD(ymd(new Date(AL.ext.at)),{day:'numeric',month:'short'})+' à ')+new Date(AL.ext.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):AL.err?'autres applis non lues':'';
   const LIB={rouge:['critique','critiques'],orange:['à surveiller','à surveiller'],vert:['OK','OK'],gris:['non vérifiable','non vérifiables']};
   const res=['rouge','orange','vert','gris'].map(e=>T[e]?`<b style="color:${SUP_ETAT[e][1]}">${T[e]} ${LIB[e][T[e]>1?1:0]}</b>`:'').filter(Boolean).join(' · ');
-  const tete=`<div class="albh"><h2>Supervision Eurexpo</h2><span class="albs">${T.n} indicateurs : ${res}</span><span class="sp"></span><small>${esc(lu)}</small>
+  const tete=`<div class="albh"><button class="btn sm" onclick="AL.vue='';AL.m='';AL.fe='';alPeindre()" title="Revenir au mur de supervision">← Mur</button><h2>Les 62 indicateurs</h2><span class="albs">${T.n} indicateurs : ${res}</span><span class="sp"></span><small>${esc(lu)}</small>
       <button class="btn sm" onclick="alCharger(true)" ${AL.charge?'disabled':''} title="Relire les consommations, compteurs, températures, tickets, demandes et réserves">↻ Actualiser</button>
       <a class="btn sm" href="${SUP_SHEET}" target="_blank" rel="noopener" title="Le cahier des charges des indicateurs (seuils, porteurs, références)">📑 Cahier des charges</a>
       ${alAdmin()?'<button class="btn sm" onclick="alReglages()" title="Qui voit la supervision, et à partir de quels seuils">⚙️ Réglages</button>':''}</div>`;
@@ -1763,6 +1846,104 @@ function supHtml(){
     ${AL.err?`<p class="hint negt">Lecture des autres applis impossible : ${esc(AL.err)}</p>`:''}
     ${sections||'<p class="alok">Aucun indicateur pour ce filtre.</p>'}${hors}
     <p class="hint">Vert : source reliée et contrôlée, rien à signaler. Gris : non vérifiable (source pas reliée ou données non lues), jamais compté comme « OK ». Ce tableau aide à piloter : il ne remplace ni le registre de sécurité ni la main courante, qui font foi.</p></section>`;
+}
+/* ================== MUR DE SUPERVISION (un seul écran, sur le modèle de la maquette « Supervision multi-site ») ==================
+   Tout tient sur un écran d'ordinateur : bandeau, fil 7 jours, 8 tuiles, état par domaine, panneaux qui tournent toutes les 8 s.
+   Chaque élément ouvre « 🔎 Vérifier ». Le détail des 62 indicateurs reste accessible (bouton « 62 indicateurs »). */
+const MUR_ST={rouge:'Critique',orange:'Alerte',vert:'OK',gris:'na'};
+const murEtat=L=>L.some(i=>i.etat==='rouge')?'rouge':L.some(i=>i.etat==='orange')?'orange':L.some(i=>i.etat==='vert')?'vert':'gris';
+const murDate=s=>s?String(s).slice(8,10)+'/'+String(s).slice(5,7):'';
+const murDates=(a,b)=>!b||a===b?murDate(a):murDate(a)+' → '+murDate(b);
+function murItem(st,a,b,c,d,clic){return `<li class="w-item st-${st}" ${clic?`onclick="${clic}" title="🔎 Vérifier"`:''}><span class="a">${esc(a)}</span><span class="b">${esc(b)}</span><span class="c">${esc(c||'')}</span><span class="d">${esc(d||'')}</span></li>`}
+function murListe(id,items,N,vide){AL.murL=AL.murL||{};AL.murL[id]={items,N,vide};return `<ul class="w-list" id="${id}">${murPage(id)}</ul>`}
+function murPage(id){const o=(AL.murL||{})[id];if(!o)return '';if(!o.items.length)return `<li class="w-more">${esc(o.vide)}</li>`;
+  const P=Math.ceil(o.items.length/o.N),k=(AL.murP||0)%P;
+  return o.items.slice(k*o.N,k*o.N+o.N).join('')+(P>1?`<li class="w-pg" aria-hidden="true">${Array.from({length:P},(_,j)=>`<span class="${j===k?'on':''}"></span>`).join('')}</li>`:'')}
+function supMurHtml(){
+  let R,env;try{R=supCalc();env=supEnv()}catch(e){console.warn('Supervision :',e);return `<section class="alb"><p class="empty">Calcul impossible : ${esc(e.message)}</p></section>`}
+  const t=today(),t7=addDays(t,7),I=R.indicateurs,byN=n=>I.find(i=>i.n===n);
+  // toutes les alertes, une seule fois, rangées : critique d'abord
+  const vus=new Set(),A=[];I.forEach(i=>i.alertes.forEach(a=>{if(!vus.has(a.id)){vus.add(a.id);A.push(Object.assign({},a,{_n:i.n,_penal:i.penal}))}}));
+  const mq=alMasques();R.horsGrille.filter(a=>!mq[a.id]).forEach(a=>{if(!vus.has(a.id)){vus.add(a.id);A.push(a)}});
+  A.sort((a,b)=>b.niv-a.niv||String(b.tri||'').localeCompare(String(a.tri||'')));
+  AL.L=A;const ix=a=>A.indexOf(a);
+  const act=A.filter(a=>a.niv>=2),crit=A.filter(a=>a.niv>=3),pen=act.filter(a=>a._penal);
+  const glob=crit.length?['Critique','sv-bad']:act.length?['Vigilance','sv-warn']:['Normal','sv-ok'];
+  const lu=AL.charge?'lecture des autres applis…':AL.ext?'Autres applis lues à '+new Date(AL.ext.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Autres applis pas encore lues';
+  const sal=env.salons||[],surSite=sal.filter(s=>s.ph&&s.ph!=='À venir'&&s.ph!=='Terminé'),pub=sal.filter(s=>s.ph==='Ouvert au public');
+  const Y=R.edl,resOuv=Y.lots.reduce((n,l)=>n+l.ouvertes,0),secu=Y.lots.reduce((n,l)=>n+l.secu,0);
+  const verif=I.filter(i=>i.etat!=='gris').length;
+  const nMod=m=>act.filter(a=>{const i=byN(a._n);return i&&i.mod===m}).length;
+  const B=(env.bulletins||[]).slice().sort((x,y)=>['Critique','Important','Info'].indexOf(x.niveau||'Info')-['Critique','Important','Info'].indexOf(y.niveau||'Info'));
+  // --- fil 7 jours
+  const fil=[];
+  sal.filter(s=>s.fin>=t&&s.debut<=t7).forEach(s=>{const co=(byN(39).alertes||[]).filter(a=>a.titre.includes(s.nom));
+    fil.push({st:co.some(a=>a.niv>=3)?'Critique':co.length?'Alerte':'OK',h:(s.debut<=t?'Aujourd’hui':murDates(s.debut,s.fin))+' · '+(s.halls.join(', ')||'Eurexpo'),x:s.nom+' · '+s.ph.toLowerCase()+(co.length?' · coactivité travaux':'')})});
+  B.forEach(m=>fil.push({st:m.niveau==='Critique'?'Critique':m.niveau==='Important'?'Alerte':'Vigilance',h:murDates(m.dateDebut||m.dateBulletin,m.jusquau)+' · Veille',x:m.titre||''}));
+  D.EDL.filter(x=>x.date>=t&&x.date<=addDays(t,3)&&x.statut!=='Annulé'&&!['Fait','Fait avec réserves'].includes(x.statut)).forEach(x=>fil.push({st:x.confirmation==='Confirmé'?'OK':'Alerte',h:murDate(x.date)+(x.heure?' '+x.heure:'')+' · EDL '+(x.type||'').toLowerCase(),x:(x.salon||'')+' · '+(x.halls||'')+(x.confirmation==='Confirmé'?'':' · à confirmer')}));
+  const filCopy=h=>`<span class="w-tick-copy" ${h?'aria-hidden="true"':''}>${fil.map(f=>`<span class="w-tick-item st-${f.st}"><i></i><b>${esc(f.h)}</b><span>${esc(f.x)}</span></span>`).join('')}</span>`;
+  const dur=Math.max(40,Math.round(fil.reduce((n,f)=>n+f.h.length+f.x.length,0)/5));
+  // --- tuiles
+  const tuile=(id,lbl,big,sub,ton,clic)=>`<div class="w-tile ${ton}" id="${id}" ${clic?`onclick="${clic}" style="cursor:pointer" title="🔎 Vérifier"`:''}><div class="w-lbl">${lbl}</div><div class="w-big">${big}</div><div class="w-sub">${sub}</div></div>`;
+  const tb=(v,w)=>v>0?(w?'is-warn':'is-bad'):'is-ok';
+  const bud=[32,33,34].map(byN),budN=bud.reduce((n,i)=>n+i.alertes.filter(a=>a.niv>=2).length,0),budE=murEtat(bud);
+  const con=I.filter(i=>i.mod==='con'),conN=con.reduce((n,i)=>n+i.alertes.filter(a=>a.niv>=2).length,0);
+  const tuiles=[
+    tuile('t-crit','Alertes critiques',crit.length,'Alertes actives : <b>'+act.length+'</b>',tb(crit.length),"AL.vue='liste';AL.fe='alerte';alPeindre()"),
+    tuile('t-penal','Alertes à risque pénal',pen.length,'Ta responsabilité ou celle de l\'exploitant',tb(pen.length),"AL.vue='liste';AL.fe='penal';alPeindre()"),
+    tuile('t-verif','Indicateurs vérifiables',verif+'<small>/'+I.length+'</small>','Non vérifiables : <b>'+(I.length-verif)+'</b> (source à brancher)',verif<I.length?'is-warn':'is-ok',"AL.vue='liste';AL.fe='gris';alPeindre()"),
+    tuile('t-salons','Salons sur le parc',surSite.length,'Ouverts au public : <b>'+pub.length+'</b>','',"supPreuve(36)"),
+    tuile('t-edl','EDL en cours',Y.compte.enCours,'Réserves en cours : <b>'+Y.compte.reserves+'</b> salon(s)',tb(nMod('edl'),1),"supPreuve(57)"),
+    tuile('t-res','Réserves ouvertes',Y.devisLu?resOuv:'—',Y.devisLu?(secu?'<b class="sv-bad">dont '+secu+' sécurité</b>':'aucune réserve sécurité'):'Devis EDL non lu',secu?'is-bad':resOuv?'is-warn':Y.devisLu?'is-ok':'',"supPreuve(58)"),
+    tuile('t-budget','Budget et projets',budN,budE==='gris'?'Aucune donnée budgétaire':'Points à surveiller (OPEX, CAPEX, atterrissage)',budE==='gris'?'':tb(budN,1),"supPreuve(32)"),
+    tuile('t-conf','Conformité',conN,murEtat(con)==='gris'&&!conN?'Non vérifiable : sources à brancher':'Échéances DESP, vérifications, observations',murEtat(con)==='gris'&&!conN?'':tb(conN),"supPreuve(49)")
+  ].join('');
+  // --- état par domaine (les 10 modules du cahier des charges)
+  const mat=SUPM.MODULES.map(m=>{const L=I.filter(i=>i.mod===m.id),e=murEtat(L),c={rouge:0,orange:0,vert:0,gris:0};L.forEach(i=>c[i.etat]++);
+    const det=[c.rouge&&c.rouge+' crit.',c.orange&&c.orange+' alerte',c.vert&&c.vert+' OK',c.gris&&c.gris+' non vérif.'].filter(Boolean).join(' · ');
+    return `<button class="w-dom" onclick="AL.vue='liste';AL.m='${m.id}';AL.fe='';alPeindre()" title="Voir les ${L.length} indicateurs de ce domaine"><span class="w-dom-l">${m.i} ${esc(m.l)}</span>
+      <span class="w-cell st-${MUR_ST[e]}">${e==='gris'?'Non vérifiable':MUR_ST[e]==='Alerte'?'Alerte':MUR_ST[e]}</span><span class="w-dom-d">${det}</span></button>`}).join('');
+  // --- listes
+  const LIB={3:'Critique',2:'Alerte',1:'Info'},ST={3:'Critique',2:'Alerte',1:'Vigilance'};
+  const md=a=>{const i=byN(a._n);return i?(SUPM.MODULES.find(m=>m.id===i.mod)||{}).l+' · n° '+i.n:'Hors cahier des charges'};
+  const lAl=act.map(a=>murItem(ST[a.niv],LIB[a.niv],a.titre,a.val||'',md(a)+(a._penal?' · ⚖️ pénal':'')+(a.detail?' · '+a.detail:''),`alPreuve(${ix(a)})`));
+  const lEv=sal.filter(s=>s.fin>=t&&s.debut<=t7).map(s=>{const co=(byN(39).alertes||[]).filter(a=>a.titre.includes(s.nom)||a.detail.includes(s.nom));
+    return murItem(co.some(a=>a.niv>=3)?'Critique':co.length?'Alerte':s.ph==='À venir'?'Vigilance':'OK',s.ph,s.nom,murDates(s.debut,s.fin)+(s.debut<=t&&s.fin>=t?' · auj.':''),(s.halls.join(', ')||'halls non précisés')+(co.length?' · coactivité travaux':''),co.length?`alPreuve(${ix(A.find(a=>a.id===co[0].id))})`:'supPreuve(36)')});
+  const lSu=B.map(m=>murItem(m.niveau==='Critique'?'Critique':m.niveau==='Important'?'Alerte':'Vigilance',m.niveau||'Info',m.titre||'Bulletin',murDates(m.dateDebut||m.dateBulletin,m.jusquau),[m.salon,m.lieu].filter(Boolean).join(' · ')||'Tout le parc',`svOpen('${m.id}')`));
+  const aEdl=A.filter(a=>/^edl-/.test(a.id));
+  const lEdl=aEdl.filter(a=>a.niv>=2).map(a=>murItem(ST[a.niv],a.cat||'EDL',a.titre,a.val||'',a.detail||'',`alPreuve(${ix(a)})`))
+    .concat(D.EDL.filter(x=>x.date>=t&&x.date<=addDays(t,3)&&x.statut!=='Annulé'&&!['Fait','Fait avec réserves'].includes(x.statut)&&x.confirmation==='Confirmé'&&!aEdl.some(a=>a.id.endsWith(x.id)))
+      .map(x=>murItem('OK','Confirmé','EDL '+(x.type||'').toLowerCase()+' · '+(x.salon||''),murDate(x.date)+(x.heure?' '+x.heure:''),x.halls||'',`editAg('EDL','${x.id}')`)));
+  const aCon=A.filter(a=>{const i=byN(a._n);return a.niv>=2&&i&&(i.mod==='con'||i.mod==='inc')}),aTk=A.filter(a=>a.niv>=2&&/^(tk|dt)-/.test(a.id)&&!aCon.includes(a));
+  const lCo=aCon.concat(aTk).map(a=>murItem(ST[a.niv],a.cat||LIB[a.niv],a.titre,a.val||'',a.detail||'',`alPreuve(${ix(a)})`));
+  const tete=`<header class="w-head"><div class="w-title"><h1>Supervision Eurexpo</h1><span class="w-sites">Équipe Bâtiment · ${I.length} indicateurs du cahier des charges</span></div>
+      <div class="w-clock" id="mur-clock">${esc(murHeure())}</div><div class="w-asof">${esc(lu)}</div>
+      <div class="w-global ${glob[1]}">Situation : ${glob[0]}</div>
+      <div class="w-tools"><button class="btn sm" onclick="alCharger(true)" ${AL.charge?'disabled':''} title="Relire les autres applis">↻</button>
+      <button class="btn sm" onclick="AL.vue='liste';AL.m='';AL.fe='';alPeindre()" title="Le détail des 62 indicateurs, avec leur preuve">📋 62 indicateurs</button>
+      <button class="btn sm" onclick="murPleinEcran()" title="Plein écran (mur d'écrans)">⛶</button>
+      ${alAdmin()?'<button class="btn sm" onclick="alReglages()" title="Accès et seuils">⚙️</button>':''}</div></header>`;
+  return `<section class="sv-mur"><div class="w" id="sv-wall">${tete}
+    <div class="w-ticker"><div class="w-ticker-lab"><span class="w-live"></span>Fil 7 jours</div><div class="w-tick-view"><div class="w-tick-track ${fil.length?'is-moving':''}" style="--dur:${dur}s">${fil.length?filCopy(0)+filCopy(1):'<span class="w-tick-item">Rien à signaler sur 7 jours</span>'}</div></div></div>
+    <section class="w-kpis">${tuiles}</section>
+    <section class="w-panel w-p-matrice"><h2>État d'Eurexpo par domaine</h2><div class="w-doms">${mat}</div>
+      <div class="w-legend"><span><i class="l-c"></i>Critique</span><span><i class="l-a"></i>Alerte</span><span><i class="l-o"></i>OK (source contrôlée)</span><span><i class="l-n"></i>Non vérifiable (source à brancher)</span></div></section>
+    <section class="w-panel w-p-alertes"><h2>Alertes actives <small>${act.length}</small></h2>${murListe('mur-al',lAl,innerHeight>=1000?5:4,'Aucune alerte active')}</section>
+    <section class="w-panel w-p-events"><h2>Salons à 7 jours</h2>${murListe('mur-ev',lEv,4,'Aucun salon sur 7 jours')}</section>
+    <section class="w-panel w-p-surete"><h2>Sûreté et nuisances</h2>${murListe('mur-su',lSu,4,'Aucun bulletin de veille en cours')}</section>
+    <section class="w-panel w-p-edl"><h2>États des lieux</h2><div class="w-mini"><span><b>${Y.compte.enCours}</b>en cours</span><span class="${Y.compte.reserves?'sv-bad':''}"><b>${Y.compte.reserves}</b>avec réserves</span><span><b>${Y.compte.clotures}</b>clôturés</span><span><b>${Y.compte.aVenir}</b>à venir</span></div>${murListe('mur-edl',lEdl,3,'Aucun EDL à traiter dans les 3 jours')}</section>
+    <section class="w-panel w-p-conf"><h2>Conformité, tickets et demandes</h2>${murListe('mur-co',lCo,4,'Rien à signaler')}</section>
+  </div></section>`;
+}
+const murHeure=()=>new Date().toLocaleString('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function murPleinEcran(){const el=$('#alb');if(!el)return;if(document.fullscreenElement)document.exitFullscreen();else if(el.requestFullscreen)el.requestFullscreen().catch(()=>toast('Plein écran refusé par le navigateur'))}
+// horloge (1 s) et rotation des listes (8 s) : s'arrêtent dès qu'on quitte le mur
+function murTimers(){
+  clearInterval(AL.tClk);clearInterval(AL.tRot);
+  const surMur=()=>tab==='Dash'&&AL.vue!=='liste'&&$('#sv-wall');
+  AL.tClk=setInterval(()=>{if(!surMur())return clearInterval(AL.tClk);const c=$('#mur-clock');if(c)c.textContent=murHeure()},1000);
+  AL.tRot=setInterval(()=>{if(!surMur())return clearInterval(AL.tRot);AL.murP=(AL.murP||0)+1;
+    Object.keys(AL.murL||{}).forEach(id=>{const ul=document.getElementById(id);if(ul&&AL.murL[id].items.length>AL.murL[id].N){ul.innerHTML=murPage(id);ul.classList.remove('w-fade');void ul.offsetWidth;ul.classList.add('w-fade')}})},8000);
 }
 function supPreuve(n){
   const R=supCalc(),i=R.indicateurs.find(x=>x.n===n);if(!i)return;
