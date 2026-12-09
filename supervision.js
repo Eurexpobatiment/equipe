@@ -55,7 +55,7 @@ export function indicateurDe(a) {
   if (/^edl-(retard|conf)-/.test(id)) return 57;
   if (/^edl-ench-/.test(id)) return 60;
   if (/^edl-secu-/.test(id)) return 58;
-  if (/^edl-devis-/.test(id)) return a.niv >= 3 ? 59 : 58;
+  if (/^edl-devis-/.test(id)) return a.clot ? 59 : 58;
   if (/^edl-import-/.test(id)) return 62;
   if (/^edl-recur-/.test(id)) return 61;
   return null; // hors cahier des charges : affiché à part, jamais perdu

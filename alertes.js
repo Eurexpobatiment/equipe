@@ -4,6 +4,9 @@
  * Une alerte : { id, dom, niv, cat, titre, detail, val, go }
  *   dom : 'energie' | 'eau' | 'budget' | 'surete' | 'edl' | 'exploit'
  *   niv : 3 = critique · 2 = à surveiller · 1 = information
+ *   Critique = à traiter aujourd'hui : personnes exposées (salon en place), fuite importante en cours,
+ *   dépassement budgétaire lourd, échéance réglementaire dépassée. Le reste (retards administratifs,
+ *   petits écarts, réserves dans un hall vide) est « à surveiller », jamais critique.
  *   go  : où ouvrir dans l'appli, ex. ['tab','Conso'], ['budget',idLigne], ['memo',id], ['sv',id], ['tache',id], ['edl',id]…
  *   preuve (facultatif) : { src, champs: [[libellé, valeur]…], par, le, regle } — affiché par le bouton « 🔎 Vérifier »
  */
@@ -23,9 +26,12 @@ export const SEUILS = [
   { k: 'consoEcartEdition', d: 15, u: '%', g: 'energie', l: 'Salon : consommation au-dessus de l\'édition précédente de plus de' },
   { k: 'consoJours', d: 45, u: 'jours', g: 'energie', l: 'Salons regardés : en cours ou terminés depuis moins de' },
   { k: 'consoIndexJours', d: 3, u: 'jours', g: 'energie', l: 'Index d\'un salon toujours incomplets après la fin du salon, au bout de' },
+  { k: 'eauCritM3', d: 50, u: 'm³', g: 'eau', l: 'Fuite ou hausse d\'eau critique (sinon à surveiller) si le surplus du mois atteint' },
   { k: 'pvJours', d: 7, u: 'jours', g: 'energie', l: 'PV hall 4.3 : production nulle ou absente regardée sur les derniers' },
   { k: 'cptJourMois', d: 10, u: 'du mois', g: 'eau', l: 'Relevés mensuels de compteurs manquants signalés à partir du' },
   { k: 'budgetPct', d: 90, u: '%', g: 'budget', l: 'Ligne ou enveloppe budgétaire consommée à plus de' },
+  { k: 'budgetCritEur', d: 10000, u: '€', g: 'budget', l: 'Ligne hors budget critique (sinon à surveiller) à partir d\'un dépassement de' },
+  { k: 'budgetCritPct', d: 50, u: '%', g: 'budget', l: 'ou dépassement d\'au moins ce % du budget de la ligne (et de la moitié du montant ci-dessus)' },
   { k: 'budgetFinEx', d: 45, u: 'jours', g: 'budget', l: 'Rappel du reste à engager avant la fin d\'exercice, à partir de' },
   { k: 'memoJours', d: 2, u: 'jours', g: 'surete', l: 'Point critique ou important pas encore lu par toute l\'équipe au bout de' },
   { k: 'veilleJours', d: 3, u: 'jours', g: 'surete', l: 'Synthèse de veille pas à jour (supervision) au bout de' },
@@ -34,6 +40,7 @@ export const SEUILS = [
   { k: 'edlEnchH', d: 24, u: 'h', g: 'edl', l: 'Sortie pas faite alors que l\'entrée suivante sur le même hall est dans moins de' },
   { k: 'edlDevisJours', d: 7, u: 'jours', g: 'edl', l: 'Réserves d\'un salon sans devis envoyé, au bout de (après la sortie)' },
   { k: 'edlClotJours', d: 30, u: 'jours', g: 'edl', l: 'EDL avec réserves toujours pas clôturé (critique) au bout de' },
+  { k: 'edlSecuH', d: 48, u: 'h', g: 'edl', l: 'Réserve sécurité critique si son hall est occupé ou reçoit une entrée dans moins de (sinon à surveiller)' },
   { k: 'edlRecur', d: 3, u: 'fois', g: 'edl', l: 'Même lot de réserve sur un hall en 6 mois, signalé à partir de' },
   { k: 'ticketMin', d: 30, u: 'min', g: 'exploit', l: 'Ticket pas pris en charge par l\'entreprise au bout de' },
   { k: 'ticketUrgMin', d: 10, u: 'min', g: 'exploit', l: 'Ticket urgent pas pris en charge au bout de' },
@@ -82,8 +89,10 @@ export function alertesBudget(D, S, auj, moi) {
       const c = budgetLigne(l, mvts); tot.bud += c.bud; tot.eng += c.eng;
       if (c.bud === 0 && c.eng === 0) return;
       const nom = [l.code, l.intitule].filter(Boolean).join(' · '), qui = l.prestataire ? ' (' + l.prestataire + ')' : '';
-      if (c.rest < -0.005) A.push({ id: 'bl-' + l.id + '-hors', dom: 'budget', niv: 3, cat: TYPES[type], titre: 'Ligne hors budget : ' + nom,
-        detail: 'Engagé ' + eur(c.eng) + ' pour ' + eur(c.bud) + ' de budget' + qui + '.', val: 'dépassement ' + eur(-c.rest), go: ['budget', l.id], tri: -c.rest });
+      const dep = -c.rest, lourd = dep >= S.budgetCritEur || (c.bud > 0 && dep / c.bud * 100 >= S.budgetCritPct && dep >= S.budgetCritEur / 2);
+      if (c.rest < -0.005) A.push({ id: 'bl-' + l.id + '-hors', dom: 'budget', niv: lourd ? 3 : 2, cat: TYPES[type], titre: 'Ligne hors budget : ' + nom,
+        detail: 'Engagé ' + eur(c.eng) + ' pour ' + eur(c.bud) + ' de budget' + qui + '.', val: 'dépassement ' + eur(-c.rest), go: ['budget', l.id], tri: -c.rest,
+        preuve: { src: 'Budget', regle: 'Critique si le dépassement atteint ' + eur(S.budgetCritEur) + ', ou ' + S.budgetCritPct + ' % du budget de la ligne (et au moins ' + eur(S.budgetCritEur / 2) + ') ; sinon à surveiller.', champs: [['Ligne', nom], ['Budget', eur(c.bud)], ['Engagé', eur(c.eng)], ['Dépassement', eur(dep) + (c.bud ? ' (' + fr(dep / c.bud * 100) + ' %)' : '')]] } });
       else if (c.bud > 0 && c.pct >= seuil) A.push({ id: 'bl-' + l.id + '-pct', dom: 'budget', niv: 2, cat: TYPES[type], titre: 'Ligne presque épuisée : ' + nom,
         detail: 'Engagé ' + eur(c.eng) + ' sur ' + eur(c.bud) + qui + '.', val: 'reste ' + eur(c.rest), go: ['budget', l.id], tri: c.pct });
     });
@@ -143,8 +152,8 @@ export function alertesSurete(D, S, auj, moi) {
 export function alertesExploitInternes(D, S, auj, manquesPav) {
   const A = [];
   const T = (D.Taches || []).filter(t => t.prive !== 'oui' && t.statut !== 'Terminé' && estJour(t.echeance) && t.echeance < auj);
-  T.forEach(t => { const j = ecartJ(auj, t.echeance), urg = t.priorite === 'Urgente' || t.priorite === 'Haute';
-    A.push({ id: 'ta-' + t.id, dom: 'exploit', niv: urg || j > 14 ? 3 : 2, cat: 'Tâche', titre: 'Tâche en retard : ' + t.titre,
+  T.forEach(t => { const j = ecartJ(auj, t.echeance), urg = t.priorite === 'Urgente';
+    A.push({ id: 'ta-' + t.id, dom: 'exploit', niv: urg ? 3 : 2, cat: 'Tâche', titre: 'Tâche en retard : ' + t.titre,
       detail: [t.assigne ? 'Attribuée à ' + t.assigne : 'Attribuée à personne', t.lieu, 'échéance ' + dFr(t.echeance)].filter(Boolean).join(' · '), val: pl(j, 'jour') + ' de retard', go: ['tache', t.id], tri: j }); });
   (D.Chantiers || []).forEach(c => {
     const fin = c.dateFin || c.dateDebut; if (!estJour(fin) || fin >= auj || !['Prévu', 'En cours'].includes(c.statut)) return;
@@ -185,7 +194,7 @@ export function alertesExternes(ext, S, auj, maintenant) {
     const complet = s.fige === 'OUI' || (s.saisies > 0 && !s.incompl);
     if (s.negatifs > 0) A.push({ id: 'cs-' + s.id + '-neg', dom: 'energie', niv: 2, cat: 'Index', titre: 'Index incohérents : ' + s.salon,
       detail: pl(s.negatifs, 'ligne') + ' de comptage avec une consommation négative (' + quand + ').', val: 'à corriger', go: ['tab', 'Conso'], tri: 5 });
-    if (fini && !complet && depuis >= S.consoIndexJours) A.push({ id: 'cs-' + s.id + '-idx', dom: 'energie', niv: depuis > 14 ? 3 : 2, cat: 'Index',
+    if (fini && !complet && depuis >= S.consoIndexJours) A.push({ id: 'cs-' + s.id + '-idx', dom: 'energie', niv: 2, cat: 'Index',
       titre: 'Index de fin de salon à compléter : ' + s.salon,
       detail: (s.saisies ? pl(s.incompl, 'ligne') + ' incomplète' + (s.incompl > 1 ? 's' : '') : 'Aucun index saisi') + ' (' + quand + ').', val: pl(depuis, 'jour') + ' après le salon', go: ['tab', 'Conso'], tri: depuis });
     if (!fini || !complet) return; // le bilan ne se juge que sur un salon terminé et relevé
@@ -198,7 +207,7 @@ export function alertesExternes(ext, S, auj, maintenant) {
       if (k) { const e = s[k] / p[k] - 1;
         if (e * 100 > S.consoEcartEdition) { motifs.push(pct(e) + ' par rapport à l\'édition ' + String(p.debut).slice(0, 4) + ' (' + fr(s[k], 2) + ' contre ' + fr(p[k], 2) + (k === 'kwhM2DJU' ? ' kWh/m²/DJU' : ' kWh/m²/jour') + ')'); pire = Math.max(pire, e * 100 / S.consoEcartEdition); } }
     }
-    if (motifs.length) A.push({ id: 'cs-' + s.id + '-ecart', dom: 'energie', niv: pire >= 2 ? 3 : 2, cat: 'Élec + gaz', titre: 'Surconsommation : ' + s.salon,
+    if (motifs.length) A.push({ id: 'cs-' + s.id + '-ecart', dom: 'energie', niv: 2, cat: 'Élec + gaz', titre: 'Surconsommation : ' + s.salon,
       detail: motifs.join(' ; ') + ' — ' + quand + '.', val: typeof s.ecart === 'number' && s.ecart * 100 > S.consoEcartPrev ? pct(s.ecart) + ' / prévision' : 'au-dessus de l\'édition précédente', go: ['tab', 'Conso'], tri: pire * 100 });
   });
 
@@ -207,7 +216,7 @@ export function alertesExternes(ext, S, auj, maintenant) {
     const J = ext.pv.jours, dates = Object.keys(J).sort(), der = dates[dates.length - 1];
     if (der) {
       const nuls = []; for (let i = 1; i <= S.pvJours; i++) { const d = plus(auj, -i); if (d <= der && J[d] !== undefined && !(J[d] > 0)) nuls.push(d); }
-      if (nuls.length) A.push({ id: 'pv43-nul-' + nuls[0], dom: 'energie', niv: nuls.length >= 2 ? 3 : 2, cat: 'PV', titre: 'PV hall 4.3 : production nulle',
+      if (nuls.length) A.push({ id: 'pv43-nul-' + nuls[0], dom: 'energie', niv: 2, cat: 'PV', titre: 'PV hall 4.3 : production nulle',
         detail: 'Aucune production le ' + nuls.slice(0, 5).map(dFr).reverse().join(', ') + (nuls.length > 5 ? '…' : '') + ' : onduleur ou comptage à vérifier.', val: pl(nuls.length, 'jour'), go: ['tab', 'Conso'], tri: nuls.length });
       const trou = ecartJ(auj, der) - 1;
       if (trou >= Math.max(3, S.pvJours)) A.push({ id: 'pv43-trou-' + der, dom: 'energie', niv: 1, cat: 'PV', titre: 'PV hall 4.3 : données FusionSolar plus à jour',
@@ -225,8 +234,12 @@ export function alertesExternes(ext, S, auj, maintenant) {
   }
 
   /* --- Compteurs : fuites d'eau (synthèse Eau) et relevés signalés --- */
+  // « 148 m³ contre ~4 m³/mois » ou « 3 988 m³ le mois dernier (habituellement ~0) » : surplus du mois
+  const m3 = s => { const m = /(\d[\d\s\u00a0\u202f]*(?:,\d+)?)\s*m³/.exec(s || ''); return m ? num(m[1]) : null; };
+  const surplus = t => { const v = m3(t); if (v == null) return null; const h = /~\s*(\d[\d\s\u00a0\u202f]*(?:,\d+)?)/.exec(t); return v - (h ? num(h[1]) : 0); };
   (ext.eau || []).forEach((a, i) => {
-    A.push({ id: 'eau-' + (ext.eauMois || '') + '-' + (a.num || 'bilan') + '-' + i, dom: 'eau', niv: a.niveau === 'haute' ? 3 : a.niveau === 'moyenne' ? 2 : 1, cat: a.num ? 'Compteur ' + a.num : 'Bilan',
+    const sp = surplus(a.detail), niv = a.niveau === 'haute' ? (sp == null || sp >= S.eauCritM3 ? 3 : 2) : a.niveau === 'moyenne' ? 2 : 1;
+    A.push({ id: 'eau-' + (ext.eauMois || '') + '-' + (a.num || 'bilan') + '-' + i, dom: 'eau', niv, cat: a.num ? 'Compteur ' + a.num : 'Bilan',
       titre: a.titre, detail: court(a.detail, 200), val: ext.eauMois ? 'relevés de ' + ext.eauMois.slice(5, 7) + '/' + ext.eauMois.slice(0, 4) : '', go: ['tab', 'Compteurs'], tri: 0 });
   });
   const TYPE = { EAU: ['eau', 'Eau'], GAZ: ['energie', 'Gaz'], ELC: ['energie', 'Élec'], FUEL: ['energie', 'Fioul'] };
@@ -237,7 +250,7 @@ export function alertesExternes(ext, S, auj, maintenant) {
         detail: [r.ctrl, r.conso != null ? 'conso ' + fr(r.conso, 1) + ' ' + (r.unite || '') : '', r.localisation, r.com].filter(Boolean).join(' · '), val: 'période ' + String(r.per).slice(5, 7) + '/' + String(r.per).slice(0, 4), go: ['tab', 'Compteurs'], tri: 0 }); });
     if (C.manquants > 0) {
       const par = Object.keys(C.manquantsType || {}).map(k => C.manquantsType[k] + ' ' + ((TYPE[k] || [0, k])[1] || k).toLowerCase()).join(', ');
-      A.push({ id: 'cp-manq-' + C.periode, dom: (C.manquantsType || {}).EAU === C.manquants ? 'eau' : 'energie', niv: C.manquants === C.actifs ? 3 : 2, cat: 'Relevés',
+      A.push({ id: 'cp-manq-' + C.periode, dom: (C.manquantsType || {}).EAU === C.manquants ? 'eau' : 'energie', niv: 2, cat: 'Relevés',
         titre: pl(C.manquants, 'compteur') + ' pas encore relevé' + (C.manquants > 1 ? 's' : '') + ' pour ' + String(C.periode).slice(5, 7) + '/' + String(C.periode).slice(0, 4),
         detail: 'Sur ' + pl(C.actifs, 'compteur') + ' actif' + (C.actifs > 1 ? 's' : '') + (par ? ' : ' + par : '') + '. Relevé mensuel Dalkia.', val: C.manquants + '/' + C.actifs, go: ['tab', 'Compteurs'], tri: C.manquants });
     }
@@ -260,7 +273,7 @@ export function alertesExternes(ext, S, auj, maintenant) {
       if (j <= S.demandeImpJours && !['En cours'].includes(d.statut) || j < 0) { A.push({ id: 'dt-' + d.numero + '-imp', dom: 'exploit', niv: j <= 2 ? 3 : 2, cat: 'Demande', titre: 'Date impérative ' + (j < 0 ? 'dépassée' : 'proche') + ' : ' + nom,
         detail: [d.service, d.lieu, 'statut « ' + d.statut + ' »', d.chargeDe ? 'suivie par ' + d.chargeDe : 'personne en charge'].filter(Boolean).join(' · '), val: j < 0 ? pl(-j, 'jour') + ' de retard' : j === 0 ? 'aujourd\'hui' : 'dans ' + pl(j, 'jour'), go: ['tab', 'Demandes'], tri: 100 - j }); return; } }
     if (d.statut === 'Nouvelle' && estJour(cree)) { const j = ecartJ(auj, cree);
-      if (j >= S.demandeJours) A.push({ id: 'dt-' + d.numero + '-new', dom: 'exploit', niv: j > 10 ? 3 : 2, cat: 'Demande', titre: 'Demande de travaux sans suite : ' + nom,
+      if (j >= S.demandeJours) A.push({ id: 'dt-' + d.numero + '-new', dom: 'exploit', niv: 2, cat: 'Demande', titre: 'Demande de travaux sans suite : ' + nom,
         detail: [d.service, d.demandeur, d.lieu].filter(Boolean).join(' · '), val: 'reçue il y a ' + pl(j, 'jour'), go: ['tab', 'Demandes'], tri: j }); }
   });
 
@@ -428,18 +441,30 @@ export function alertesEDL(D, ext, S, auj, maintenant) {
   // 4. Réserves (appli Devis EDL)
   if (ext && ext.devis) {
     const syn = edlSynthese(D, ext, auj, maintenant), R = (ext.devis.reserves || []).filter(r => !resAbandon(r));
-    // réserve sécurité ouverte
-    R.filter(r => resOuverte(r) && estSecu(r)).forEach(r => A.push({ id: 'edl-secu-' + r.num, dom: 'edl', niv: 3, cat: 'Réserve sécurité', titre: 'Réserve sécurité ouverte : ' + court(r.int, 70),
-      detail: [r.ev, r.lot, r.emp || r.plan, 'créée le ' + dFr(dateRes(r.cre)), 'état « ' + (r.etat || '?') + ' »'].filter(Boolean).join(' · '), val: 'à lever', go: ['devis', r.ev],
-      tri: dateRes(r.cre), preuve: Object.assign(preuveRes([r], r.ev), { regle: 'Réserve ouverte qui touche un équipement de sécurité ou l\'évacuation : responsabilité de l\'exploitant tant qu\'elle n\'est pas levée (remonte aussi en Conformité).' }) }));
+    // réserves sécurité ouvertes, regroupées par salon : critiques seulement là où il y a (ou va y avoir) du monde
+    const occ = {}; syn.halls.forEach(h => { if (h.occupe) occ[h.hall] = h.occupe;
+      else if (h.prochain && h.prochain.type === 'Entrée' && hLoc(h.prochain.quand) - hNow <= S.edlSecuH) occ[h.hall] = h.prochain.salon + ' (entrée ' + dhFr(h.prochain.quand) + ')'; });
+    const memeHall = (a, b) => a === b || a.indexOf(b + '.') === 0 || b.indexOf(a + '.') === 0; // « Hall 4 » ↔ « Hall 4.1 »
+    const hallsRes = t => (nrm(t).match(/hall\s*[1-7](?:\.[1-3])?(?![\d.])/g) || []).map(x => 'Hall ' + x.replace(/[^\d.]/g, '')); // « Salle 1 », « Porte N6 » ne sont pas des halls
+    const occupant = r => { for (const h of hallsRes(r.emp || r.plan)) { const k = Object.keys(occ).find(o => memeHall(o, h)); if (k) return k + ' : ' + occ[k]; } return ''; };
+    const G = {};
+    R.filter(r => resOuverte(r) && estSecu(r)).forEach(r => { const o = /^corrig/.test(nrm(r.etat)) ? '' : occupant(r), niv = o ? 3 : 2, k = (r.ev || 'Sans salon') + '|' + niv;
+      const g = G[k] || (G[k] = { ev: r.ev || 'Sans salon', niv, L: [], occ: [] }); g.L.push(r); if (o && g.occ.indexOf(o) < 0) g.occ.push(o); });
+    Object.values(G).forEach(g => { const n = g.L.length, un = n === 1 ? g.L[0] : null, quoi = {}; g.L.forEach(r => { const k = court(r.int, 30); quoi[k] = (quoi[k] || 0) + 1; });
+      A.push({ id: 'edl-secu-' + nrm(g.ev) + '-' + g.niv, dom: 'edl', niv: g.niv, cat: 'Réserve sécurité',
+        titre: (un ? 'Réserve sécurité ouverte : ' + court(un.int, 60) : pl(n, 'réserve') + ' sécurité ouvertes') + (g.niv === 3 ? ' · hall occupé' : '') + ' — ' + g.ev,
+        detail: g.niv === 3 ? 'Public ou salon dans le hall : ' + g.occ.join(' ; ') + (un ? '' : ' · ' + lotsTxt(quoi))
+          : (un ? [un.lot, un.emp || un.plan, 'créée le ' + dFr(dateRes(un.cre)), 'état « ' + (un.etat || '?') + ' »'].filter(Boolean).join(' · ') : lotsTxt(quoi)) + ' · aucun salon dans ces halls d\'ici ' + S.edlSecuH + ' h (ou correction faite à valider)',
+        val: g.niv === 3 ? 'à lever avant ouverture' : 'à lever', go: ['devis', g.ev], tri: n,
+        preuve: Object.assign(preuveRes(g.L, g.ev), { regle: 'Réserve ouverte qui touche un équipement de sécurité ou l\'évacuation. Critique quand son hall est occupé (salon en place) ou reçoit une entrée dans moins de ' + S.edlSecuH + ' h ; sinon à surveiller, à lever avant le prochain salon.' }) }); });
     // par salon / par lot : réserves sans devis envoyé après la sortie
     syn.salons.filter(s => s.ouvertes && !s.envoye).forEach(s => {
       const ref = s.sortie && edlFait(s.sortie.statut) ? s.sortie.date : s.d1; if (!ref) return; const j = ecartJ(auj, ref); if (j < S.edlDevisJours) return;
       const L = R.filter(r => nrm(r.ev) === nrm(s.salon) && resOuverte(r));
-      A.push({ id: 'edl-devis-' + nrm(s.salon), dom: 'edl', niv: j >= S.edlClotJours ? 3 : 2, cat: 'Par lot', titre: 'Réserves sans devis envoyé : ' + s.salon,
+      A.push({ id: 'edl-devis-' + nrm(s.salon), dom: 'edl', niv: 2, cat: 'Par lot', titre: 'Réserves sans devis envoyé : ' + s.salon,
         detail: pl(s.ouvertes, 'réserve') + ' ouverte' + (s.ouvertes > 1 ? 's' : '') + ' · par lot : ' + lotsTxt(s.lots) + (s.devis ? ' · devis ' + s.devis : ' · aucun devis'),
-        val: 'J+' + j + ' après la sortie', go: ['devis', s.salon], tri: j,
-        preuve: Object.assign(preuveRes(L, s.salon), { regle: 'Réserves ouvertes et devis non envoyé ' + S.edlDevisJours + ' jours après la sortie (critique à ' + S.edlClotJours + ' jours : EDL non clôturé).' }) }); });
+        val: 'J+' + j + ' après la sortie', go: ['devis', s.salon], tri: j, clot: j >= S.edlClotJours,
+        preuve: Object.assign(preuveRes(L, s.salon), { regle: 'Réserves ouvertes et devis non envoyé ' + S.edlDevisJours + ' jours après la sortie (à surveiller : retard administratif, pas un danger).' }) }); });
     // EDL « Fait avec réserves » sans aucune réserve dans l'appli Devis
     syn.salons.filter(s => s.sortie && s.sortie.statut === 'Fait avec réserves' && !s.reserves && ecartJ(auj, s.sortie.date) >= 2).forEach(s => A.push({ id: 'edl-import-' + s.sortie.id, dom: 'edl', niv: 1,
       cat: 'Par salon', titre: 'Sortie « avec réserves » sans réserve importée : ' + s.salon, detail: 'Aucune réserve de ce salon dans l\'appli Devis EDL : import BatiScript à faire ou nom du salon différent.',
