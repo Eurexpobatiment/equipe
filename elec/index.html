@@ -1239,8 +1239,9 @@ function search(){
     if(miss>maxMiss)continue;
     sc-=miss*15;hw.forEach(w=>hl.add(w));
     if(k==='arm')sc+=2;if(n.t==='tgbt')sc+=3;if(/^\(départ sans libellé\)$|^reserv|^réserv/i.test(n.l))sc-=6;
-    out.push([sc,n]);
+    out.push([sc,n,miss]);
   }
+  if(out.filter(x=>!x[2]).length>=5)for(let i=out.length-1;i>=0;i--)if(out[i][2])out.splice(i,1);
   out.sort((a,b)=>b[0]-a[0]);
   $('resTitle').textContent=out.length+' résultat'+(out.length>1?'s':'');
   const th=[...hl].concat(chipT);
