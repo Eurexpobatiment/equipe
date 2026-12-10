@@ -440,11 +440,11 @@ async function ajoutDesp(items) {
   journal('ajout', 'Desp', '', E.length + ' équipements ajoutés');
   return { equipements: E.length, operations: O.length };
 }
-// Conformité › Réserves : import d'un tableau Excel (les lignes déjà présentes — même rapport, même réf., même observation — sont ignorées)
+// Conformité › Réserves : import d'un tableau Excel (les lignes déjà présentes — même famille, rapport, réf., localisation et observation — sont ignorées)
 // x.devis = { numero, entreprise, montant, bdc, date, statut } : devis créé une seule fois par n° (ou repris s'il existe déjà) et lié à la réserve
 async function importReserves(items) {
   if (!Array.isArray(items) || !items.length) throw new Error('Aucune réserve à importer');
-  const k = x => [x.numRapport, x.ref, String(x.observation || '').slice(0, 120)].map(v => String(v || '').trim().toLowerCase()).join('|');
+  const k = x => [x.domaine, x.numRapport, x.ref, x.localisation, String(x.observation || '').slice(0, 120)].map(v => String(v || '').trim().toLowerCase()).join('|');
   const vu = new Set((D_.Reserves || []).map(k)), R = [], DV = [], parNum = {};
   (D_.ResDevis || []).forEach(d => { if (d.numero) parNum[d.numero.trim().toLowerCase()] = d.id; });
   items.forEach(x => {
