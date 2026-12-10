@@ -43,7 +43,9 @@ export const SCHEMA = {
   DespOps:      ['id', 'equipId', 'type', 'date', 'intervenant', 'reference', 'resultat', 'note', 'creePar', 'creeLe', 'majPar'],
   // Conformité › Réserves : une ligne par observation des rapports de vérification (SOCOTEC, EQUANS, ORTINO…), façon tableau Excel
   Reserves:     ['id', 'domaine', 'organisme', 'typeRapport', 'dateRapport', 'numRapport', 'ref', 'observation', 'localisation', 'priorite',
-                 'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'creePar', 'creeLe', 'majLe', 'majPar']
+                 'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'devisId', 'creePar', 'creeLe', 'majLe', 'majPar'],
+  // Devis de levée de réserves : un devis peut couvrir plusieurs réserves (Reserves.devisId) · fichier dans Storage reserves/{id}/{fichier}
+  ResDevis:     ['id', 'numero', 'entreprise', 'date', 'montant', 'bdc', 'statut', 'objet', 'note', 'fichier', 'fichierNom', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
 export const RES_STATUTS = ['À traiter', 'En cours', 'Levée', 'Sans suite'];
 export const DESP_OPS = ['Mise en service', 'Vérification initiale', 'Inspection périodique', 'Requalification périodique', 'REX USNEF',
@@ -52,7 +54,7 @@ export const DESP_STATUTS = ['Suivi CTP', 'À compléter', 'Hors suivi'];
 export const ST_BENCH = ['En consultation', 'En analyse', 'Attribué', 'Abandonné'];
 export const NAT_PROJET = ['Devis', 'BDC', 'Facture', 'Avoir'];
 // Collections créées dans Firebase (absentes de l'ancien Google Sheet) : jamais touchées par la reprise / mise à jour depuis le Sheet
-export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps', 'Controles', 'Reserves'];
+export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps', 'Controles', 'Reserves', 'ResDevis'];
 
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RE_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -410,6 +412,15 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
       if (!cur) { o.creePar = user; o.creeLe = now; }
       o.majLe = now; o.majPar = user;
       break;
+    case 'ResDevis':
+      if (!o.numero && !o.entreprise) throw new Error('N° de devis ou entreprise obligatoire');
+      if (o.date && !RE_DATE.test(o.date)) throw new Error('Date invalide');
+      if (o.montant !== '' && o.montant !== undefined) { const n = Number(String(o.montant).replace(/\s/g, '').replace(',', '.').replace(/€/g, ''));
+        if (!isFinite(n)) throw new Error('Montant invalide'); o.montant = String(Math.round(n * 100) / 100); }
+      if (!o.statut) o.statut = 'À valider';
+      if (!cur) { o.creePar = user; o.creeLe = now; }
+      o.majLe = now; o.majPar = user;
+      break;
     case 'Controles':
       if (!o.organisme) throw new Error('Bureau de contrôle obligatoire');
       if (!RE_DATE.test(o.dateDebut || '')) throw new Error('Date obligatoire');
@@ -468,6 +479,7 @@ export function summary_(name, o) {
     case 'Desp': return 'DESP ' + o.repere + ' · ' + [o.fabricant, o.modele, o.numSerie].filter(Boolean).join(' ') + ' · ' + o.statut;
     case 'DespOps': return 'DESP opération ' + o.type + ' du ' + o.date + (o.reference ? ' · ' + o.reference : '');
     case 'Reserves': return 'Réserve ' + [o.organisme, o.numRapport, o.ref].filter(Boolean).join(' · ') + ' · ' + String(o.observation || '').slice(0, 60) + ' · ' + o.statut;
+    case 'ResDevis': return 'Devis réserves ' + [o.numero, o.entreprise, o.montant && o.montant + ' € HT', o.statut].filter(Boolean).join(' · ');
     case 'Controles': return 'Bureau de contrôle ' + o.organisme + (o.objet ? ' · ' + o.objet : '') + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
     case 'Chantiers': return o.titre + ' · ' + o.espace + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
   }

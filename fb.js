@@ -19,7 +19,7 @@ async function acJeton() {
   if (!acInst) return '';
   try { const r = await Promise.race([AC.getToken(acInst, false), new Promise(ok => setTimeout(() => ok(null), 4000))]); return (r && r.token) || ''; } catch (e) { return ''; }
 }
-import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=23';
+import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=24';
 
 let app, auth, db, st, CFG;
 let me = '', meEmail = '', meAcc = null;
@@ -157,7 +157,7 @@ export function start(D, onChange, onErr) {
       if (name === 'Benchmarks') globalThis.BENCH_ERR = '';
       if (name === 'Desp') globalThis.DESP_ERR = '';
       if (name === 'Controles') globalThis.CTRL_ERR = '';
-      if (name === 'Reserves') globalThis.RES_ERR = '';
+      if (name === 'Reserves' || name === 'ResDevis') globalThis.RES_ERR = '';
       merge(name);
       if (first) { first = false; pending--; }
       if (!done && pending === 0) done = true;
@@ -170,7 +170,7 @@ export function start(D, onChange, onErr) {
       if (essais < 3 || !first) return; // l'erreur n'est signalée qu'au premier chargement, après 3 essais
       // Documents : nouvelle collection, les règles Firebase peuvent ne pas être encore publiées → on le signale dans l'onglet seulement
       // Bureaux de contrôle : nouvelle collection, signalé dans le Planning global seulement
-      if (name === 'Reserves') { globalThis.RES_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
+      if (name === 'Reserves' || name === 'ResDevis') { globalThis.RES_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Controles') { globalThis.CTRL_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Desp' || name === 'DespOps') { globalThis.DESP_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Benchmarks' || name === 'BenchOffres') { globalThis.BENCH_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
@@ -280,10 +280,13 @@ async function remove(name, id) {
   // devis déposés : effacés de Storage avant la fiche (ensuite les règles ne permettraient plus d'y toucher)
   if (name === 'Benchmarks') await Promise.all((D_.BenchOffres || []).filter(m => m.benchId === cur.id && m.fichier).map(m => effacerDevis(cur.id, m.fichier).catch(() => {})));
   if (name === 'BenchOffres' && cur.fichier) await effacerDevis(cur.benchId, cur.fichier).catch(() => {});
+  if (name === 'ResDevis' && cur.fichier) await effacerFichierRes(cur.id, cur.fichier).catch(() => {});
   const b = F.writeBatch(db);
   b.delete(ref(name, cur.id));
   const child = { Taches: ['Commentaires', 'tacheId'], BudgetLignes: ['BudgetMvts', 'ligneId'], Projets: ['ProjetMvts', 'projetId'], Benchmarks: ['BenchOffres', 'benchId'], Desp: ['DespOps', 'equipId'] }[name];
   if (child) (D_[child[0]] || []).filter(c => c[child[1]] === cur.id).forEach(c => b.delete(ref(child[0], c.id)));
+  // devis supprimé : les réserves liées restent, sans devis
+  if (name === 'ResDevis') (D_.Reserves || []).filter(r => r.devisId === cur.id).forEach(r => b.set(ref('Reserves', r.id), Object.assign({}, r, { devisId: '', majPar: me })));
   bg(b.commit());
   journal('suppression', name, cur.id, summary_(name, cur));
   return { id: cur.id };
@@ -308,6 +311,24 @@ export async function envoyerDevis(bid, file) {
 export async function lireDevis(bid, fid) {
   if (!devisOk()) throw new Error('Stockage des fichiers indisponible');
   try { return await S.getBlob(devisRef(bid, fid)); } catch (e) { throw new Error(errMsg(e)); }
+}
+/* Devis de levée de réserves (Gestion conformité › Réserves) : Storage reserves/{devisId}/{fid} — lus et déposés par l'équipe */
+const resRef = (did, fid) => S.ref(st, `reserves/${did}/${fid}`);
+export async function envoyerFichierRes(did, file) {
+  if (!devisOk()) throw new Error('Stockage des fichiers indisponible');
+  if (!navigator.onLine) throw new Error('Pas de connexion');
+  const fid = newId() + newId().slice(0, 6);
+  const meta = { contentType: file.type || 'application/octet-stream', customMetadata: { nom: encodeURIComponent(String(file.name || 'devis').slice(0, 150)) } };
+  try { await S.uploadBytes(resRef(did, fid), file, meta); } catch (e) { throw new Error(errMsg(e)); }
+  return fid;
+}
+export async function lireFichierRes(did, fid) {
+  if (!devisOk()) throw new Error('Stockage des fichiers indisponible');
+  try { return await S.getBlob(resRef(did, fid)); } catch (e) { throw new Error(errMsg(e)); }
+}
+export async function effacerFichierRes(did, fid) {
+  if (!devisOk()) return;
+  try { await S.deleteObject(resRef(did, fid)); } catch (e) { if (!e || e.code !== 'storage/object-not-found') throw new Error(errMsg(e)); }
 }
 /* Plan topo des réseaux (onglet Documents › 🗺️ Plan topo) : un fichier plans/topo.bin dans Storage (règles : lu par l'équipe, déposé par le propriétaire).
  * Gardé sur l'appareil (Cache Storage) tant que le fichier ne change pas ; sans réseau, la dernière copie gardée. */
@@ -420,15 +441,42 @@ async function ajoutDesp(items) {
   return { equipements: E.length, operations: O.length };
 }
 // Conformité › Réserves : import d'un tableau Excel (les lignes déjà présentes — même rapport, même réf., même observation — sont ignorées)
+// x.devis = { numero, entreprise, montant, bdc, date, statut } : devis créé une seule fois par n° (ou repris s'il existe déjà) et lié à la réserve
 async function importReserves(items) {
   if (!Array.isArray(items) || !items.length) throw new Error('Aucune réserve à importer');
   const k = x => [x.numRapport, x.ref, String(x.observation || '').slice(0, 120)].map(v => String(v || '').trim().toLowerCase()).join('|');
-  const vu = new Set((D_.Reserves || []).map(k)), R = [];
-  items.forEach(x => { const c = k(x); if (vu.has(c)) return; vu.add(c); R.push(prepare('Reserves', x, me, null, [], {})); });
+  const vu = new Set((D_.Reserves || []).map(k)), R = [], DV = [], parNum = {};
+  (D_.ResDevis || []).forEach(d => { if (d.numero) parNum[d.numero.trim().toLowerCase()] = d.id; });
+  items.forEach(x => {
+    const c = k(x); if (vu.has(c)) return; vu.add(c);
+    const y = Object.assign({}, x); delete y.devis;
+    if (x.devis && (x.devis.numero || x.devis.entreprise)) {
+      const n = String(x.devis.numero || x.devis.entreprise).trim().toLowerCase();
+      if (!parNum[n]) { const d = prepare('ResDevis', x.devis, me, null, [], {}); DV.push(d); parNum[n] = d.id; }
+      y.devisId = parNum[n];
+    }
+    R.push(prepare('Reserves', y, me, null, [], {}));
+  });
   if (!R.length) throw new Error('Ces réserves sont déjà dans le suivi');
+  if (DV.length) await bulk('ResDevis', DV);
   await bulk('Reserves', R);
-  journal('ajout', 'Reserves', '', R.length + ' réserves importées');
-  return { ajoutees: R.length, ignorees: items.length - R.length };
+  journal('ajout', 'Reserves', '', R.length + ' réserves importées' + (DV.length ? ', ' + DV.length + ' devis' : ''));
+  return { ajoutees: R.length, ignorees: items.length - R.length, devis: DV.length };
+}
+// Plusieurs réserves modifiées d'un coup (statut, priorité, devis lié…) : une seule écriture
+async function majReserves(ids, patch) {
+  const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
+  if (!L.length) throw new Error('Aucune réserve sélectionnée');
+  const ok = ['statut', 'priorite', 'devisId', 'entreprise', 'echeance', 'dateLevee'], p = {};
+  Object.keys(patch || {}).forEach(c => { if (ok.indexOf(c) >= 0) p[c] = patch[c]; });
+  const out = [];
+  for (let i = 0; i < L.length; i += 400) {
+    const b = F.writeBatch(db);
+    L.slice(i, i + 400).forEach(r => { const o = prepare('Reserves', Object.assign({}, r, p), me, r, D_.Reserves, {}); b.set(ref('Reserves', o.id), o); out.push(o); });
+    await wrap(b.commit());
+  }
+  journal('modification', 'Reserves', '', out.length + ' réserves : ' + Object.entries(p).map(([c, v]) => c + ' = ' + (v || '—')).join(', '));
+  return out.length;
 }
 // Opération saisie pour plusieurs équipements à la fois (+ mise à jour de leurs dates) : une seule écriture
 async function saveDespOps(ops, equips) {
@@ -521,6 +569,7 @@ export async function api(action, p = {}) {
     case 'importDesp': return importDesp(p.items);
     case 'ajoutDesp': return ajoutDesp(p.items);
     case 'importReserves': return importReserves(p.items);
+    case 'majReserves': return majReserves(p.ids, p.patch);
     case 'saveDespOps': return saveDespOps(p.ops, p.equips);
     case 'importBudget': return importBudget(p.data);
     case 'importClefs': return importClefs(p.data);

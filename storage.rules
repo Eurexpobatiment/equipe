@@ -34,6 +34,12 @@ service firebase.storage {
                     && request.resource.size <= 25 * 1024 * 1024;
     }
 
+    // reserves/{id du devis}/{identifiant du fichier} : devis de levée de réserves (Gestion conformité › Réserves de l'appli Équipe)
+    match /reserves/{did}/{fid} {
+      allow read, delete: if member();
+      allow create: if member() && fid.matches('^[0-9a-f]{8,32}$') && request.resource.size <= 25 * 1024 * 1024;
+    }
+
     // tickets/{clé du ticket}/{identifiant de la photo} : photos du ticketing (tickets/index.html de l'appli Équipe)
     // La clé du ticket (32 caractères tirés au hasard, reçue par le lien WhatsApp) sert de secret : l'entreprise voit les photos
     // et peut ajouter la photo de fin d'intervention sans compte. Images seulement, 4 Mo au plus, sur un ticket qui existe.
