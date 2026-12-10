@@ -474,15 +474,18 @@ async function supprReserves(ids) {
 async function majReserves(ids, patch) {
   const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
   if (!L.length) throw new Error('Aucune réserve sélectionnée');
-  const ok = ['statut', 'priorite', 'devisId', 'entreprise', 'echeance', 'dateLevee', 'justificatif', 'archive', 'historique'], p = {};
+  const ok = ['statut', 'priorite', 'devisId', 'entreprise', 'echeance', 'dateLevee', 'justificatif', 'archive', 'historique', 'commentaire'], p = {};
   Object.keys(patch || {}).forEach(c => { if (ok.indexOf(c) >= 0) p[c] = patch[c]; });
+  // commentaireAjout : texte ajouté à la suite du commentaire existant de chaque réserve (rien n'est effacé)
+  const aj = String((patch || {}).commentaireAjout || '').trim();
   const out = [];
   for (let i = 0; i < L.length; i += 400) {
     const b = F.writeBatch(db);
-    L.slice(i, i + 400).forEach(r => { const o = prepare('Reserves', Object.assign({}, r, p), me, r, D_.Reserves, {}); b.set(ref('Reserves', o.id), o); out.push(o); });
+    L.slice(i, i + 400).forEach(r => { const q = Object.assign({}, p); if (aj) { const c = String(r.commentaire || '').trim(); q.commentaire = c ? c + '\n' + aj : aj; }
+      const o = prepare('Reserves', Object.assign({}, r, q), me, r, D_.Reserves, {}); b.set(ref('Reserves', o.id), o); out.push(o); });
     await wrap(b.commit());
   }
-  journal('modification', 'Reserves', '', out.length + ' réserves : ' + Object.entries(p).map(([c, v]) => c + ' = ' + (v || '—')).join(', '));
+  journal('modification', 'Reserves', '', out.length + ' réserves : ' + Object.entries(Object.assign({}, p, aj ? { 'commentaire ajouté': aj } : {})).map(([c, v]) => c + ' = ' + (v || '—')).join(', '));
   return out.length;
 }
 // Opération saisie pour plusieurs équipements à la fois (+ mise à jour de leurs dates) : une seule écriture

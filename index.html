@@ -1123,7 +1123,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '53'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '54'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[]};
@@ -4712,7 +4712,7 @@ function vReserves(el){
   const bulk=ns?`<div class="rsbulk"><b>${ns} sélectionnée${ns>1?'s':''}</b>
       <select class="sel" onchange="if(this.value)rsBulk({statut:this.value});this.value=''"><option value="">Statut…</option>${RS_ST.map(x=>`<option>${x}</option>`).join('')}</select>
       <select class="sel" onchange="if(this.value)rsBulk({priorite:this.value==='-'?'':this.value});this.value=''"><option value="">Priorité…</option>${RS_PRIO.filter(Boolean).map(x=>`<option>${x}</option>`).join('')}<option value="-">— (aucune)</option></select>
-      <button class="btn sm" onclick="rsLierDevis()">📄 Lier à un devis</button><button class="btn sm" onclick="rsBulk({devisId:''})">Retirer le devis</button>
+      <button class="btn sm" onclick="rsComBulk()">💬 Commentaire</button><button class="btn sm" onclick="rsLierDevis()">📄 Lier à un devis</button><button class="btn sm" onclick="rsBulk({devisId:''})">Retirer le devis</button>
       <span class="sp"></span><button class="btn sm" onclick="UI.rs.sel.clear();render()">Désélectionner</button></div>`:'';
   const dvTot=DV.filter(d=>d.statut!=='Refusé').reduce((t,d)=>t+(+d.montant||0),0);
   const vues=[['syn','Synthèse'],['tab','Tableau'],['dev','Devis ('+DV.length+')']];
@@ -4803,6 +4803,22 @@ function rsEdit(id){
   window.__rsFiche=r?r.id:null;
 }
 function rsNouveauDevisDepuisFiche(){const id=window.__rsFiche;if(!id){toast('Enregistre d\'abord la réserve',1);return}closeModal();UI.rs.sel=new Set([id]);rsDevisEdit(null,[id])}
+// Commentaire groupé : ajouté à la suite (daté, signé) ou à la place du commentaire de chaque réserve cochée
+function rsComBulk(){const ids=[...UI.rs.sel];if(!ids.length)return;const n=ids.length,s=n>1?'s':'';
+  const nc=(D.Reserves||[]).filter(r=>ids.includes(r.id)&&String(r.commentaire||'').trim()).length;
+  modal(`<h2>Commentaire sur ${n} réserve${s}</h2>
+    <label class="fl full"><span>Commentaire</span><textarea id="rscb" rows="4" placeholder="Ex. : relancé le prestataire, intervention prévue semaine 51…"></textarea></label>
+    <div class="fl full"><span>Si la réserve a déjà un commentaire${nc?` (${nc} sur ${n})`:''}</span>
+      <label class="chk"><input type="radio" name="rscbm" value="aj" checked> L'ajouter à la suite (le commentaire existant est gardé)</label>
+      <label class="chk"><input type="radio" name="rscbm" value="rp"> Remplacer le commentaire existant</label>
+      <label class="chk"><input type="checkbox" id="rscbd" checked> Préfixer par la date et mon nom (${esc(rsD(today()))}${me?' – '+esc(me):''})</label></div>
+    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="rsComBulkOk()">Enregistrer</button></div>`);
+  setTimeout(()=>{const t=$('#rscb');if(t)t.focus()},50)}
+function rsComBulkOk(){let t=($('#rscb').value||'').trim();const rp=(document.querySelector('input[name=rscbm]:checked')||{}).value==='rp';
+  if(!t&&!rp)return toast('Écris un commentaire',1);
+  if(rp&&!t&&!confirm('Effacer le commentaire des réserves sélectionnées ?'))return;
+  if(t&&$('#rscbd').checked)t=rsD(today())+(me?' – '+me:'')+' : '+t;
+  closeModal();rsBulk(rp?{commentaire:t}:{commentaireAjout:t})}
 function rsLierDevis(){const ids=[...UI.rs.sel];if(!ids.length)return;const DV=(D.ResDevis||[]).slice().sort((a,b)=>String(b.date||b.creeLe).localeCompare(String(a.date||a.creeLe)));
   modal(`<h2>Lier ${ids.length} réserve${ids.length>1?'s':''} à un devis</h2>
     ${DV.length?`<label class="fl full"><span>Devis existant</span><select id="rsld">${DV.map(d=>`<option value="${d.id}">${esc(rsDevLib(d))}</option>`).join('')}</select></label>`:'<p class="hint">Aucun devis enregistré pour l\'instant.</p>'}
