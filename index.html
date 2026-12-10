@@ -1125,7 +1125,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '55'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '56'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[]};
@@ -5124,23 +5124,29 @@ function rsImportPlan(it){
     return `<div class="rsimp"><b>${lib}</b> — rapport précédent : ${esc(anc)} (${p.O.length} réserves)
       <ul class="rsplan"><li>🔁 <b>${sur.length}</b> reprise${sur.length>1?'s':''} : statut, prestataire, action et devis conservés</li>
       ${dout.length?`<li>❓ <b>${dout.length}</b> correspondance${dout.length>1?'s':''} à confirmer :<div class="rsdout">${dout.map((x,k)=>`<label class="chk"><input type="checkbox" data-g="${gi}" data-d="${k}" ${x.s>=0.6?'checked':''}><span><small>${Math.round(x.s*100)} %</small> <b>Nouveau :</b> ${esc(String(x.n.observation).slice(0,140))}${x.n.localisation?' <i>('+esc(x.n.localisation.slice(0,50))+')</i>':''}<br><b>Ancien :</b> ${esc(String(x.o.observation).slice(0,140))}${x.o.localisation?' <i>('+esc(x.o.localisation.slice(0,50))+')</i>':''} <span class="rsn ${RS_CL[x.o.statut]}">${esc(x.o.statut)}</span></span></label>`).join('')}</div></li>`:''}
-      ${p.absentes.length?`<li>✅ <b>${p.absentes.length}</b> réserve${p.absentes.length>1?'s':''} non levée${p.absentes.length>1?'s':''} absente${p.absentes.length>1?'s':''} du nouveau rapport, à passer en « Levée » :<div class="rsdout">${p.absentes.map((r,k)=>`<label class="chk"><input type="checkbox" data-g="${gi}" data-a="${k}" checked><span>${esc(String(r.observation).slice(0,150))}${r.localisation?' <i>('+esc(r.localisation.slice(0,50))+')</i>':''} <span class="rsn ${RS_CL[r.statut]}">${esc(r.statut)}</span></span></label>`).join('')}</div></li>`:''}
+      ${p.absentes.length?`<li>✅ <b>${p.absentes.length}</b> réserve${p.absentes.length>1?'s':''} non levée${p.absentes.length>1?'s':''} absente${p.absentes.length>1?'s':''} du nouveau rapport, ${p.absentes.every(r=>rsAnterieur(r,p.N))?`considérée${p.absentes.length>1?'s':''} comme levée${p.absentes.length>1?'s':''} et supprimée${p.absentes.length>1?'s':''} avec l'ancien rapport (décoche celles à garder en suivi)`:'à passer en « Levée »'} :<div class="rsdout">${p.absentes.map((r,k)=>`<label class="chk"><input type="checkbox" data-g="${gi}" data-a="${k}" checked><span>${esc(String(r.observation).slice(0,150))}${r.localisation?' <i>('+esc(r.localisation.slice(0,50))+')</i>':''} <span class="rsn ${RS_CL[r.statut]}">${esc(r.statut)}</span></span></label>`).join('')}</div></li>`:''}
       <li>🆕 <b>${p.nouv.length}</b> nouvelle${p.nouv.length>1?'s':''} réserve${p.nouv.length>1?'s':''} « À faire »</li>
-      <li>📦 l'ancien rapport est archivé (consultable avec « Rapports archivés »)</li></ul></div>`}).join('');
+      ${p.O.some(r=>rsAnterieur(r,p.N))?`<li>🗑️ l'ancien rapport${p.O.every(r=>rsAnterieur(r,p.N))?'':' (année précédente)'} est <b>supprimé définitivement</b>, avec ses rapports de levée et ses devis non repris (les devis repris sur les réserves du nouveau rapport sont gardés)</li>`:''}
+      ${p.O.some(r=>!rsAnterieur(r,p.N))?`<li>📦 ${p.O.some(r=>rsAnterieur(r,p.N))?'le rapport de la même année (ou sans date)':'l\'ancien rapport (même année ou sans date)'} est archivé (consultable avec « Rapports archivés »)</li>`:''}</ul></div>`}).join('');
   modal(`<h2>Import : ${it.length} réserve${it.length>1?'s':''}</h2>${reprise.length?'<p class="hint">Les correspondances se font sur le texte de l\'observation et la localisation. Décoche celles qui ne vont pas : la réserve arrivera alors comme nouvelle.</p>':''}
     ${blocs}<div class="err" id="rserr"></div>
     <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="rsgo2">Importer</button></div>`);
   $('#rsgo2').onclick=async()=>{const b=$('#rsgo2'),done=setBusy(b,'Import…');
     try{const R=rsExecPlan(PL,(g,k,t)=>{const c=document.querySelector(`input[data-g="${g}"][data-${t}="${k}"]`);return !!(c&&c.checked)});
       const r=await api('importReserves',{items:R.items});
+      const sup=R.sup.length?await api('supprAncienRapport',{ids:R.sup,garder:R.items}):null;
       for(const [k,ids] of Object.entries(R.lev)){const [d,num]=k.split('|');await api('majReserves',{ids,patch:{statut:'Levée',dateLevee:d,justificatif:'Non reprise au rapport '+(num||'suivant')}})}
       if(R.arch.length)await api('majReserves',{ids:R.arch,patch:{archive:'oui'}});
       if(!FBM)await loadAll(true);closeModal();if(UI.rs)UI.rs.vue='syn';render();
-      toast(`${r.ajoutees} réserve${r.ajoutees>1?'s':''} importée${r.ajoutees>1?'s':''}${R.nLev?' · '+R.nLev+' levée'+(R.nLev>1?'s':''):''}${R.arch.length?' · ancien rapport archivé':''} ✓`)}
+      toast(`${r.ajoutees} réserve${r.ajoutees>1?'s':''} importée${r.ajoutees>1?'s':''}${R.nLev?' · '+R.nLev+' levée'+(R.nLev>1?'s':''):''}${sup&&sup.reserves?' · ancien rapport supprimé ('+sup.reserves+' réserve'+(sup.reserves>1?'s':'')+(sup.devis?', '+sup.devis+' devis':'')+')':''}${R.arch.length?' · ancien rapport archivé':''}${R.garde?' · '+R.garde+' gardée'+(R.garde>1?'s':'')+' en suivi':''} ✓`)}
     catch(x){done();$('#rserr').textContent=x.message}};
 }
-// Calcule ce qu'il faut écrire : nouvelles réserves (reprises enrichies), réserves à lever, réserves à archiver
-function rsExecPlan(PL,box){const items=[],lev={},arch=[];let nLev=0;
+// Calcule ce qu'il faut écrire : nouvelles réserves (reprises enrichies) et réserves de l'ancien rapport à supprimer
+// (toutes, sauf les non levées absentes du nouveau rapport que l'utilisateur a décochées : elles restent en suivi)
+// Seuls les rapports d'une année antérieure à celle du nouveau rapport sont supprimés ; un rapport de la même année (ou sans date) est archivé comme avant.
+const rsAn=x=>/^\d{4}/.test(String(x.dateRapport||''))?+String(x.dateRapport).slice(0,4):0;
+const rsAnterieur=(r,N)=>{const a=rsAn(r),n=Math.max(0,...N.map(rsAn));return !!(a&&n&&a<n)};
+function rsExecPlan(PL,box){const items=[],lev={},arch=[],sup=[];let nLev=0,garde=0;
   PL.forEach((p,gi)=>{
     const dout=p.paires.filter(x=>!x.sur),ok=new Map();p.paires.forEach(x=>{if(x.sur||box(gi,dout.indexOf(x),'d'))ok.set(x.n,x.o)});
     const pris=new Set([...ok.values()]);
@@ -5150,9 +5156,10 @@ function rsExecPlan(PL,box){const items=[],lev={},arch=[];let nLev=0;
       if(rsOuvert(o)){y.statut=o.statut;if(!y.entreprise)y.entreprise=o.entreprise||'';if(!y.action)y.action=o.action||'';if(o.devisId)y.devisId=o.devisId;if(!y.echeance)y.echeance=o.echeance||'';if(!y.justificatif)y.justificatif=o.justificatif||'';if(!y.pieces&&o.pieces)y.pieces=o.pieces}
       else y.statut='À faire';
       if(!y.priorite)y.priorite=o.priorite||'';if(!y.commentaire&&o.commentaire)y.commentaire=o.commentaire;items.push(y)});
-    p.absentes.forEach((r,k)=>{if(!pris.has(r)&&box(gi,k,'a')){const key=(p.N[0].dateRapport||today())+'|'+(p.N[0].numRapport||'');(lev[key]=lev[key]||[]).push(r.id);nLev++}});
-    p.O.forEach(r=>arch.push(r.id))});
-  return {items,lev,arch,nLev}}
+    const gardees=new Set();p.absentes.forEach((r,k)=>{if(pris.has(r))return;if(!box(gi,k,'a'))return void(rsAnterieur(r,p.N)&&gardees.add(r));nLev++;
+      if(!rsAnterieur(r,p.N)){const key=(p.N[0].dateRapport||today())+'|'+(p.N[0].numRapport||'');(lev[key]=lev[key]||[]).push(r.id)}});garde+=gardees.size;
+    p.O.forEach(r=>{if(!gardees.has(r))(rsAnterieur(r,p.N)?sup:arch).push(r.id)})});
+  return {items,lev,arch,sup,nLev,garde}}
 async function rsArchiver(k,on){const ids=(D.Reserves||[]).filter(r=>rsKey(r)===k).map(r=>r.id);if(!ids.length)return;
   const ouv=(D.Reserves||[]).filter(r=>rsKey(r)===k&&rsOuvert(r)).length;
   if(on&&!confirm(`Archiver ce rapport (${ids.length} réserves${ouv?', dont '+ouv+' non levées':''}) ? Il sort de la synthèse ; rien n'est effacé et tu peux le remettre à tout moment.`))return;

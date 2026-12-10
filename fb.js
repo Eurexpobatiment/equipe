@@ -481,6 +481,26 @@ async function supprReserves(ids) {
   journal('suppression', 'Reserves', '', L.length + ' réserves supprimées');
   return L.length;
 }
+// Ancien rapport remplacé par celui de l'année suivante : réserves supprimées pour de bon, avec leurs rapports de levée
+// et leurs devis (fiche + fichier) qui ne sont plus liés à aucune réserve restante.
+// garder = réserves du nouveau rapport qui viennent d'être écrites (pas forcément encore dans D_) : leurs pièces et devis repris sont conservés.
+async function supprAncienRapport(ids, garder) {
+  const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
+  if (!L.length) return { reserves: 0, devis: 0, fichiers: 0 };
+  const restent = (D_.Reserves || []).filter(r => ids.indexOf(r.id) < 0).concat(Array.isArray(garder) ? garder : []);
+  const pReste = new Set(), dReste = new Set();
+  restent.forEach(r => { resPieces(r).forEach(x => pReste.add(x.f)); if (r.devisId) dReste.add(r.devisId); });
+  const pMorts = new Set(), dMorts = new Set();
+  L.forEach(r => { resPieces(r).forEach(x => { if (!pReste.has(x.f)) pMorts.add(x.f); }); if (r.devisId && !dReste.has(r.devisId)) dMorts.add(r.devisId); });
+  const DV = (D_.ResDevis || []).filter(d => dMorts.has(d.id));
+  // fichiers d'abord (les règles Storage ne dépendent pas des fiches, mais on évite de laisser des fichiers orphelins si l'écriture échoue ensuite)
+  await Promise.all([...pMorts].map(f => effacerFichierRes('levees', f).catch(() => {}))
+    .concat(DV.filter(d => d.fichier).map(d => effacerFichierRes(d.id, d.fichier).catch(() => {}))));
+  const docs = L.map(r => ['Reserves', r.id]).concat(DV.map(d => ['ResDevis', d.id]));
+  for (let i = 0; i < docs.length; i += 400) { const b = F.writeBatch(db); docs.slice(i, i + 400).forEach(([c, id]) => b.delete(ref(c, id))); await wrap(b.commit()); }
+  journal('suppression', 'Reserves', '', 'Ancien rapport remplacé : ' + L.length + ' réserves supprimées' + (DV.length ? ', ' + DV.length + ' devis' : '') + (pMorts.size ? ', ' + pMorts.size + ' rapport(s) de levée' : ''));
+  return { reserves: L.length, devis: DV.length, fichiers: pMorts.size + DV.filter(d => d.fichier).length };
+}
 // Plusieurs réserves modifiées d'un coup (statut, priorité, devis lié…) : une seule écriture
 async function majReserves(ids, patch) {
   const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
@@ -597,6 +617,7 @@ export async function api(action, p = {}) {
     case 'importReserves': return importReserves(p.items);
     case 'majReserves': return majReserves(p.ids, p.patch);
     case 'supprReserves': return supprReserves(p.ids);
+    case 'supprAncienRapport': return supprAncienRapport(p.ids, p.garder);
     case 'saveDespOps': return saveDespOps(p.ops, p.equips);
     case 'importBudget': return importBudget(p.data);
     case 'importClefs': return importClefs(p.data);
