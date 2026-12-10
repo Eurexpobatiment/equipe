@@ -40,19 +40,23 @@ export const SCHEMA = {
                  'prochIP', 'prochRQ', 'prochRex', 'statut', 'dossier', 'observations', 'ordre', 'creeLe', 'majLe', 'majPar'],
   // Planning global › Bureaux de contrôle : visites des organismes (SOCOTEC, APAVE…) sur le parc
   Controles:    ['id', 'organisme', 'objet', 'espace', 'zone', 'dateDebut', 'dateFin', 'horaires', 'accompagnant', 'statut', 'rapport', 'note', 'creeLe', 'majLe', 'majPar'],
-  DespOps:      ['id', 'equipId', 'type', 'date', 'intervenant', 'reference', 'resultat', 'note', 'creePar', 'creeLe', 'majPar']
+  DespOps:      ['id', 'equipId', 'type', 'date', 'intervenant', 'reference', 'resultat', 'note', 'creePar', 'creeLe', 'majPar'],
+  // Conformité › Réserves : une ligne par observation des rapports de vérification (SOCOTEC, EQUANS, ORTINO…), façon tableau Excel
+  Reserves:     ['id', 'domaine', 'organisme', 'typeRapport', 'dateRapport', 'numRapport', 'ref', 'observation', 'localisation', 'priorite',
+                 'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
+export const RES_STATUTS = ['À traiter', 'En cours', 'Levée', 'Sans suite'];
 export const DESP_OPS = ['Mise en service', 'Vérification initiale', 'Inspection périodique', 'Requalification périodique', 'REX USNEF',
   'Attestation avant contrôle', 'Plan d\'inspection', 'Réparation / intervention', 'Autre'];
 export const DESP_STATUTS = ['Suivi CTP', 'À compléter', 'Hors suivi'];
 export const ST_BENCH = ['En consultation', 'En analyse', 'Attribué', 'Abandonné'];
 export const NAT_PROJET = ['Devis', 'BDC', 'Facture', 'Avoir'];
 // Collections créées dans Firebase (absentes de l'ancien Google Sheet) : jamais touchées par la reprise / mise à jour depuis le Sheet
-export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps', 'Controles'];
+export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps', 'Controles', 'Reserves'];
 
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RE_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
-const LONG_FIELDS = ['composants', 'accessoires', 'observations', 'dossier', 'description', 'libelle', 'texte', 'note', 'designation', 'commentaire', 'intitule', 'contraintes', 'decisions', 'liste'];
+const LONG_FIELDS = ['composants', 'accessoires', 'observations', 'dossier', 'description', 'libelle', 'texte', 'note', 'designation', 'commentaire', 'intitule', 'contraintes', 'decisions', 'liste', 'observation', 'action', 'justificatif'];
 
 const pad = n => String(n).padStart(2, '0');
 export function now_() {
@@ -399,6 +403,13 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
       if (!cur) { o.creePar = user; o.creeLe = now; }
       o.majPar = user;
       break;
+    case 'Reserves':
+      if (!o.observation) throw new Error('Observation obligatoire');
+      ['dateRapport', 'echeance', 'dateLevee'].forEach(k => { if (o[k] && !RE_DATE.test(o[k])) throw new Error('Date invalide : ' + k); });
+      if (RES_STATUTS.indexOf(o.statut) < 0) o.statut = o.dateLevee ? 'Levée' : 'À traiter';
+      if (!cur) { o.creePar = user; o.creeLe = now; }
+      o.majLe = now; o.majPar = user;
+      break;
     case 'Controles':
       if (!o.organisme) throw new Error('Bureau de contrôle obligatoire');
       if (!RE_DATE.test(o.dateDebut || '')) throw new Error('Date obligatoire');
@@ -456,6 +467,7 @@ export function summary_(name, o) {
     case 'BenchOffres': return 'Offre de benchmark de ' + o.proprio;
     case 'Desp': return 'DESP ' + o.repere + ' · ' + [o.fabricant, o.modele, o.numSerie].filter(Boolean).join(' ') + ' · ' + o.statut;
     case 'DespOps': return 'DESP opération ' + o.type + ' du ' + o.date + (o.reference ? ' · ' + o.reference : '');
+    case 'Reserves': return 'Réserve ' + [o.organisme, o.numRapport, o.ref].filter(Boolean).join(' · ') + ' · ' + String(o.observation || '').slice(0, 60) + ' · ' + o.statut;
     case 'Controles': return 'Bureau de contrôle ' + o.organisme + (o.objet ? ' · ' + o.objet : '') + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
     case 'Chantiers': return o.titre + ' · ' + o.espace + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
   }
