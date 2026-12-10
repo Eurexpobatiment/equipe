@@ -4828,7 +4828,7 @@ function rsLevee(ids){ids=ids||[...UI.rs.sel];if(!ids.length)return;RSL.ids=ids;
       <input type="file" id="rslf" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.heic,.webp,.xlsx,.xls,.docx,.doc,.msg,.eml" onchange="rsLevAjout(this.files);this.value=''"></div>
     <ul class="rsdl" id="rsllist"></ul>
     <div class="form">
-      <label class="fl full chk"><input type="checkbox" id="rslst" ${ouv?'checked':''} onchange="$('#rsldt').disabled=!this.checked"> Passer ${n>1?'les réserves':'la réserve'} en « Levée »${ouv<n?` <small class="hint">(${n-ouv} déjà soldée${n-ouv>1?'s':''})</small>`:''}</label>
+      <div class="fl full"><label class="chk"><input type="checkbox" id="rslst" ${ouv?'checked':''} onchange="$('#rsldt').disabled=!this.checked"> Passer ${n>1?'les réserves':'la réserve'} en « Levée »${ouv<n?` <small class="hint">(${n-ouv} déjà soldée${n-ouv>1?'s':''})</small>`:''}</label></div>
       <label class="fl"><span>Levée le</span><input type="date" id="rsldt" value="${today()}" ${ouv?'':'disabled'}></label>
       <label class="fl"><span>Justificatif (texte, facultatif)</span><input id="rslj" placeholder="Ex. : rapport de contre-visite SOCOTEC n° …"></label></div>
     <div class="err" id="rslerr"></div>
