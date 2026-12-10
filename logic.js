@@ -43,7 +43,7 @@ export const SCHEMA = {
   DespOps:      ['id', 'equipId', 'type', 'date', 'intervenant', 'reference', 'resultat', 'note', 'creePar', 'creeLe', 'majPar'],
   // Conformité › Réserves : une ligne par observation des rapports de vérification (SOCOTEC, EQUANS, ORTINO…), façon tableau Excel
   Reserves:     ['id', 'domaine', 'organisme', 'typeRapport', 'dateRapport', 'numRapport', 'ref', 'observation', 'localisation', 'priorite',
-                 'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'devisId', 'historique', 'archive', 'creePar', 'creeLe', 'majLe', 'majPar'],
+                 'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'devisId', 'historique', 'archive', 'pieces', 'creePar', 'creeLe', 'majLe', 'majPar'],
   // Devis de levée de réserves : un devis peut couvrir plusieurs réserves (Reserves.devisId) · fichier dans Storage reserves/{id}/{fichier}
   ResDevis:     ['id', 'numero', 'entreprise', 'date', 'validite', 'montant', 'tva', 'ttc', 'bdc', 'statut', 'objet', 'rapport', 'lignes', 'note', 'fichier', 'fichierNom', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
@@ -138,7 +138,7 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
   if (!user) throw new Error('Connexion nécessaire');
   const o = cur ? Object.assign({}, cur) : {};
   SCHEMA[name].forEach(k => {
-    if (k in item && k !== 'id') o[k] = clean_(item[k], name === 'Memos' && k === 'texte' ? 30000 : k === 'lignes' ? 400000 : k === 'retours' ? 20000 : LONG_FIELDS.indexOf(k) >= 0 ? 5000 : k === 'scores' || k === 'criteres' ? 2000 : 300);
+    if (k in item && k !== 'id') o[k] = clean_(item[k], name === 'Memos' && k === 'texte' ? 30000 : k === 'lignes' ? 400000 : k === 'pieces' ? 20000 : k === 'retours' ? 20000 : LONG_FIELDS.indexOf(k) >= 0 ? 5000 : k === 'scores' || k === 'criteres' ? 2000 : 300);
   });
   o.id = cur ? cur.id : (item.id && opts.keepId ? String(item.id) : newId());
   const now = now_();

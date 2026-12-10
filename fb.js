@@ -19,7 +19,7 @@ async function acJeton() {
   if (!acInst) return '';
   try { const r = await Promise.race([AC.getToken(acInst, false), new Promise(ok => setTimeout(() => ok(null), 4000))]); return (r && r.token) || ''; } catch (e) { return ''; }
 }
-import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=26';
+import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=27';
 
 let app, auth, db, st, CFG;
 let me = '', meEmail = '', meAcc = null;
@@ -281,6 +281,7 @@ async function remove(name, id) {
   if (name === 'Benchmarks') await Promise.all((D_.BenchOffres || []).filter(m => m.benchId === cur.id && m.fichier).map(m => effacerDevis(cur.id, m.fichier).catch(() => {})));
   if (name === 'BenchOffres' && cur.fichier) await effacerDevis(cur.benchId, cur.fichier).catch(() => {});
   if (name === 'ResDevis' && cur.fichier) await effacerFichierRes(cur.id, cur.fichier).catch(() => {});
+  if (name === 'Reserves') await purgerPieces([cur.id]);
   const b = F.writeBatch(db);
   b.delete(ref(name, cur.id));
   const child = { Taches: ['Commentaires', 'tacheId'], BudgetLignes: ['BudgetMvts', 'ligneId'], Projets: ['ProjetMvts', 'projetId'], Benchmarks: ['BenchOffres', 'benchId'], Desp: ['DespOps', 'equipId'] }[name];
@@ -329,6 +330,15 @@ export async function lireFichierRes(did, fid) {
 export async function effacerFichierRes(did, fid) {
   if (!devisOk()) return;
   try { await S.deleteObject(resRef(did, fid)); } catch (e) { if (!e || e.code !== 'storage/object-not-found') throw new Error(errMsg(e)); }
+}
+/* Rapports de levée de réserves joints aux réserves : Storage reserves/levees/{fid}, liste JSON dans Reserves.pieces [{ f, n, d, p }]
+ * Un même rapport peut être joint à plusieurs réserves : le fichier n'est effacé que lorsqu'il n'est plus joint à aucune. */
+const resPieces = r => { try { const P = JSON.parse((r && r.pieces) || '[]'); return Array.isArray(P) ? P : []; } catch (e) { return []; } };
+async function purgerPieces(ids) {
+  const A = D_.Reserves || [], reste = new Set(), morts = new Set();
+  A.filter(r => ids.indexOf(r.id) < 0).forEach(r => resPieces(r).forEach(x => reste.add(x.f)));
+  A.filter(r => ids.indexOf(r.id) >= 0).forEach(r => resPieces(r).forEach(x => { if (!reste.has(x.f)) morts.add(x.f); }));
+  await Promise.all([...morts].map(f => effacerFichierRes('levees', f).catch(() => {})));
 }
 /* Plan topo des réseaux (onglet Documents › 🗺️ Plan topo) : un fichier plans/topo.bin dans Storage (règles : lu par l'équipe, déposé par le propriétaire).
  * Gardé sur l'appareil (Cache Storage) tant que le fichier ne change pas ; sans réseau, la dernière copie gardée. */
@@ -466,6 +476,7 @@ async function importReserves(items) {
 // Plusieurs réserves supprimées d'un coup (remplacement d'un import)
 async function supprReserves(ids) {
   const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
+  await purgerPieces(L.map(r => r.id));
   for (let i = 0; i < L.length; i += 400) { const b = F.writeBatch(db); L.slice(i, i + 400).forEach(r => b.delete(ref('Reserves', r.id))); await wrap(b.commit()); }
   journal('suppression', 'Reserves', '', L.length + ' réserves supprimées');
   return L.length;
@@ -474,18 +485,23 @@ async function supprReserves(ids) {
 async function majReserves(ids, patch) {
   const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
   if (!L.length) throw new Error('Aucune réserve sélectionnée');
-  const ok = ['statut', 'priorite', 'devisId', 'entreprise', 'echeance', 'dateLevee', 'justificatif', 'archive', 'historique', 'commentaire'], p = {};
+  const ok = ['statut', 'priorite', 'devisId', 'entreprise', 'echeance', 'dateLevee', 'justificatif', 'archive', 'historique', 'commentaire', 'pieces'], p = {};
   Object.keys(patch || {}).forEach(c => { if (ok.indexOf(c) >= 0) p[c] = patch[c]; });
   // commentaireAjout : texte ajouté à la suite du commentaire existant de chaque réserve (rien n'est effacé)
   const aj = String((patch || {}).commentaireAjout || '').trim();
+  // piecesAjout : rapports de levée joints (fichiers déjà déposés dans Storage reserves/levees/{f}), ajoutés à chaque réserve
+  // piecesRetrait : identifiant d'un fichier à détacher (le fichier est effacé s'il n'est plus joint à aucune réserve)
+  const pa = Array.isArray((patch || {}).piecesAjout) ? patch.piecesAjout : [], pr = String((patch || {}).piecesRetrait || '');
   const out = [];
   for (let i = 0; i < L.length; i += 400) {
     const b = F.writeBatch(db);
     L.slice(i, i + 400).forEach(r => { const q = Object.assign({}, p); if (aj) { const c = String(r.commentaire || '').trim(); q.commentaire = c ? c + '\n' + aj : aj; }
+      if (pa.length || pr) { const P = resPieces(r).filter(x => x.f !== pr), vu = new Set(P.map(x => x.f)); pa.forEach(x => { if (x && x.f && !vu.has(x.f)) { P.push(x); vu.add(x.f); } }); q.pieces = P.length ? JSON.stringify(P) : ''; }
       const o = prepare('Reserves', Object.assign({}, r, q), me, r, D_.Reserves, {}); b.set(ref('Reserves', o.id), o); out.push(o); });
     await wrap(b.commit());
   }
-  journal('modification', 'Reserves', '', out.length + ' réserves : ' + Object.entries(Object.assign({}, p, aj ? { 'commentaire ajouté': aj } : {})).map(([c, v]) => c + ' = ' + (v || '—')).join(', '));
+  if (pr && !(D_.Reserves || []).some(r => ids.indexOf(r.id) < 0 && resPieces(r).some(x => x.f === pr))) await effacerFichierRes('levees', pr).catch(() => {});
+  journal('modification', 'Reserves', '', out.length + ' réserves : ' + Object.entries(Object.assign({}, p, aj ? { 'commentaire ajouté': aj } : {}, pa.length ? { 'rapport de levée joint': pa.map(x => x.n).join(', ') } : {}, pr ? { 'rapport de levée retiré': pr } : {})).map(([c, v]) => c + ' = ' + (v || '—')).join(', '));
   return out.length;
 }
 // Opération saisie pour plusieurs équipements à la fois (+ mise à jour de leurs dates) : une seule écriture

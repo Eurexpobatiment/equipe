@@ -561,6 +561,8 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .rsdv{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:2px 7px;background:#fff;cursor:pointer;white-space:nowrap;display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.25}
 .rsdv small{color:var(--muted);font-size:11px}.rsd-0{border-color:#f1d39a;background:#fffaf0}.rsd-1,.rsd-2{border-color:#b9d3f1;background:#eef5fd}.rsd-3{border-color:#b9e2c8;background:#f1faf4}.rsd-4{color:#8a919c;text-decoration:line-through}
 .rstbl td.r,.rstbl th.r{text-align:right}.rsdl{margin:4px 0;padding-left:18px;font-size:13.5px}.rsdl li{margin:3px 0}
+.rspj{display:inline-block;margin:2px 2px 0 0;padding:1px 6px;border:1px solid var(--line,#dde1e7);border-radius:6px;background:#f7f8fa;font-size:11.5px;cursor:pointer;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.rspj:hover{background:#eef3fb}
+.rsldrop{border:2px dashed #b9c3d0;border-radius:10px;padding:18px;text-align:center;color:var(--muted);cursor:pointer;margin:8px 0}.rsldrop.on,.rsldrop:hover{border-color:var(--pri,#0b5cad);background:#f2f7fd;color:inherit}
 .rs-dv{background:#efe8fb;color:#5b3c99}.rssel.rs-dv{background:#efe8fb;color:#5b3c99;border-color:#d3c4f0}.rsn.rs-dv{background:#efe8fb;color:#5b3c99}
 .rs-ar{background:#e6f0fb;color:#1f5fa8}.rssel.rs-ar{background:#e6f0fb;color:#1f5fa8;border-color:#bcd3ef}.rsn.rs-ar{background:#e6f0fb;color:#1f5fa8}
 .rssel.rs-sa{background:#f3eaea;color:#8a4b4b;border-color:#e3cfcf}.rsn.rs-sa{background:#f3eaea;color:#8a4b4b}.rsn.rs-ss{background:#eceff3;color:#6b7280}
@@ -1123,7 +1125,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '54'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '55'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[]};
@@ -4709,13 +4711,13 @@ function vReserves(el){
     <td class="obs">${esc(r.observation)}${r.action?`<small class="hint">➜ ${esc(r.action)}</small>`:''}${r.historique?`<small class="rshist">↺ ${esc(r.historique)}</small>`:''}</td><td>${esc(r.localisation)}</td>
     <td class="c" onclick="event.stopPropagation()">${sel('rspsel rsp-'+(r.priorite||'0'),r.priorite,RS_PRIO,'rsPrio',r.id)}</td><td>${esc(r.entreprise)}</td><td>${dvc(r)}</td><td>${dd(r.echeance,rsOuvert(r))}</td>
     <td onclick="event.stopPropagation()">${sel('rssel '+(RS_CL[r.statut]||''),r.statut,RS_ST,'rsStatut',r.id)}</td>
-    <td>${r.dateLevee?rsD(r.dateLevee):''}${r.justificatif?`<br><small class="hint">${esc(r.justificatif)}</small>`:''}</td><td class="obs"><small>${esc(r.commentaire)}</small></td></tr>`;
+    <td>${r.dateLevee?rsD(r.dateLevee):''}${r.justificatif?`<br><small class="hint">${esc(r.justificatif)}</small>`:''}${rsPcs(r).length?`<br>${rsPcs(r).map(x=>`<button class="rspj" onclick="event.stopPropagation();rsPieceVoir('${x.f}')" title="${esc(x.n)}">📎 ${esc(x.n.length>22?x.n.slice(0,20)+'…':x.n)}</button>`).join('')}`:''}</td><td class="obs"><small>${esc(r.commentaire)}</small></td></tr>`;
   const barre=G=>{const n=G.length,lv=G.filter(r=>r.statut==='Levée'||r.statut==='Sans suite').length;return `<span class="rsbar"><i style="width:${n?Math.round(lv*100/n):0}%"></i></span> <small>${n?Math.round(lv*100/n):0} %</small>`};
   const ns=st.sel.size, tousSel=L.length&&L.every(r=>st.sel.has(r.id));
   const bulk=ns?`<div class="rsbulk"><b>${ns} sélectionnée${ns>1?'s':''}</b>
       <select class="sel" onchange="if(this.value)rsBulk({statut:this.value});this.value=''"><option value="">Statut…</option>${RS_ST.map(x=>`<option>${x}</option>`).join('')}</select>
       <select class="sel" onchange="if(this.value)rsBulk({priorite:this.value==='-'?'':this.value});this.value=''"><option value="">Priorité…</option>${RS_PRIO.filter(Boolean).map(x=>`<option>${x}</option>`).join('')}<option value="-">— (aucune)</option></select>
-      <button class="btn sm" onclick="rsComBulk()">💬 Commentaire</button><button class="btn sm" onclick="rsLierDevis()">📄 Lier à un devis</button><button class="btn sm" onclick="rsBulk({devisId:''})">Retirer le devis</button>
+      <button class="btn sm" onclick="rsLevee()">📎 Joindre un rapport de levée</button><button class="btn sm" onclick="rsComBulk()">💬 Commentaire</button><button class="btn sm" onclick="rsLierDevis()">📄 Lier à un devis</button><button class="btn sm" onclick="rsBulk({devisId:''})">Retirer le devis</button>
       <span class="sp"></span><button class="btn sm" onclick="UI.rs.sel.clear();render()">Désélectionner</button></div>`:'';
   const dvTot=DV.filter(d=>d.statut!=='Refusé').reduce((t,d)=>t+(+d.montant||0),0);
   const vues=[['syn','Synthèse'],['tab','Tableau'],['dev','Devis ('+DV.length+')']];
@@ -4799,12 +4801,59 @@ function rsEdit(id){
   openForm('Reserves',base,r?'Réserve'+(r.ref?' '+r.ref:''):'Nouvelle réserve',{fields,
     collect:o=>{delete o.rapport;if(o.statut==='Levée'&&!o.dateLevee)o.dateLevee=today()},
     validate:o=>o.dateLevee&&o.statut!=='Levée'&&o.statut!=='Sans suite'?'Une date de levée est saisie : passe le statut à « Levée » (ou efface la date).':'',
-    extra:`<div class="acts" style="justify-content:flex-start"><button class="btn sm" onclick="rsNouveauDevisDepuisFiche()">📄 Nouveau devis pour cette réserve</button></div>`+(r?`<div class="made">Créée par ${esc(r.creePar||'?')} le ${fDT(r.creeLe)}${r.majPar?' · modifiée par '+esc(r.majPar)+' le '+fDT(r.majLe):''}</div>`:''),
+    extra:(r?rsPcsHtml(r):'')+`<div class="acts" style="justify-content:flex-start"><button class="btn sm" onclick="rsNouveauDevisDepuisFiche()">📄 Nouveau devis pour cette réserve</button>${r?`<button class="btn sm" onclick="closeModal();rsLevee(['${r.id}'])">📎 Joindre un rapport de levée</button>`:''}</div>`+(r?`<div class="made">Créée par ${esc(r.creePar||'?')} le ${fDT(r.creeLe)}${r.majPar?' · modifiée par '+esc(r.majPar)+' le '+fDT(r.majLe):''}</div>`:''),
     after:()=>{const sd=$('#f_devisId');if(sd)[...sd.options].forEach(o=>{const d=rsDev(o.value);o.value=o.value;o.textContent=d?rsDevLib(d):'— Aucun —'});
       const f=$('#f_rapport');if(!f)return;f.oninput=()=>{const x=RS_RAPPORTS.find(z=>rsRapLib(z)===f.value);if(!x)return;
       $('#f_domaine').value=x[0];$('#f_organisme').value=x[2];$('#f_dateRapport').value=x[3];$('#f_numRapport').value=x[4];$('#f_typeRapport').value=x[5]||'Organisme agréé';f.value=''}}});
   window.__rsFiche=r?r.id:null;
 }
+/* Rapports de levée de réserves (bon d'intervention, attestation, rapport de contre-visite…) joints à une ou plusieurs réserves :
+   fichier déposé une seule fois dans Storage reserves/levees/{f}, référencé dans Reserves.pieces [{f,n,d,p}] */
+const rsPcs=r=>{try{const P=JSON.parse(r&&r.pieces||'[]');return Array.isArray(P)?P:[]}catch(e){return []}};
+function rsPcsHtml(r){const P=rsPcs(r);return `<div class="dsbloc"><span>Rapports de levée joints (${P.length})</span>${P.length?`<ul class="rsdl">${P.map(x=>{const n=(D.Reserves||[]).filter(z=>rsPcs(z).some(y=>y.f===x.f)).length;
+  return `<li><button class="btn sm" onclick="rsPieceVoir('${x.f}')">📎 ${esc(x.n)}</button> <small class="hint">${esc([x.d&&rsD(x.d),x.p].filter(Boolean).join(' – '))}${n>1?` · joint à ${n} réserves`:''}</small> <button class="btn sm" title="Retirer ce rapport de la réserve" onclick="rsPieceRetirer('${r.id}','${x.f}')">✕</button></li>`}).join('')}</ul>`:'<p class="hint">Aucun pour l\'instant.</p>'}</div>`}
+async function rsPieceVoir(f){let x=null;(D.Reserves||[]).some(r=>(x=rsPcs(r).find(y=>y.f===f)));if(!x||!FB||!FB.lireFichierRes)return toast('Fichier indisponible',1);
+  const w=window.open('','_blank');try{const blob=await FB.lireFichierRes('levees',f),typ=/\.pdf$/i.test(x.n)?'application/pdf':blob.type,u=URL.createObjectURL(new Blob([blob],{type:typ}));
+    if(w&&/pdf|image|text/.test(typ))w.location=u;else{if(w)w.close();const a=document.createElement('a');a.href=u;a.download=x.n||'rapport';a.click()}}catch(e){if(w)w.close();toast(e.message,1)}}
+async function rsPieceRetirer(id,f){const r=(D.Reserves||[]).find(z=>z.id===id),x=r&&rsPcs(r).find(y=>y.f===f);if(!x)return;
+  const n=(D.Reserves||[]).filter(z=>rsPcs(z).some(y=>y.f===f)).length;
+  if(!confirm(`Retirer « ${x.n} » de cette réserve ?`+(n>1?`\nIl reste joint aux ${n-1} autres réserves.`:'\nLe fichier sera effacé.')))return;
+  try{await api('majReserves',{ids:[id],patch:{piecesRetrait:f}});closeModal();toast('Rapport retiré');if(!FBM)await loadAll(true);render();rsEdit(id)}catch(e){toast(e.message,1)}}
+const RSL={F:[]};
+function rsLevee(ids){ids=ids||[...UI.rs.sel];if(!ids.length)return;RSL.ids=ids;RSL.F=[];const n=ids.length,s=n>1?'s':'';
+  const L=(D.Reserves||[]).filter(r=>ids.includes(r.id)),ouv=L.filter(rsOuvert).length;
+  modal(`<h2>Joindre un rapport de levée</h2>
+    <p class="hint">${n===1?esc([L[0].domaine,L[0].ref&&'n° '+L[0].ref].filter(Boolean).join(' · ')+' — '+String(L[0].observation||'').slice(0,120)):`${n} réserves sélectionnées`}</p>
+    <div id="rsldrop" class="rsldrop" onclick="$('#rslf').click()">📥 Glisse ici le ou les rapports (PDF, photos, attestation…) ou <u>clique pour choisir</u>
+      <input type="file" id="rslf" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.heic,.webp,.xlsx,.xls,.docx,.doc,.msg,.eml" onchange="rsLevAjout(this.files);this.value=''"></div>
+    <ul class="rsdl" id="rsllist"></ul>
+    <div class="form">
+      <label class="fl full chk"><input type="checkbox" id="rslst" ${ouv?'checked':''} onchange="$('#rsldt').disabled=!this.checked"> Passer ${n>1?'les réserves':'la réserve'} en « Levée »${ouv<n?` <small class="hint">(${n-ouv} déjà soldée${n-ouv>1?'s':''})</small>`:''}</label>
+      <label class="fl"><span>Levée le</span><input type="date" id="rsldt" value="${today()}" ${ouv?'':'disabled'}></label>
+      <label class="fl"><span>Justificatif (texte, facultatif)</span><input id="rslj" placeholder="Ex. : rapport de contre-visite SOCOTEC n° …"></label></div>
+    <div class="err" id="rslerr"></div>
+    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="rslok" onclick="rsLevOk()">Joindre${n>1?` aux ${n} réserves`:''}</button></div>`);
+  const z=$('#rsldrop');if(!z)return;
+  z.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();z.classList.add('on')});
+  z.addEventListener('dragleave',()=>z.classList.remove('on'));
+  z.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();z.classList.remove('on');rsLevAjout(e.dataTransfer.files)})}
+function rsLevAjout(files){[...(files||[])].forEach(f=>{if(f.size>25*1024*1024)return toast(f.name+' : plus de 25 Mo',1);if(!RSL.F.some(x=>x.name===f.name&&x.size===f.size))RSL.F.push(f)});
+  const u=$('#rsllist');if(u)u.innerHTML=RSL.F.map((f,i)=>`<li>📎 ${esc(f.name)} <small class="hint">${Math.max(1,Math.round(f.size/1024))} Ko</small> <button class="btn sm" onclick="RSL.F.splice(${i},1);rsLevAjout([])">✕</button></li>`).join('')}
+async function rsLevOk(){const F=RSL.F,ids=RSL.ids||[],err=m=>{$('#rslerr').textContent=m||''};
+  const lev=$('#rslst').checked,dt=$('#rsldt').value,j=($('#rslj').value||'').trim();
+  if(!F.length&&!lev)return err('Ajoute au moins un fichier');
+  if(lev&&!dt)return err('Indique la date de levée');
+  if(F.length&&!(FBM&&FB&&FB.envoyerFichierRes))return err('Stockage des fichiers indisponible');
+  const b=$('#rslok');b.disabled=true;
+  try{const P=[];for(let i=0;i<F.length;i++){b.textContent=`Envoi ${i+1}/${F.length}…`;const f=await FB.envoyerFichierRes('levees',F[i]);P.push({f,n:F[i].name.slice(0,150),d:today(),p:me||''})}
+    b.textContent='Enregistrement…';
+    const L=(D.Reserves||[]).filter(r=>ids.includes(r.id)),aLever=lev?L.filter(rsOuvert).map(r=>r.id):[],autres=ids.filter(i=>!aLever.includes(i));
+    const base={};if(P.length)base.piecesAjout=P;if(j)base.justificatif=j;
+    if(aLever.length)await api('majReserves',{ids:aLever,patch:{...base,statut:'Levée',dateLevee:dt}});
+    if(autres.length&&(P.length||j))await api('majReserves',{ids:autres,patch:base});
+    closeModal();RSL.F=[];if(UI.rs)UI.rs.sel.clear();if(!FBM)await loadAll(true);render();
+    toast((P.length?`${P.length} rapport${P.length>1?'s':''} joint${P.length>1?'s':''}`:'Enregistré')+(aLever.length?` · ${aLever.length} réserve${aLever.length>1?'s':''} levée${aLever.length>1?'s':''}`:'')+' ✓')
+  }catch(e){err(e.message);b.disabled=false;b.textContent='Réessayer'}}
 function rsNouveauDevisDepuisFiche(){const id=window.__rsFiche;if(!id){toast('Enregistre d\'abord la réserve',1);return}closeModal();UI.rs.sel=new Set([id]);rsDevisEdit(null,[id])}
 // Commentaire groupé : ajouté à la suite (daté, signé) ou à la place du commentaire de chaque réserve cochée
 function rsComBulk(){const ids=[...UI.rs.sel];if(!ids.length)return;const n=ids.length,s=n>1?'s':'';
@@ -4853,7 +4902,7 @@ async function rsExport(){
     const add=(rows,name)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.min(60,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').length+1)))}));if(ws['!ref'])ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(wb,ws,name)};
     add(L.map(r=>{const d=rsDev(r.devisId)||{};return {'Famille':r.domaine,'Organisme':r.organisme,'Type de rapport':r.typeRapport,'Date du rapport':pd(r.dateRapport),'N° de rapport':r.numRapport,'Réf.':r.ref,'Observation':r.observation,
       'Localisation':r.localisation,'Priorité':r.priorite,'Action à mener':r.action,'Chargé de la levée':r.entreprise,'N° de devis':d.numero||'','Montant devis HT':d.montant?+d.montant:'','N° de BDC':d.bdc||'','Statut devis':d.statut||'',
-      'Échéance':pd(r.echeance),'Statut':r.statut,'Levée le':pd(r.dateLevee),'Justificatif':r.justificatif,'Commentaire':r.commentaire,'Historique':r.historique||''}}),'Réserves');
+      'Échéance':pd(r.echeance),'Statut':r.statut,'Levée le':pd(r.dateLevee),'Justificatif':r.justificatif,'Rapports de levée joints':rsPcs(r).map(x=>x.n).join(' ; '),'Commentaire':r.commentaire,'Historique':r.historique||''}}),'Réserves');
     const rap={};(D.Reserves||[]).forEach(r=>{const k=rsKey(r);(rap[k]=rap[k]||{r,L:[]}).L.push(r)});
     const SY=rsSynLignes();add([...SY.map(g=>Object.assign({'Rapport':g.lib,'N° de rapport':g.r.numRapport,'Date':pd(g.r.dateRapport),'Total':g.L.length},Object.fromEntries(RS_ST.filter(x=>x!=='Sans suite'||g.L.some(r=>r.statut===x)).map(x=>[x,g.L.filter(r=>r.statut===x).length])),{'% levées':g.L.length?Math.round(g.L.filter(r=>r.statut==='Levée').length*100/g.L.length)+' %':''})),
       Object.assign({'Rapport':'TOTAL','N° de rapport':'','Date':'','Total':(D.Reserves||[]).length},Object.fromEntries(RS_ST.map(x=>[x,(D.Reserves||[]).filter(r=>r.statut===x).length])))],'Synthèse');
@@ -5098,7 +5147,7 @@ function rsExecPlan(PL,box){const items=[],lev={},arch=[];let nLev=0;
     p.N.forEach(n=>{const o=ok.get(n);if(!o)return items.push(n);
       const y={...n},hist=`Déjà signalée au rapport ${[o.numRapport,o.dateRapport&&rsD(o.dateRapport)].filter(Boolean).join(' du ')}${o.statut==='Levée'?' (levée'+(o.dateLevee?' le '+rsD(o.dateLevee):'')+', réapparue)':''}`;
       y.historique=[hist,o.historique].filter(Boolean).join(' ; ').slice(0,1500);
-      if(rsOuvert(o)){y.statut=o.statut;if(!y.entreprise)y.entreprise=o.entreprise||'';if(!y.action)y.action=o.action||'';if(o.devisId)y.devisId=o.devisId;if(!y.echeance)y.echeance=o.echeance||'';if(!y.justificatif)y.justificatif=o.justificatif||''}
+      if(rsOuvert(o)){y.statut=o.statut;if(!y.entreprise)y.entreprise=o.entreprise||'';if(!y.action)y.action=o.action||'';if(o.devisId)y.devisId=o.devisId;if(!y.echeance)y.echeance=o.echeance||'';if(!y.justificatif)y.justificatif=o.justificatif||'';if(!y.pieces&&o.pieces)y.pieces=o.pieces}
       else y.statut='À faire';
       if(!y.priorite)y.priorite=o.priorite||'';if(!y.commentaire&&o.commentaire)y.commentaire=o.commentaire;items.push(y)});
     p.absentes.forEach((r,k)=>{if(!pris.has(r)&&box(gi,k,'a')){const key=(p.N[0].dateRapport||today())+'|'+(p.N[0].numRapport||'');(lev[key]=lev[key]||[]).push(r.id);nLev++}});
