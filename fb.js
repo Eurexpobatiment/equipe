@@ -19,7 +19,7 @@ async function acJeton() {
   if (!acInst) return '';
   try { const r = await Promise.race([AC.getToken(acInst, false), new Promise(ok => setTimeout(() => ok(null), 4000))]); return (r && r.token) || ''; } catch (e) { return ''; }
 }
-import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=25';
+import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=26';
 
 let app, auth, db, st, CFG;
 let me = '', meEmail = '', meAcc = null;
@@ -474,7 +474,7 @@ async function supprReserves(ids) {
 async function majReserves(ids, patch) {
   const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
   if (!L.length) throw new Error('Aucune réserve sélectionnée');
-  const ok = ['statut', 'priorite', 'devisId', 'entreprise', 'echeance', 'dateLevee'], p = {};
+  const ok = ['statut', 'priorite', 'devisId', 'entreprise', 'echeance', 'dateLevee', 'justificatif', 'archive', 'historique'], p = {};
   Object.keys(patch || {}).forEach(c => { if (ok.indexOf(c) >= 0) p[c] = patch[c]; });
   const out = [];
   for (let i = 0; i < L.length; i += 400) {

@@ -43,7 +43,7 @@ export const SCHEMA = {
   DespOps:      ['id', 'equipId', 'type', 'date', 'intervenant', 'reference', 'resultat', 'note', 'creePar', 'creeLe', 'majPar'],
   // Conformité › Réserves : une ligne par observation des rapports de vérification (SOCOTEC, EQUANS, ORTINO…), façon tableau Excel
   Reserves:     ['id', 'domaine', 'organisme', 'typeRapport', 'dateRapport', 'numRapport', 'ref', 'observation', 'localisation', 'priorite',
-                 'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'devisId', 'creePar', 'creeLe', 'majLe', 'majPar'],
+                 'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'devisId', 'historique', 'archive', 'creePar', 'creeLe', 'majLe', 'majPar'],
   // Devis de levée de réserves : un devis peut couvrir plusieurs réserves (Reserves.devisId) · fichier dans Storage reserves/{id}/{fichier}
   ResDevis:     ['id', 'numero', 'entreprise', 'date', 'validite', 'montant', 'tva', 'ttc', 'bdc', 'statut', 'objet', 'rapport', 'lignes', 'note', 'fichier', 'fichierNom', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
@@ -58,7 +58,7 @@ export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'Proje
 
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RE_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
-const LONG_FIELDS = ['composants', 'accessoires', 'observations', 'dossier', 'description', 'libelle', 'texte', 'note', 'designation', 'commentaire', 'intitule', 'contraintes', 'decisions', 'liste', 'observation', 'action', 'justificatif'];
+const LONG_FIELDS = ['composants', 'accessoires', 'observations', 'dossier', 'description', 'libelle', 'texte', 'note', 'designation', 'commentaire', 'intitule', 'contraintes', 'decisions', 'liste', 'observation', 'action', 'justificatif', 'historique'];
 
 const pad = n => String(n).padStart(2, '0');
 export function now_() {

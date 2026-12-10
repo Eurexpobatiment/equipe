@@ -571,6 +571,10 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .rspts h4{margin:12px 0 4px;color:var(--navy);font-size:15px}.rspts h4 small{font-weight:400;color:var(--muted)}.rspts ul{margin:0;padding-left:20px}.rspts li{margin:3px 0;font-size:14px;line-height:1.4}
 .rspt{border-left:4px solid var(--line);padding:2px 0 4px 12px;margin-bottom:8px}.pt-lv{border-color:#3aa66a}.pt-ec{border-color:#e09a2b}.pt-dv{border-color:#8a6cd1}.pt-at{border-color:#e63946}.pt-nv{border-color:#3a6ea5}
 .rsdtot{display:flex;flex-wrap:wrap;gap:6px 16px;background:#f7f8fa;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px}.rsdlg{font-size:13px;min-width:560px}.rsdlg td.r,.rsdlg th.r{text-align:right}
+.rshist{display:block;margin-top:3px;color:#5b3c99;font-size:11.5px}.rsarch{font-size:13px;margin-right:8px;white-space:nowrap}
+.rsimpf{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.rsimpf label{display:flex;flex-direction:column;font-size:11px;color:var(--muted);flex:1 1 150px}.rsimpf input{font:inherit;font-size:14px;padding:5px 7px;border:1px solid var(--line);border-radius:7px}
+.rsplan{margin:6px 0 0;padding-left:18px;font-size:14px}.rsplan li{margin:4px 0}.rsdout{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-top:4px;background:#fafbfc}
+.rsdout label.chk{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid #eef0f3;font-size:13px}.rsdout label.chk:first-child{border-top:0}.rsdout small{color:var(--muted)}
 .rsimp{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.rsimp small{display:block;margin-top:4px}
 .docwarn{background:#fff6e5;border:1px solid #f1d39a;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 .docsrc{font-size:13px;margin-top:-4px}
@@ -1119,7 +1123,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '52'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '53'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[]};
@@ -4615,6 +4619,7 @@ const RS_RAPPORTS=[
  ['Gaz fluorés','Contrôle trimestriel','DALKIA','2026-09-01','Rapports CARRIER avec CERFA','Technicien compétent']];
 const rsRapLib=r=>`${r[0]} · ${r[1]} · ${r[2]} · ${r[3].split('-').reverse().join('/')}${r[4]?' · '+r[4]:''}`;
 const rsD=s=>s?fD(s,{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+const rsActifs=()=>(D.Reserves||[]).filter(r=>UI.rs&&UI.rs.arch?r.archive==='oui':r.archive!=='oui');
 const rsOuvert=r=>r.statut!=='Levée'&&r.statut!=='Sans suite';
 const rsJ=s=>s?Math.round((parseD(s)-parseD(today()))/86400000):null;
 const rsRetard=r=>rsOuvert(r)&&r.echeance&&rsJ(r.echeance)<0;
@@ -4625,9 +4630,9 @@ const RS_DST=['À valider','En attente de validation','Reçu – à valider','Va
 const rsDev=id=>id?(D.ResDevis||[]).find(d=>d.id===id):null;
 const RS_COLS=[['domaine','Famille'],['organisme','Organisme'],['dateRapport','Rapport'],['ref','Réf.'],['observation','Observation'],['localisation','Localisation'],
   ['priorite','Priorité'],['entreprise','Chargé de la levée'],['devisId','Devis'],['echeance','Échéance'],['statut','Statut'],['dateLevee','Levée le'],['commentaire','Commentaire']];
-function rsEtat(){const L=D.Reserves||[],n=s=>L.filter(r=>r.statut===s).length;return {tot:L.length,ouv:L.filter(rsOuvert).length,par:Object.fromEntries(RS_ST.map(s=>[s,n(s)])),lv:n('Levée'),ss:n('Sans suite'),late:L.filter(rsRetard).length,haute:L.filter(r=>rsOuvert(r)&&r.priorite==='Haute').length}}
+function rsEtat(){const L=rsActifs(),n=s=>L.filter(r=>r.statut===s).length;return {tot:L.length,ouv:L.filter(rsOuvert).length,par:Object.fromEntries(RS_ST.map(s=>[s,n(s)])),lv:n('Levée'),ss:n('Sans suite'),late:L.filter(rsRetard).length,haute:L.filter(r=>rsOuvert(r)&&r.priorite==='Haute').length}}
 function rsFiltre(){const st=UI.rs;const q=st.q.trim().toLowerCase();
-  return (D.Reserves||[]).filter(r=>(!st.dom||r.domaine===st.dom)&&(!st.org||r.organisme===st.org)&&(!st.typ||(r.typeRapport||'Organisme agréé')===st.typ)&&(!st.rap||rsKey(r)===st.rap)
+  return rsActifs().filter(r=>(!st.dom||r.domaine===st.dom)&&(!st.org||r.organisme===st.org)&&(!st.typ||(r.typeRapport||'Organisme agréé')===st.typ)&&(!st.rap||rsKey(r)===st.rap)
     &&(!st.pr||(st.pr==='-'?!r.priorite:r.priorite===st.pr))&&(!st.dv||(st.dv==='sans'?!r.devisId:st.dv==='avec'?!!r.devisId:r.devisId===st.dv))
     &&(!st.s||(st.s==='ouv'?rsOuvert(r):st.s==='late'?rsRetard(r):r.statut===st.s))
     &&(!q||[r.domaine,r.organisme,r.numRapport,r.ref,r.observation,r.localisation,r.entreprise,r.action,r.commentaire,r.justificatif,(rsDev(r.devisId)||{}).numero].join(' ').toLowerCase().includes(q)))}
@@ -4641,7 +4646,7 @@ function rsLignesHtml(d){let L=[];try{L=JSON.parse(d.lignes||'[]')}catch(e){}
   if(!L.length)return tot;
   return tot+`<div class="dsbloc"><span>Détail du devis (${L.length} lignes)</span><div class="tblwrap"><table class="btbl rsdlg"><thead><tr><th>Référence</th><th>Désignation</th><th class="r">Qté</th><th class="r">PU net HT</th><th class="r">Montant HT</th></tr></thead><tbody>${L.map(x=>`<tr><td><small>${esc(x.ref)}</small></td><td>${esc(x.d)}</td><td class="r">${esc(x.q)}</td><td class="r nw">${x.pu!==''&&x.pu!=null?rsEur(x.pu):''}</td><td class="r nw">${x.t!==''&&x.t!=null?rsEur(x.t):''}</td></tr>`).join('')}</tbody></table></div></div>`}
 // Synthèse : une ligne par rapport (organisme – famille), comptes par statut, puis les points clés tirés des données
-function rsSynLignes(){const g={};(D.Reserves||[]).forEach(r=>{const k=rsKey(r);(g[k]=g[k]||{k,r,L:[],lib:[r.organisme,r.domaine].filter(Boolean).join(' – ')}).L.push(r)});
+function rsSynLignes(){const g={};rsActifs().forEach(r=>{const k=rsKey(r);(g[k]=g[k]||{k,r,L:[],lib:[r.organisme,r.domaine].filter(Boolean).join(' – ')}).L.push(r)});
   const V=Object.values(g);const dup={};V.forEach(x=>dup[x.lib]=(dup[x.lib]||0)+1);V.forEach(x=>{if(dup[x.lib]>1)x.lib+=' ('+(x.r.numRapport||rsD(x.r.dateRapport)||'?')+')'});
   return V.sort((a,b)=>String(a.r.organisme).localeCompare(String(b.r.organisme),'fr')||String(b.r.dateRapport).localeCompare(String(a.r.dateRapport)))}
 function rsSynthese(A,L){
@@ -4649,8 +4654,8 @@ function rsSynthese(A,L){
   const cell=(n,x)=>n?`<span class="rsn ${RS_CL[x]}">${n}</span>`:'<span class="z">·</span>';
   const pct=G0=>{const n=G0.length,lv=G0.filter(r=>r.statut==='Levée').length;return n?lv/n:0};
   const bar=p=>`<span class="rsbar"><i style="width:${Math.round(p*100)}%"></i></span> <b>${Math.round(p*100)} %</b>`;
-  const rows=G.map(g=>`<tr onclick="UI.rs.rap=${esc(JSON.stringify(g.k))};UI.rs.vue='tab';render()"><td><b>${esc(g.lib)}</b><br><small class="hint">${esc([g.r.numRapport,g.r.dateRapport&&rsD(g.r.dateRapport)].filter(Boolean).join(' · '))}</small></td><td class="c"><b>${g.L.length}</b></td>${cols.map(x=>`<td class="c">${cell(g.L.filter(r=>r.statut===x).length,x)}</td>`).join('')}<td class="nw">${bar(pct(g.L))}</td></tr>`).join('');
-  const tot=`<tr class="rstot"><td><b>TOTAL</b></td><td class="c"><b>${A.length}</b></td>${cols.map(x=>`<td class="c"><b>${A.filter(r=>r.statut===x).length||'·'}</b></td>`).join('')}<td class="nw">${bar(pct(A))}</td></tr>`;
+  const rows=G.map(g=>`<tr onclick="UI.rs.rap=${esc(JSON.stringify(g.k))};UI.rs.vue='tab';render()"><td><b>${esc(g.lib)}</b><br><small class="hint">${esc([g.r.numRapport,g.r.dateRapport&&rsD(g.r.dateRapport)].filter(Boolean).join(' · '))}</small></td><td class="c"><b>${g.L.length}</b></td>${cols.map(x=>`<td class="c">${cell(g.L.filter(r=>r.statut===x).length,x)}</td>`).join('')}<td class="nw">${bar(pct(g.L))}</td><td class="c" onclick="event.stopPropagation()"><button class="btn sm" title="${UI.rs.arch?'Remettre ce rapport dans le suivi':'Archiver ce rapport (il sort de la synthèse, rien n\'est effacé)'}" onclick="rsArchiver(${esc(JSON.stringify(g.k))},${UI.rs.arch?0:1})">${UI.rs.arch?'♻️':'📦'}</button></td></tr>`).join('');
+  const tot=`<tr class="rstot"><td><b>TOTAL</b></td><td class="c"><b>${A.length}</b></td>${cols.map(x=>`<td class="c"><b>${A.filter(r=>r.statut===x).length||'·'}</b></td>`).join('')}<td class="nw">${bar(pct(A))}</td><td></td></tr>`;
   // points clés
   const by=(F,k)=>{const m={};F.forEach(r=>{const v=(r[k]||'').trim()||'—';(m[v]=m[v]||[]).push(r)});return Object.entries(m).sort((a,b)=>b[1].length-a[1].length)};
   const acts=F=>[...new Set(F.map(r=>(r.action||'').trim()).filter(Boolean))];
@@ -4668,8 +4673,8 @@ function rsSynthese(A,L){
   by(A.filter(r=>r.statut==='Sans action'),'domaine').forEach(([f,F])=>att.push(li(`${esc(f)} : ${pl(F.length,'réserve')} « Sans action »`)));
   const nouv=G.filter(g=>g.L.every(r=>r.statut==='À faire')).map(g=>li(`<b>${esc(g.lib)}</b>${g.r.dateRapport?' ('+rsD(g.r.dateRapport)+')':''} : ${pl(g.L.length,'réserve')} à faire`)).join('');
   const sec=(t,c,cls)=>c?`<div class="rspt ${cls||''}"><h4>${t}</h4><ul>${c}</ul></div>`:'';
-  return `<div class="bblock rssyn"><h3>Synthèse des ${G.length} rapports <small class="hint">(${[...new Set(A.map(r=>r.organisme))].join(', ')})</small></h3>
-    <div class="tblwrap"><table class="btbl rstbl rssyt"><thead><tr><th>Rapport</th><th class="c">Total</th>${cols.map(x=>`<th class="c">${esc(x)}</th>`).join('')}<th>% levées</th></tr></thead><tbody>${rows}${tot}</tbody></table></div>
+  return `<div class="bblock rssyn"><h3>${UI.rs.arch?'Rapports archivés':'Synthèse'} des ${G.length} rapports <small class="hint">(${[...new Set(A.map(r=>r.organisme))].join(', ')})</small></h3>
+    <div class="tblwrap"><table class="btbl rstbl rssyt"><thead><tr><th>Rapport</th><th class="c">Total</th>${cols.map(x=>`<th class="c">${esc(x)}</th>`).join('')}<th>% levées</th><th></th></tr></thead><tbody>${rows}${tot}</tbody></table></div>
     <p class="hint">Les compteurs se mettent à jour dès qu'un statut change. Touche une ligne pour voir ses réserves.</p></div>
     <div class="bblock rspts"><h3>Points clés</h3>
       ${sec('✅ Levées',blocLst('Levée'),'pt-lv')}${sec('🔧 En cours',blocLst('En cours'),'pt-ec')}
@@ -4678,11 +4683,11 @@ function rsSynthese(A,L){
 function vReserves(el){
   const st=UI.rs||(UI.rs={q:'',dom:'',org:'',typ:'',rap:'',s:'',pr:'',dv:'',vue:'syn',tri:{k:'dateRapport',d:-1},sel:new Set()});
   const warn=globalThis.RES_ERR?`<div class="docwarn">⚠️ Règles Firebase à mettre à jour pour les réserves (${esc(globalThis.RES_ERR)}).<br>Publie les nouvelles règles : console Firebase › Firestore Database › Règles (collections <b>Reserves</b> et <b>ResDevis</b>).</div>`:'';
-  const A=D.Reserves||[], DV=D.ResDevis||[], E=rsEtat(), uniq=k=>[...new Set(A.map(r=>r[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const A=rsActifs(), DV=D.ResDevis||[], E=rsEtat(), nArch=(D.Reserves||[]).filter(r=>r.archive==='oui').length, uniq=k=>[...new Set(A.map(r=>r[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const kpi=(l,n,f,cls,sub,key='s')=>`<button class="kpi rskpi ${cls||''} ${st[key]===f&&f?'on':''}" onclick="UI.rs.${key}=UI.rs.${key}==='${f}'?'':'${f}';UI.rs.vue='tab';render()"><span>${l}</span><b>${n}</b>${sub?`<small>${sub}</small>`:''}</button>`;
   const head=`${warn}<div class="bar"><h3 style="margin:0">Réserves des rapports de vérification</h3><span class="sp"></span>
       <button class="btn" onclick="rsImport()">⬆️ Importer un Excel</button><button class="btn" onclick="rsExport()">⬇️ Excel</button><button class="btn" onclick="rsDevisEdit()">📄 + Devis</button><button class="btn pri" onclick="rsEdit()">+ Réserve</button></div>`;
-  if(!A.length){el.innerHTML=head+`<div class="bblock"><p>Aucune réserve pour l'instant.</p>
+  if(!A.length&&!st.arch){el.innerHTML=head+`<div class="bblock"><p>Aucune réserve pour l'instant.</p>
       <p class="hint">• <b>Importer un Excel</b> : ton tableau de suivi ou les annexes Excel des rapports SOCOTEC (toutes les feuilles sont lues, les colonnes reconnues d'après leurs titres) ;<br>
       • <b>+ Réserve</b> : saisie à la main, en choisissant le rapport dans la liste du registre e-carnet.</p></div>`;return}
   const L=rsTri(rsFiltre());st.sel.forEach(id=>{if(!A.some(r=>r.id===id))st.sel.delete(id)});
@@ -4698,7 +4703,7 @@ function vReserves(el){
   const row=r=>`<tr class="${RS_CL[r.statut]||''}${rsRetard(r)?' late':''}${st.sel.has(r.id)?' sel':''}" onclick="rsEdit('${r.id}')">
     <td class="ck" onclick="event.stopPropagation()"><input type="checkbox" ${st.sel.has(r.id)?'checked':''} onchange="rsSel('${r.id}',this.checked)"></td>
     <td>${esc(r.domaine)}</td><td>${esc(r.organisme)}</td><td class="nw">${r.dateRapport?rsD(r.dateRapport):''}<br><small class="hint">${esc(r.numRapport)}</small></td><td class="c">${esc(r.ref)}</td>
-    <td class="obs">${esc(r.observation)}${r.action?`<small class="hint">➜ ${esc(r.action)}</small>`:''}</td><td>${esc(r.localisation)}</td>
+    <td class="obs">${esc(r.observation)}${r.action?`<small class="hint">➜ ${esc(r.action)}</small>`:''}${r.historique?`<small class="rshist">↺ ${esc(r.historique)}</small>`:''}</td><td>${esc(r.localisation)}</td>
     <td class="c" onclick="event.stopPropagation()">${sel('rspsel rsp-'+(r.priorite||'0'),r.priorite,RS_PRIO,'rsPrio',r.id)}</td><td>${esc(r.entreprise)}</td><td>${dvc(r)}</td><td>${dd(r.echeance,rsOuvert(r))}</td>
     <td onclick="event.stopPropagation()">${sel('rssel '+(RS_CL[r.statut]||''),r.statut,RS_ST,'rsStatut',r.id)}</td>
     <td>${r.dateLevee?rsD(r.dateLevee):''}${r.justificatif?`<br><small class="hint">${esc(r.justificatif)}</small>`:''}</td><td class="obs"><small>${esc(r.commentaire)}</small></td></tr>`;
@@ -4720,7 +4725,7 @@ function vReserves(el){
       <select class="sel" onchange="UI.rs.pr=this.value;render()"><option value="">Toutes priorités</option>${RS_PRIO.filter(Boolean).map(x=>`<option ${x===st.pr?'selected':''}>${x}</option>`).join('')}<option value="-" ${st.pr==='-'?'selected':''}>Sans priorité</option></select>
       <select class="sel" onchange="UI.rs.dv=this.value;render()"><option value="">Devis : tous</option><option value="avec" ${st.dv==='avec'?'selected':''}>Avec devis</option><option value="sans" ${st.dv==='sans'?'selected':''}>Sans devis</option></select>
       ${st.dom||st.org||st.typ||st.s||st.q||st.rap||st.pr||st.dv?`<button class="btn sm" onclick="Object.assign(UI.rs,{q:'',dom:'',org:'',typ:'',rap:'',s:'',pr:'',dv:''});render()">Tout afficher</button>`:''}
-      <span class="sp"></span><div class="seg-ctl">${vues.map(([k,l])=>`<button class="${st.vue===k?'on':''}" onclick="UI.rs.vue='${k}';render()">${l}</button>`).join('')}</div></div>
+      <span class="sp"></span>${nArch||st.arch?`<label class="chk rsarch"><input type="checkbox" ${st.arch?'checked':''} onchange="UI.rs.arch=this.checked;UI.rs.rap='';UI.rs.sel.clear();render()"> Rapports archivés (${new Set((D.Reserves||[]).filter(r=>r.archive==='oui').map(rsKey)).size})</label>`:''}<div class="seg-ctl">${vues.map(([k,l])=>`<button class="${st.vue===k?'on':''}" onclick="UI.rs.vue='${k}';render()">${l}</button>`).join('')}</div></div>
     ${st.rap?`<div class="rsrapf">Rapport : <b>${esc(st.rap.split('|').filter(Boolean).join(' · '))}</b> <button class="btn sm" onclick="UI.rs.rap='';render()">✕</button></div>`:''}
     ${st.dv&&st.dv!=='avec'&&st.dv!=='sans'?`<div class="rsrapf">Devis : <b>${esc((rsDev(st.dv)||{}).numero||'')}</b> <button class="btn sm" onclick="UI.rs.dv='';render()">✕</button></div>`:''}
     <div id="rslist">${st.vue==='syn'?rsSynthese(A,L,R):st.vue==='dev'?`<div class="tblwrap"><table class="btbl rstbl rsrt"><thead><tr><th>Rapport</th><th>N° de devis</th><th>Entreprise</th><th>Date</th><th>Validité</th><th>Objet</th><th class="r">Montant HT</th><th class="r">TTC</th><th>BDC</th><th>Statut</th><th class="c">Réserves</th><th>Fichier</th></tr></thead><tbody>
@@ -4762,7 +4767,8 @@ FORMS.Reserves=[
   {k:'statut',l:'Statut',t:'select',o:RS_ST,def:'À faire'},
   {k:'dateLevee',l:'Levée le',t:'date'},
   {k:'justificatif',l:'Justificatif (bon d\'intervention, facture, attestation…)'},
-  {k:'commentaire',l:'Commentaire',t:'textarea',rows:2,full:1}];
+  {k:'commentaire',l:'Commentaire',t:'textarea',rows:2,full:1},
+  {k:'historique',l:'Historique (années précédentes)',t:'textarea',rows:2,full:1}];
 FORMS.ResDevis=[
   {k:'numero',l:'N° de devis'},
   {k:'entreprise',l:'Entreprise',t:'dl',dl:'dl-rsent'},
@@ -4828,7 +4834,7 @@ async function rsExport(){
     const add=(rows,name)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.min(60,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').length+1)))}));if(ws['!ref'])ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(wb,ws,name)};
     add(L.map(r=>{const d=rsDev(r.devisId)||{};return {'Famille':r.domaine,'Organisme':r.organisme,'Type de rapport':r.typeRapport,'Date du rapport':pd(r.dateRapport),'N° de rapport':r.numRapport,'Réf.':r.ref,'Observation':r.observation,
       'Localisation':r.localisation,'Priorité':r.priorite,'Action à mener':r.action,'Chargé de la levée':r.entreprise,'N° de devis':d.numero||'','Montant devis HT':d.montant?+d.montant:'','N° de BDC':d.bdc||'','Statut devis':d.statut||'',
-      'Échéance':pd(r.echeance),'Statut':r.statut,'Levée le':pd(r.dateLevee),'Justificatif':r.justificatif,'Commentaire':r.commentaire}}),'Réserves');
+      'Échéance':pd(r.echeance),'Statut':r.statut,'Levée le':pd(r.dateLevee),'Justificatif':r.justificatif,'Commentaire':r.commentaire,'Historique':r.historique||''}}),'Réserves');
     const rap={};(D.Reserves||[]).forEach(r=>{const k=rsKey(r);(rap[k]=rap[k]||{r,L:[]}).L.push(r)});
     const SY=rsSynLignes();add([...SY.map(g=>Object.assign({'Rapport':g.lib,'N° de rapport':g.r.numRapport,'Date':pd(g.r.dateRapport),'Total':g.L.length},Object.fromEntries(RS_ST.filter(x=>x!=='Sans suite'||g.L.some(r=>r.statut===x)).map(x=>[x,g.L.filter(r=>r.statut===x).length])),{'% levées':g.L.length?Math.round(g.L.filter(r=>r.statut==='Levée').length*100/g.L.length)+' %':''})),
       Object.assign({'Rapport':'TOTAL','N° de rapport':'','Date':'','Total':(D.Reserves||[]).length},Object.fromEntries(RS_ST.map(x=>[x,(D.Reserves||[]).filter(r=>r.statut===x).length])))],'Synthèse');
@@ -4842,15 +4848,15 @@ const RS_MAP=[ // ordre = priorité de reconnaissance
   ['devisMontant',/montant/],['devisBdc',/bdc|bon\s*de\s*commande/],['devisNum',/(n°|no\b|num|r[ée]f).*devis|^devis$/],
   ['dateLevee',/(date|lev[ée]e?).*(lev|réalis|realis|sold)|lev[ée]e?\s*le|date\s*de\s*lev/],
   ['dateRapport',/date.*(rapport|visite|contr|v[ée]rif)/],
-  ['numRapport',/(n°|no\b|num|r[ée]f).*rapport|^rapport$/],
+  ['numRapport',/(n°|no\b|num|r[ée]f).*rapport|^rapport$|^rapport\s*n°/],
   ['echeance',/[ée]ch[ée]ance|d[ée]lai|date\s*pr[ée]vue|pr[ée]vu/],
-  ['ref',/(n°|no\b|num|r[ée]f|art).*(obs|r[ée]serve|ligne|point|article|presc)|^(n°|no|num|réf|ref|item|article)\.?$/],
+  ['ref',/(n°|no\b|num|r[ée]f|art).*(obs|r[ée]serve|ligne|point|article|presc|anomal)|^num[ée]ro$|^(n°|no|num|réf|ref|item|article)\.?$/],
   ['observation',/observ|r[ée]serve|d[ée]signation|libell|anomal|constat|d[ée]fect|prescri|non.?conform|descript/],
   ['domaine',/domaine|installation|^lot$|type\s*de\s*(v[ée]rif|contr)|^[ée]quipement|^syst[èe]me/],
   ['organisme',/organisme|bureau\s*de\s*contr|v[ée]rificateur|^contr[ôo]leur|^soci[ée]t[ée]$/],
-  ['localisation',/locali|^lieu|emplacement|^zone|^hall|b[âa]timent|^local$|niveau/],
+  ['localisation',/locali|^lieu|emplacement|^zone|^hall|b[âa]timent|^local$|niveau|^composant|^objet$/],
   ['priorite',/priorit|criticit|gravit|urgence|classement/],
-  ['action',/action|mesure|corrective|solution|travaux\s*[àa]/],
+  ['action',/action|mesure|corrective|solution|travaux\s*[àa]|pr[ée]conis/],
   ['entreprise',/entreprise|responsable|charg[ée]|intervenant|attribu|prestataire|qui/],
   ['statut',/statut|[ée]tat|avancement|^lev[ée]e?\s*\??$|sold[ée]/],
   ['justificatif',/justif|preuve|attestation|bon\s*d|facture|pi[èe]ce/],
@@ -4871,8 +4877,15 @@ function rsStatutDe(v,lev){const s=rsNorm(v).toLowerCase();
   if(/lev[ée]e?|fait|ok|sold|r[ée]alis|termin|clos|^oui$|^x$|^✓|corrig/.test(s)&&!/non\s*lev|pas\s*lev|^non/.test(s))return 'Levée';
   return lev?'Levée':'À faire'}
 function rsPrioDe(v){const s=rsNorm(v).toLowerCase();if(!s)return '';if(/haut|urg|majeur|^1$|critiq|imp[ée]ratif|^a$|priorit[ée] 1/.test(s))return 'Haute';if(/bas|faible|mineur|^3$|^c$|info|priorit[ée] 3/.test(s))return 'Basse';if(/moyen|^2$|^b$|priorit[ée] 2/.test(s))return 'Moyenne';return ''}
-function rsLireFeuilles(wb){const out=[];
-  wb.SheetNames.forEach(sn=>{const ws=wb.Sheets[sn];if(!ws||!ws['!ref'])return;const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}).slice(0,5000);
+// Renseignements généraux des annexes SOCOTEC (feuille « Renseignements généraux » ou « RG ») : n° et date du rapport, organisme
+function rsRG(wb){const o={};wb.SheetNames.filter(n=>/renseign|^rg$/i.test(n)).forEach(n=>{const R=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null});
+    R.forEach((r,i)=>{const k=rsNorm(r[0]).toLowerCase(),v=r[1];if(/r[ée]f[ée]rence du rapport/.test(k))o.num=rsNorm(v).split(/\n/)[0];if(/^date/.test(k)&&!o.date)o.date=rsIso(v);if(/agence socotec/.test(k))o.org='SOCOTEC'});
+    // RG en colonnes (annexe gaz) : titres sur la 1re ligne, valeurs sur la 2e
+    if(R[0]&&R[1]){const H=R[0].map(h=>rsNorm(h).toLowerCase());H.forEach((h,c)=>{if(/^rapport n°/.test(h))o.num=o.num||rsNorm(R[1][c]);if(/date d.intervention/.test(h))o.date=o.date||rsIso(R[1][c]);if(/v[ée]rificateur/.test(h))o.org=o.org||'SOCOTEC'})}});
+  if(!o.org&&wb.SheetNames.some(n=>/renseign/i.test(n)))o.org='SOCOTEC';return o}
+function rsLireFeuilles(wb){const out=[],RG=rsRG(wb);
+  const feuilles=wb.SheetNames.filter(n=>!/synth|renseign|^rg$|factur|tableaux|r[ée]cepteurs|^autres$/i.test(n));
+  feuilles.forEach(sn=>{const ws=wb.Sheets[sn];if(!ws||!ws['!ref'])return;const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}).slice(0,5000);
     let best=null;for(let i=0;i<Math.min(25,rows.length);i++){const H=rows[i].map(h=>rsNorm(h).toLowerCase().replace(/\s+/g,' '));const map={};
       H.forEach((h,c)=>{if(!h||h.length>80)return;const f=RS_MAP.find(([k,re])=>!(k in map)&&re.test(h));if(f)map[f[0]]=c});
       if('observation' in map&&Object.keys(map).length>=2&&(!best||Object.keys(map).length>Object.keys(best.map).length))best={i,map,H:rows[i]}}
@@ -4889,25 +4902,91 @@ function rsLireFeuilles(wb){const out=[];
         devis:g('devisNum')||g('devisMontant')?{numero:rsNorm(g('devisNum')),montant:rsNorm(g('devisMontant')),bdc:rsNorm(g('devisBdc')),entreprise:rsNorm(g('entreprise'))||rsNorm(g('organisme'))||sn,statut:rsNorm(g('devisBdc'))?'Commandé':'À valider'}:null,
         typeRapport:/equans|desautel|ortino|tk elev|dalkia|ceyo|technivap|2h energy|systherm|gensun|hesion|portafeu/i.test(rsNorm(g('organisme'))||sn)?'Technicien compétent':''});
       if(items[items.length-1].statut==='Levée'&&!lev)items[items.length-1].dateLevee=''});
-    if(items.length)out.push({sn,map:best.map,H:best.H,items})});
+    if(items.length){items.forEach(x=>{if(x.organisme===sn&&RG.org)x.organisme=RG.org;if(!x.numRapport&&RG.num)x.numRapport=RG.num;if(!x.dateRapport&&RG.date)x.dateRapport=RG.date;if(x.domaine===ctx.titre)x.domaine=x.domaine});
+      out.push({sn,map:best.map,H:best.H,items,org:items.every(x=>x.organisme===items[0].organisme)?items[0].organisme:'',dom:items.every(x=>x.domaine===items[0].domaine)?items[0].domaine:'',num:RG.num||'',date:RG.date||''})}});
   return out}
+/* Reprise d'une année sur l'autre : le nouveau rapport est comparé à l'ancien (même organisme et même famille) */
+const RS_STOP=new Set('les des une pour dans sur avec par est sont pas aux the and que qui non plus etre être cette ces son ses leur leurs ete été doit tout tous mettre remedier remédier faire realiser réaliser'.split(' '));
+const rsTok=t=>new Set(String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*:\s*/,'').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>2&&!RS_STOP.has(w)));
+const rsDice=(A,B)=>{if(!A.size||!B.size)return 0;let n=0;A.forEach(w=>{if(B.has(w))n++});return 2*n/(A.size+B.size)};
+const rsGrp=x=>[String(x.organisme||'').trim().toUpperCase(),String(x.domaine||'').trim().toLowerCase()].join('|');
+function rsPlanReprise(items){
+  const groupes={};items.forEach(x=>{(groupes[rsGrp(x)]=groupes[rsGrp(x)]||[]).push(x)});
+  return Object.entries(groupes).map(([g,N])=>{
+    const cles=new Set(N.map(rsKey));
+    const O=(D.Reserves||[]).filter(r=>r.archive!=='oui'&&rsGrp(r)===g&&!cles.has(rsKey(r)));
+    if(!O.length)return {g,N,O:[],paires:[],absentes:[],nouv:N};
+    const tN=N.map(x=>({o:rsTok(x.observation),l:rsTok(x.localisation)})),tO=O.map(r=>({o:rsTok(r.observation),l:rsTok(r.localisation)}));
+    const P=[];N.forEach((x,i)=>O.forEach((r,j)=>{const so=rsDice(tN[i].o,tO[j].o);if(so<0.4)return;const hasL=tN[i].l.size&&tO[j].l.size;const s=hasL?0.7*so+0.3*rsDice(tN[i].l,tO[j].l):so;if(s>=0.45)P.push({i,j,s})}));
+    P.sort((a,b)=>b.s-a.s);const ui=new Set(),uj=new Set(),paires=[];
+    P.forEach(p=>{if(ui.has(p.i)||uj.has(p.j))return;ui.add(p.i);uj.add(p.j);paires.push({n:N[p.i],o:O[p.j],s:p.s,sur:p.s>=0.8})});
+    return {g,N,O,paires,absentes:O.filter((r,j)=>!uj.has(j)&&rsOuvert(r)),nouv:N.filter((x,i)=>!ui.has(i))}})}
 function rsImport(){
-  modal(`<h2>Importer un tableau de réserves</h2>
-    <p class="hint">Choisis ton classeur Excel (ex. « Suivi levées de réserves Eurexpo »). Toutes les feuilles sont lues ; les colonnes sont reconnues d'après leurs titres (Observation, Localisation, Statut, Échéance, Levée le…). Rien n'est enregistré avant ta validation, et les réserves déjà présentes sont ignorées.</p>
+  modal(`<h2>Importer des réserves</h2>
+    <p class="hint">Ton tableau de suivi ou l'annexe Excel d'un rapport (SOCOTEC « …_ANX001 », DESAUTEL…). Les colonnes sont reconnues d'après leurs titres ; vérifie l'organisme et la famille de chaque feuille.
+    Si un rapport plus ancien du même organisme et de la même famille est déjà dans l'appli, ses réserves sont reprises : rien n'est enregistré avant ta validation.</p>
     <input type="file" id="rsfile" accept=".xlsx,.xlsm,.xls,.ods,.csv"><div id="rsprev"></div><div class="err" id="rserr"></div>
-    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="rsgo" disabled>Importer</button></div>`);
+    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="rsgo" disabled>Continuer</button></div>`);
+  rsDl();
   $('#rsfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#rserr').textContent='';$('#rsprev').innerHTML='<p class="hint">Lecture…</p>';
     try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});const S=rsLireFeuilles(wb);
-      if(!S.length){$('#rsprev').innerHTML='';$('#rserr').textContent="Aucune feuille avec une colonne « Observation » / « Réserve » / « Désignation » n'a été trouvée.";return}
+      if(!S.length){$('#rsprev').innerHTML='';$('#rserr').textContent="Aucune feuille avec une colonne « Observation » / « Réserve » / « Anomalie » n'a été trouvée.";return}
       const lib=Object.fromEntries(FORMS.Reserves.map(f=>[f.k,f.l.replace(/ \(.*/,'')]));
-      $('#rsprev').innerHTML=S.map((s,i)=>`<div class="rsimp"><label class="chk"><input type="checkbox" data-i="${i}" checked> <b>${esc(s.sn)}</b> · ${s.items.length} réserve${s.items.length>1?'s':''} (${s.items.filter(x=>x.statut==='Levée').length} levée${s.items.filter(x=>x.statut==='Levée').length>1?'s':''})</label>
+      const un=(s,k)=>s.items.every(x=>x[k]===s.items[0][k])?s.items[0][k]:'';
+      $('#rsprev').innerHTML=S.map((s,i)=>`<div class="rsimp"><label class="chk"><input type="checkbox" data-i="${i}" checked> <b>${esc(s.sn)}</b> · ${s.items.length} réserve${s.items.length>1?'s':''}</label>
+        <div class="rsimpf"><label>Organisme<input data-k="org" data-i="${i}" list="dl-rsorg" value="${esc(s.org)}" placeholder="selon la colonne"></label><label>Famille<input data-k="dom" data-i="${i}" list="dl-rsdom" value="${esc(s.dom)}" placeholder="selon la colonne"></label>
+        <label>N° de rapport<input data-k="num" data-i="${i}" value="${esc(s.num||un(s,'numRapport'))}"></label><label>Date<input type="date" data-k="date" data-i="${i}" value="${esc(s.date||un(s,'dateRapport'))}"></label></div>
         <small class="hint">Colonnes reconnues : ${Object.entries(s.map).map(([k,c])=>`${esc(lib[k]||k)} ← « ${esc(rsNorm(s.H[c]))} »`).join(' · ')}</small></div>`).join('');
-      const b=$('#rsgo');b.disabled=false;b.onclick=async()=>{const it=[...$('#rsprev').querySelectorAll('input[type=checkbox]:checked')].flatMap(c=>S[+c.dataset.i].items);
-        if(!it.length)return $('#rserr').textContent='Coche au moins une feuille.';const done=setBusy(b,'Import…');
-        try{const r=await api('importReserves',{items:it});if(!FBM)await loadAll(true);closeModal();toast(r.ajoutees+' réserve'+(r.ajoutees>1?'s':'')+' importée'+(r.ajoutees>1?'s':'')+(r.devis?' · '+r.devis+' devis':'')+(r.ignorees?' · '+r.ignorees+' déjà présente'+(r.ignorees>1?'s':''):'')+' ✓')}
-        catch(x){done();$('#rserr').textContent=x.message}}}
+      const b=$('#rsgo');b.disabled=false;b.onclick=()=>{
+        const it=[];$('#rsprev').querySelectorAll('input[type=checkbox][data-i]:checked').forEach(c=>{const i=+c.dataset.i,v=k=>{const x=$('#rsprev').querySelector(`input[data-k="${k}"][data-i="${i}"]`);return x?x.value.trim():''};
+          S[i].items.forEach(x=>{const y={...x};if(v('org'))y.organisme=v('org');if(v('dom'))y.domaine=v('dom');if(v('num'))y.numRapport=v('num');if(v('date'))y.dateRapport=v('date');it.push(y)})});
+        if(!it.length)return $('#rserr').textContent='Coche au moins une feuille.';
+        if(it.some(x=>!x.domaine||!x.organisme))return $('#rserr').textContent='Renseigne l\'organisme et la famille de chaque feuille.';
+        rsImportPlan(it)}}
     catch(x){$('#rsprev').innerHTML='';$('#rserr').textContent=x.message}};
 }
+function rsImportPlan(it){
+  const PL=rsPlanReprise(it),reprise=PL.filter(p=>p.O.length);
+  const okey=o=>[o.numRapport,o.dateRapport&&rsD(o.dateRapport)].filter(Boolean).join(' du ');
+  const blocs=PL.map((p,gi)=>{const lib=esc(p.N[0].organisme+' – '+p.N[0].domaine);
+    if(!p.O.length)return `<div class="rsimp"><b>${lib}</b> : ${p.N.length} réserve${p.N.length>1?'s':''} nouvelle${p.N.length>1?'s':''} (pas de rapport précédent dans l'appli).</div>`;
+    const anc=[...new Set(p.O.map(okey))].join(', ');const sur=p.paires.filter(x=>x.sur),dout=p.paires.filter(x=>!x.sur);
+    return `<div class="rsimp"><b>${lib}</b> — rapport précédent : ${esc(anc)} (${p.O.length} réserves)
+      <ul class="rsplan"><li>🔁 <b>${sur.length}</b> reprise${sur.length>1?'s':''} : statut, prestataire, action et devis conservés</li>
+      ${dout.length?`<li>❓ <b>${dout.length}</b> correspondance${dout.length>1?'s':''} à confirmer :<div class="rsdout">${dout.map((x,k)=>`<label class="chk"><input type="checkbox" data-g="${gi}" data-d="${k}" ${x.s>=0.6?'checked':''}><span><small>${Math.round(x.s*100)} %</small> <b>Nouveau :</b> ${esc(String(x.n.observation).slice(0,140))}${x.n.localisation?' <i>('+esc(x.n.localisation.slice(0,50))+')</i>':''}<br><b>Ancien :</b> ${esc(String(x.o.observation).slice(0,140))}${x.o.localisation?' <i>('+esc(x.o.localisation.slice(0,50))+')</i>':''} <span class="rsn ${RS_CL[x.o.statut]}">${esc(x.o.statut)}</span></span></label>`).join('')}</div></li>`:''}
+      ${p.absentes.length?`<li>✅ <b>${p.absentes.length}</b> réserve${p.absentes.length>1?'s':''} non levée${p.absentes.length>1?'s':''} absente${p.absentes.length>1?'s':''} du nouveau rapport, à passer en « Levée » :<div class="rsdout">${p.absentes.map((r,k)=>`<label class="chk"><input type="checkbox" data-g="${gi}" data-a="${k}" checked><span>${esc(String(r.observation).slice(0,150))}${r.localisation?' <i>('+esc(r.localisation.slice(0,50))+')</i>':''} <span class="rsn ${RS_CL[r.statut]}">${esc(r.statut)}</span></span></label>`).join('')}</div></li>`:''}
+      <li>🆕 <b>${p.nouv.length}</b> nouvelle${p.nouv.length>1?'s':''} réserve${p.nouv.length>1?'s':''} « À faire »</li>
+      <li>📦 l'ancien rapport est archivé (consultable avec « Rapports archivés »)</li></ul></div>`}).join('');
+  modal(`<h2>Import : ${it.length} réserve${it.length>1?'s':''}</h2>${reprise.length?'<p class="hint">Les correspondances se font sur le texte de l\'observation et la localisation. Décoche celles qui ne vont pas : la réserve arrivera alors comme nouvelle.</p>':''}
+    ${blocs}<div class="err" id="rserr"></div>
+    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="rsgo2">Importer</button></div>`);
+  $('#rsgo2').onclick=async()=>{const b=$('#rsgo2'),done=setBusy(b,'Import…');
+    try{const R=rsExecPlan(PL,(g,k,t)=>{const c=document.querySelector(`input[data-g="${g}"][data-${t}="${k}"]`);return !!(c&&c.checked)});
+      const r=await api('importReserves',{items:R.items});
+      for(const [k,ids] of Object.entries(R.lev)){const [d,num]=k.split('|');await api('majReserves',{ids,patch:{statut:'Levée',dateLevee:d,justificatif:'Non reprise au rapport '+(num||'suivant')}})}
+      if(R.arch.length)await api('majReserves',{ids:R.arch,patch:{archive:'oui'}});
+      if(!FBM)await loadAll(true);closeModal();if(UI.rs)UI.rs.vue='syn';render();
+      toast(`${r.ajoutees} réserve${r.ajoutees>1?'s':''} importée${r.ajoutees>1?'s':''}${R.nLev?' · '+R.nLev+' levée'+(R.nLev>1?'s':''):''}${R.arch.length?' · ancien rapport archivé':''} ✓`)}
+    catch(x){done();$('#rserr').textContent=x.message}};
+}
+// Calcule ce qu'il faut écrire : nouvelles réserves (reprises enrichies), réserves à lever, réserves à archiver
+function rsExecPlan(PL,box){const items=[],lev={},arch=[];let nLev=0;
+  PL.forEach((p,gi)=>{
+    const dout=p.paires.filter(x=>!x.sur),ok=new Map();p.paires.forEach(x=>{if(x.sur||box(gi,dout.indexOf(x),'d'))ok.set(x.n,x.o)});
+    const pris=new Set([...ok.values()]);
+    p.N.forEach(n=>{const o=ok.get(n);if(!o)return items.push(n);
+      const y={...n},hist=`Déjà signalée au rapport ${[o.numRapport,o.dateRapport&&rsD(o.dateRapport)].filter(Boolean).join(' du ')}${o.statut==='Levée'?' (levée'+(o.dateLevee?' le '+rsD(o.dateLevee):'')+', réapparue)':''}`;
+      y.historique=[hist,o.historique].filter(Boolean).join(' ; ').slice(0,1500);
+      if(rsOuvert(o)){y.statut=o.statut;if(!y.entreprise)y.entreprise=o.entreprise||'';if(!y.action)y.action=o.action||'';if(o.devisId)y.devisId=o.devisId;if(!y.echeance)y.echeance=o.echeance||'';if(!y.justificatif)y.justificatif=o.justificatif||''}
+      else y.statut='À faire';
+      if(!y.priorite)y.priorite=o.priorite||'';if(!y.commentaire&&o.commentaire)y.commentaire=o.commentaire;items.push(y)});
+    p.absentes.forEach((r,k)=>{if(!pris.has(r)&&box(gi,k,'a')){const key=(p.N[0].dateRapport||today())+'|'+(p.N[0].numRapport||'');(lev[key]=lev[key]||[]).push(r.id);nLev++}});
+    p.O.forEach(r=>arch.push(r.id))});
+  return {items,lev,arch,nLev}}
+async function rsArchiver(k,on){const ids=(D.Reserves||[]).filter(r=>rsKey(r)===k).map(r=>r.id);if(!ids.length)return;
+  const ouv=(D.Reserves||[]).filter(r=>rsKey(r)===k&&rsOuvert(r)).length;
+  if(on&&!confirm(`Archiver ce rapport (${ids.length} réserves${ouv?', dont '+ouv+' non levées':''}) ? Il sort de la synthèse ; rien n'est effacé et tu peux le remettre à tout moment.`))return;
+  try{await api('majReserves',{ids,patch:{archive:on?'oui':''}});if(!FBM)await loadAll(true);render();toast(on?'Rapport archivé 📦':'Rapport remis dans le suivi ♻️')}catch(e){toast(e.message,1)}}
 
 /* ================== CLEFS ================== */
 // Remises de clefs aux salons / sociétés : une ligne par clef (ClefsPrets), regroupées par remise (lot). Inventaire du tableau à clefs (Clefs).
