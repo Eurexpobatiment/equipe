@@ -499,8 +499,8 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .cldrop{border:2px dashed #c3cad8;border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);text-align:center;margin:0 0 12px}
 .cldrop .link{font-size:13px}
 #cldropban{position:fixed;inset:0;z-index:9999;background:rgba(20,33,61,.55);display:flex;align-items:center;justify-content:center;pointer-events:none}
-#cldropban div,#chpdropban div{background:#fff;border:3px dashed var(--navy);border-radius:16px;padding:34px 40px;font-size:20px;font-weight:700;color:var(--navy)}
-#chpdropban{position:fixed;inset:0;z-index:9999;background:rgba(20,33,61,.55);display:flex;align-items:center;justify-content:center;pointer-events:none}
+#cldropban div,#chpdropban div,#rsdropban div{background:#fff;border:3px dashed var(--navy);border-radius:16px;padding:34px 40px;font-size:20px;font-weight:700;color:var(--navy)}
+#chpdropban,#rsdropban{position:fixed;inset:0;z-index:9999;background:rgba(20,33,61,.55);display:flex;align-items:center;justify-content:center;pointer-events:none}
 .chpov .mod{max-width:1080px}
 .clov .mod{max-width:1180px}.cllay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
 .cllay .clcold{margin-top:0;border-top:0;padding-top:0}.cllay .clcold h3{margin-top:0}
@@ -575,7 +575,7 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .rsimpf{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.rsimpf label{display:flex;flex-direction:column;font-size:11px;color:var(--muted);flex:1 1 150px}.rsimpf input{font:inherit;font-size:14px;padding:5px 7px;border:1px solid var(--line);border-radius:7px}
 .rsplan{margin:6px 0 0;padding-left:18px;font-size:14px}.rsplan li{margin:4px 0}.rsdout{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-top:4px;background:#fafbfc}
 .rsdout label.chk{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid #eef0f3;font-size:13px}.rsdout label.chk:first-child{border-top:0}.rsdout small{color:var(--muted)}
-.rsimp{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.rsimp small{display:block;margin-top:4px}
+.rsimp{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.rsimpd{margin:4px 0;font-size:13px}.rsimpd summary{cursor:pointer;color:var(--blue)}.rsimpd ol{max-height:260px;overflow:auto;margin:6px 0;padding-left:4px;list-style:none}.rsimpd li{margin:2px 0}.rsimp small{display:block;margin-top:4px}
 .docwarn{background:#fff6e5;border:1px solid #f1d39a;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 .docsrc{font-size:13px;margin-top:-4px}
 .dvov{padding:2vh 2vw;align-items:stretch}
@@ -4688,10 +4688,10 @@ function vReserves(el){
   const warn=globalThis.RES_ERR?`<div class="docwarn">⚠️ Règles Firebase à mettre à jour pour les réserves (${esc(globalThis.RES_ERR)}).<br>Publie les nouvelles règles : console Firebase › Firestore Database › Règles (collections <b>Reserves</b> et <b>ResDevis</b>).</div>`:'';
   const A=rsActifs(), DV=D.ResDevis||[], E=rsEtat(), nArch=(D.Reserves||[]).filter(r=>r.archive==='oui').length, uniq=k=>[...new Set(A.map(r=>r[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const kpi=(l,n,f,cls,sub,key='s')=>`<button class="kpi rskpi ${cls||''} ${st[key]===f&&f?'on':''}" onclick="UI.rs.${key}=UI.rs.${key}==='${f}'?'':'${f}';UI.rs.vue='tab';render()"><span>${l}</span><b>${n}</b>${sub?`<small>${sub}</small>`:''}</button>`;
-  const head=`${warn}<div class="bar"><h3 style="margin:0">Réserves des rapports de vérification</h3><span class="sp"></span>
-      <button class="btn" onclick="rsImport()">⬆️ Importer un Excel</button><button class="btn" onclick="rsExport()">⬇️ Excel</button><button class="btn" onclick="rsDevisEdit()">📄 + Devis</button><button class="btn pri" onclick="rsEdit()">+ Réserve</button></div>`;
+  const head=`${warn}<div class="bar" id="rsview"><h3 style="margin:0">Réserves des rapports de vérification</h3><span class="sp"></span>
+      <button class="btn" onclick="rsImport()" title="Rapports PDF ou Excel : tu peux aussi les glisser directement sur la page">⬆️ Importer (PDF / Excel)</button><button class="btn" onclick="rsExport()">⬇️ Excel</button><button class="btn" onclick="rsDevisEdit()">📄 + Devis</button><button class="btn pri" onclick="rsEdit()">+ Réserve</button></div>`;
   if(!A.length&&!st.arch){el.innerHTML=head+`<div class="bblock"><p>Aucune réserve pour l'instant.</p>
-      <p class="hint">• <b>Importer un Excel</b> : ton tableau de suivi ou les annexes Excel des rapports SOCOTEC (toutes les feuilles sont lues, les colonnes reconnues d'après leurs titres) ;<br>
+      <p class="hint">• <b>Importer</b> (ou glisse les fichiers sur la page) : ton tableau de suivi, les annexes Excel des rapports SOCOTEC (toutes les feuilles sont lues, les colonnes reconnues d'après leurs titres) ou les rapports PDF ;<br>
       • <b>+ Réserve</b> : saisie à la main, en choisissant le rapport dans la liste du registre e-carnet.</p></div>`;return}
   const L=rsTri(rsFiltre());st.sel.forEach(id=>{if(!A.some(r=>r.id===id))st.sel.delete(id)});
   const rap={};A.forEach(r=>{const k=rsKey(r);(rap[k]=rap[k]||{k,r,L:[]}).L.push(r)});
@@ -4904,11 +4904,14 @@ function rsRG(wb){const o={};wb.SheetNames.filter(n=>/renseign|^rg$/i.test(n)).f
   if(!o.org&&wb.SheetNames.some(n=>/renseign/i.test(n)))o.org='SOCOTEC';return o}
 function rsLireFeuilles(wb){const out=[],RG=rsRG(wb);
   const feuilles=wb.SheetNames.filter(n=>!/synth|renseign|^rg$|factur|tableaux|r[ée]cepteurs|^autres$/i.test(n));
-  feuilles.forEach(sn=>{const ws=wb.Sheets[sn];if(!ws||!ws['!ref'])return;const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}).slice(0,5000);
+  feuilles.forEach(sn=>{const ws=wb.Sheets[sn];if(!ws||!ws['!ref'])return;const t=rsLireTableau(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}).slice(0,5000),sn,RG);if(t)out.push(t)});
+  return out}
+// un tableau (lignes × colonnes) : ligne de titres repérée dans les 25 premières lignes, puis une réserve par ligne
+function rsLireTableau(rows,sn,RG){
     let best=null;for(let i=0;i<Math.min(25,rows.length);i++){const H=rows[i].map(h=>rsNorm(h).toLowerCase().replace(/\s+/g,' '));const map={};
       H.forEach((h,c)=>{if(!h||h.length>80)return;const f=RS_MAP.find(([k,re])=>!(k in map)&&re.test(h));if(f)map[f[0]]=c});
       if('observation' in map&&Object.keys(map).length>=2&&(!best||Object.keys(map).length>Object.keys(best.map).length))best={i,map,H:rows[i]}}
-    if(!best)return;
+    if(!best)return null;
     // titres de rapport sur des lignes seules (ex. « Rapport SOCOTEC SSI n° … du … ») : repris pour les lignes en dessous
     let ctx={};const items=[];
     rows.slice(best.i+1).forEach(R=>{const g=k=>k in best.map?R[best.map[k]]:null;const obs=rsNorm(g('observation'));
@@ -4922,8 +4925,84 @@ function rsLireFeuilles(wb){const out=[],RG=rsRG(wb);
         typeRapport:/equans|desautel|ortino|tk elev|dalkia|ceyo|technivap|2h energy|systherm|gensun|hesion|portafeu/i.test(rsNorm(g('organisme'))||sn)?'Technicien compétent':''});
       if(items[items.length-1].statut==='Levée'&&!lev)items[items.length-1].dateLevee=''});
     if(items.length){items.forEach(x=>{if(x.organisme===sn&&RG.org)x.organisme=RG.org;if(!x.numRapport&&RG.num)x.numRapport=RG.num;if(!x.dateRapport&&RG.date)x.dateRapport=RG.date;if(x.domaine===ctx.titre)x.domaine=x.domaine});
-      out.push({sn,map:best.map,H:best.H,items,org:items.every(x=>x.organisme===items[0].organisme)?items[0].organisme:'',dom:items.every(x=>x.domaine===items[0].domaine)?items[0].domaine:'',num:RG.num||'',date:RG.date||''})}});
-  return out}
+      return {sn,map:best.map,H:best.H,items,org:items.every(x=>x.organisme===items[0].organisme)?items[0].organisme:'',dom:items.every(x=>x.domaine===items[0].domaine)?items[0].domaine:'',num:RG.num||'',date:RG.date||''}}
+  return null}
+/* Lecture d'un rapport PDF (texte, pas scanné) : on reconstitue le tableau des observations d'après la position des textes,
+   sinon la liste numérotée des observations ; organisme, n°, date et famille devinés dans le texte du rapport */
+const RS_FAM_RE=[['SSI / Désenfumage',/d[ée]senfum/gi],['SSI',/\bSSI\b|syst[èe]me de s[ée]curit[ée] incendie/gi],['Sprinkler',/sprinkl|extinction automatique/gi],['RIA',/\bRIA\b|robinets? d.incendie arm/gi],
+  ['Électricité',/installations? [ée]lectriques?|\bQ18\b|\bERT\b/gi],['Ascenseurs',/ascenseur/gi],['Escaliers mécaniques',/escaliers? m[ée]caniques?|trottoirs? roulants?/gi],['Portes et portails',/portes? automatiques?|portails?|rideaux? m[ée]talliques?|portes? (de )?passage/gi],
+  ['Gaz fluorés',/fluor[ée]s?|frigorig[èe]ne/gi],['Gaz',/installations? (de )?gaz|\bgaz\b/gi],['Climatisation',/climatis/gi],['Cuisines',/cuisines?|appareils? de cuisson|mat[ée]riels? chauds?/gi],['Chaufferie',/chaufferie|chaudi[èe]re/gi],
+  ['Équipements sous pression',/sous pression|\bESP\b|\bDESP\b/gi],['Rideaux irrigués',/irrigu/gi],['Extincteurs',/extincteurs? (portatifs?|mobiles?)/gi],['Poteaux incendie',/poteaux? (d.)?incendie|hydrant/gi],
+  ['Groupe électrogène',/[ée]lectrog[èe]ne/gi],['Photovoltaïque',/photovolta/gi],['Sono de sécurité',/sonorisation de s[ée]curit/gi]];
+const RS_ORG_PDF=['SOCOTEC','BUREAU VERITAS','APAVE','DEKRA','QUALICONSULT','EQUANS','DESAUTEL','ORTINO','SYSTHERM','2H ENERGY','TK ELEVATOR','TECHNIVAP','CEYO','PORTAFEU','GENSUN','DALKIA','HESION','SDMIS'];
+async function rsPdfLignes(f){
+  if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('Lecture PDF indisponible (pas de connexion ?)'));document.head.appendChild(s)});
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'}
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,L=[];
+  for(let p=1;p<=Math.min(pdf.numPages,150);p++){const tc=await (await pdf.getPage(p)).getTextContent(),Y=[];
+    tc.items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=it.transform[5],x=it.transform[4],h=Math.abs(it.transform[3])||8;let row=Y.find(r=>Math.abs(r.y-y)<Math.max(r.h,h)*0.5);if(!row){row={p,y,h,it:[]};Y.push(row)}row.it.push({x,w:it.width||0,s:it.str})});
+    Y.sort((a,b)=>b.y-a.y).forEach(r=>{r.it.sort((a,b)=>a.x-b.x);
+      // cellules = morceaux de texte séparés par un vrai blanc
+      const C=[];r.it.forEach(t=>{const c=C[C.length-1];if(c&&t.x-c.e<=r.h*1.2){c.s+=(t.x-c.e>r.h*0.15?' ':'')+t.s;c.e=t.x+t.w}else C.push({x:t.x,e:t.x+t.w,s:t.s})});
+      C.forEach(c=>c.s=c.s.replace(/\s+/g,' ').trim());r.c=C.filter(c=>c.s);r.t=r.c.map(c=>c.s).join(' ');if(r.t)L.push(r)})}
+  if(!L.length)throw new Error(`« ${f.name} » ne contient pas de texte (PDF scanné) : importe plutôt l'annexe Excel du rapport`);
+  // en-têtes et pieds de page répétés sur plusieurs pages : ignorés
+  const np=new Set(L.map(r=>r.p)).size,cpt={};L.forEach(r=>{const k=r.t.replace(/\d+/g,'#');(cpt[k]=cpt[k]||new Set()).add(r.p)});
+  L.forEach(r=>{r.rep=np>=3&&cpt[r.t.replace(/\d+/g,'#')].size>=Math.max(3,np*0.5)});
+  return L}
+function rsPdfMeta(L){const T=L.map(r=>r.t).join('\n'),T1=L.filter(r=>r.p<=3).map(r=>r.t).join('\n');
+  const cnt=re=>(T1.match(re)||[]).length;
+  let org='',no=0;RS_ORG_PDF.forEach(o=>{const n=(T.match(new RegExp(o.replace(/ /g,'\\s*'),'gi'))||[]).length;if(n>no){no=n;org=o==='DESAUTEL'?'DESAUTEL LYON EST':o}});
+  let dom='',nd=0;RS_FAM_RE.forEach(([f,re])=>{const n=cnt(re);if(n>nd){nd=n;dom=f}});
+  const mn=T.match(/\b[A-Z0-9]{3,6}\/[A-Z]{1,4}\/\d{2}\/\d{3,6}\b|\bN\d{2}P0\/\d{2}\/\d{3,6}\b/)||T.match(/rapport\s*(?:n°|no|num[ée]ro)\s*:?\s*([A-Z0-9][\w\/\-.]{3,})/i);
+  const md=T.match(/(?:date|r[ée]alis[ée]e?|effectu[ée]e?)[^\n]{0,40}?(?:intervention|visite|v[ée]rification|contr[ôo]le)[^\n\d]{0,20}(\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})/i)||T1.match(/(\d{1,2}[\/.]\d{1,2}[\/.]\d{4})/);
+  return {org,dom,num:mn?(mn[1]||mn[0]):'',date:md?rsIso(md[1]):''}}
+// tableau : ligne de titres (Observation / Réserve / Anomalie + au moins une autre colonne reconnue), colonnes d'après la position des titres
+function rsPdfTableau(L){
+  const essai=C=>{const map={};C.forEach((c,k)=>{const h=c.s.toLowerCase();if(h.length>60)return;const f=RS_MAP.find(([kk,re])=>!(kk in map)&&re.test(h));if(f)map[f[0]]=k});return 'observation' in map&&Object.keys(map).length>=2?map:null};
+  let hi=-1,HC=null,map=null;
+  for(let i=0;i<L.length&&hi<0;i++){if(L[i].c.length<2)continue;
+    let m=essai(L[i].c);if(m){hi=i;HC=L[i].c;map=m;break}
+    // titres sur deux lignes (« N° de » / « réserve »)
+    const n=L[i+1];if(n&&n.p===L[i].p&&L[i].y-n.y<L[i].h*1.8){const C=L[i].c.map((c,k)=>{const fin=k+1<L[i].c.length?L[i].c[k+1].x:1e9;return {x:c.x,e:c.e,s:c.s+' '+n.c.filter(d=>d.x>=c.x-12&&d.x<fin-12).map(d=>d.s).join(' ')}});
+      m=essai(C);if(m){hi=i+1;HC=C;map=m}}}
+  if(hi<0)return null;
+  const B=HC.map((c,k)=>k?(HC[k-1].e+c.x)/2:-1e9),col=x=>{let k=0;while(k+1<B.length&&x>=B[k+1]-4)k++;return k};
+  const hT=HC.map(c=>c.s).join(' ').toLowerCase(),refC=map.ref,rows=[HC.map(c=>c.s)];
+  const T=[];for(const r of L.slice(hi+1)){
+    if(r.rep||r.t.toLowerCase()===hT||essai(r.c))continue;
+    if(/^(conclusion|signature|fin du rapport|annexes?\b|l.inspecteur|le v[ée]rificateur)/i.test(r.t))break;T.push(r)}
+  // interligne courant : un écart nettement plus grand sépare deux lignes du tableau
+  const E=[];T.forEach((r,i)=>{const q=T[i-1];if(q&&q.p===r.p&&q.y-r.y<q.h*3)E.push(q.y-r.y)});E.sort((a,b)=>a-b);const med=E[Math.floor(E.length/2)]||12;
+  let cur=null,aRef=false,vides=0;
+  T.forEach((r,i)=>{if(vides>4)return;const q=T[i-1];
+    const cells=HC.map(()=>'');r.c.forEach(c=>{const k=col(c.x);cells[k]=(cells[k]?cells[k]+' ':'')+c.s});
+    const saut=!q||q.p!==r.p||q.y-r.y>med*1.3,ref=refC!=null&&!!cells[refC]&&cells[refC].length<=20;
+    // nouvelle ligne : écart vertical, ou 2e n° de réserve dans le même bloc (n° centré ou en bas de cellule : rattaché au bloc)
+    if(!cur||saut||(ref&&aRef)){cur=HC.map(()=>'');rows.push(cur);aRef=false}
+    cells.forEach((v,k)=>{if(v)cur[k]=cur[k]?cur[k]+' '+v:v});if(ref)aRef=true;
+    if(saut&&!cells[map.observation])vides++;else if(cells[map.observation])vides=0});
+  return rows.length>1?rows:null}
+// liste : « 1 - … », « 2.3 : … », « Observation n° 4 : … » ; de préférence après un titre « observations / anomalies / réserves »
+function rsPdfListe(L){
+  const dep=L.findIndex(r=>/(liste|r[ée]capitulati|synth[èe]se|relev[ée]|d[ée]tail).{0,40}(observations|anomalies|r[ée]serves|non.?conformit)/i.test(r.t)&&r.t.length<120);
+  const re=/^(?:(?:obs(?:ervation)?|r[ée]serve|anomalie|point)\s*(?:n°|no)?\s*)?(\d{1,3}(?:[.\-]\d{1,3}){0,3}|[A-Z]\d{1,3})\s*[-–:).]\s+(.{12,})/i;
+  const rows=[['N°','Observation']];let cur=null,prev=null;
+  for(const r of L.slice(dep<0?0:dep+1)){if(r.rep)continue;
+    if(/^(conclusion|signature|fin du rapport|l.inspecteur|le v[ée]rificateur)/i.test(r.t)&&rows.length>1)break;
+    const m=r.t.match(re);
+    if(m&&!/^\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}/.test(r.t)){cur=[m[1],m[2]];rows.push(cur)}
+    else if(cur&&prev&&prev.p===r.p&&prev.y-r.y<Math.max(prev.h,r.h)*1.6&&r.t.length>3)cur[1]+=' '+r.t;
+    else cur=null;prev=r}
+  return rows.length>1?rows:null}
+async function rsLirePdf(f){const L=await rsPdfLignes(f),M=rsPdfMeta(L),sn=f.name.replace(/\.pdf$/i,'');
+  const rows=rsPdfTableau(L)||rsPdfListe(L);if(!rows)return [];
+  const t=rsLireTableau(rows,sn,{org:M.org,num:M.num,date:M.date});if(!t)return [];
+  t.items.forEach(x=>{if(x.organisme===sn)x.organisme=M.org||''});t.org=M.org||t.org;if(t.org===sn)t.org='';
+  if(!t.dom)t.dom=M.dom;t.pdf=1;return [t]}
+async function rsLireFichier(f){
+  if(/\.pdf$/i.test(f.name))return rsLirePdf(f);
+  await loadXLSX();return rsLireFeuilles(XLSX.read(await f.arrayBuffer(),{cellDates:true}))}
 /* Reprise d'une année sur l'autre : le nouveau rapport est comparé à l'ancien (même organisme et même famille) */
 const RS_STOP=new Set('les des une pour dans sur avec par est sont pas aux the and que qui non plus etre être cette ces son ses leur leurs ete été doit tout tous mettre remedier remédier faire realiser réaliser'.split(' '));
 const rsTok=t=>new Set(String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*:\s*/,'').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>2&&!RS_STOP.has(w)));
@@ -4940,30 +5019,53 @@ function rsPlanReprise(items){
     P.sort((a,b)=>b.s-a.s);const ui=new Set(),uj=new Set(),paires=[];
     P.forEach(p=>{if(ui.has(p.i)||uj.has(p.j))return;ui.add(p.i);uj.add(p.j);paires.push({n:N[p.i],o:O[p.j],s:p.s,sur:p.s>=0.8})});
     return {g,N,O,paires,absentes:O.filter((r,j)=>!uj.has(j)&&rsOuvert(r)),nouv:N.filter((x,i)=>!ui.has(i))}})}
-function rsImport(){
+const RS_ACC='.xlsx,.xlsm,.xls,.ods,.csv,.pdf';
+function rsImport(files){
   modal(`<h2>Importer des réserves</h2>
-    <p class="hint">Ton tableau de suivi ou l'annexe Excel d'un rapport (SOCOTEC « …_ANX001 », DESAUTEL…). Les colonnes sont reconnues d'après leurs titres ; vérifie l'organisme et la famille de chaque feuille.
+    <div class="cldrop bmdrop" id="rsdrop" onclick="if(event.target.tagName!=='BUTTON')$('#rsfile').click()">
+      <b>📥 Glisse ici les rapports</b> : PDF ou Excel, plusieurs à la fois <button class="link" type="button" onclick="$('#rsfile').click()">ou choisis les fichiers</button>
+      <small class="hint">Annexe Excel SOCOTEC « …_ANX001 », ton tableau de suivi, rapport PDF (EQUANS, DESAUTEL, SOCOTEC…)</small></div>
+    <input type="file" id="rsfile" hidden multiple accept="${RS_ACC}" onchange="if(this.files.length)rsImpFichiers([...this.files]);this.value=''">
+    <p class="hint">Les colonnes sont reconnues d'après leurs titres ; pour un PDF, l'appli lit le tableau ou la liste numérotée des observations : vérifie l'organisme, la famille et les réserves lues.
     Si un rapport plus ancien du même organisme et de la même famille est déjà dans l'appli, ses réserves sont reprises : rien n'est enregistré avant ta validation.</p>
-    <input type="file" id="rsfile" accept=".xlsx,.xlsm,.xls,.ods,.csv"><div id="rsprev"></div><div class="err" id="rserr"></div>
+    <div id="rsprev"></div><div class="err" id="rserr"></div>
     <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="rsgo" disabled>Continuer</button></div>`);
-  rsDl();
-  $('#rsfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#rserr').textContent='';$('#rsprev').innerHTML='<p class="hint">Lecture…</p>';
-    try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});const S=rsLireFeuilles(wb);
-      if(!S.length){$('#rsprev').innerHTML='';$('#rserr').textContent="Aucune feuille avec une colonne « Observation » / « Réserve » / « Anomalie » n'a été trouvée.";return}
-      const lib=Object.fromEntries(FORMS.Reserves.map(f=>[f.k,f.l.replace(/ \(.*/,'')]));
-      const un=(s,k)=>s.items.every(x=>x[k]===s.items[0][k])?s.items[0][k]:'';
-      $('#rsprev').innerHTML=S.map((s,i)=>`<div class="rsimp"><label class="chk"><input type="checkbox" data-i="${i}" checked> <b>${esc(s.sn)}</b> · ${s.items.length} réserve${s.items.length>1?'s':''}</label>
-        <div class="rsimpf"><label>Organisme<input data-k="org" data-i="${i}" list="dl-rsorg" value="${esc(s.org)}" placeholder="selon la colonne"></label><label>Famille<input data-k="dom" data-i="${i}" list="dl-rsdom" value="${esc(s.dom)}" placeholder="selon la colonne"></label>
-        <label>N° de rapport<input data-k="num" data-i="${i}" value="${esc(s.num||un(s,'numRapport'))}"></label><label>Date<input type="date" data-k="date" data-i="${i}" value="${esc(s.date||un(s,'dateRapport'))}"></label></div>
-        <small class="hint">Colonnes reconnues : ${Object.entries(s.map).map(([k,c])=>`${esc(lib[k]||k)} ← « ${esc(rsNorm(s.H[c]))} »`).join(' · ')}</small></div>`).join('');
-      const b=$('#rsgo');b.disabled=false;b.onclick=()=>{
-        const it=[];$('#rsprev').querySelectorAll('input[type=checkbox][data-i]:checked').forEach(c=>{const i=+c.dataset.i,v=k=>{const x=$('#rsprev').querySelector(`input[data-k="${k}"][data-i="${i}"]`);return x?x.value.trim():''};
-          S[i].items.forEach(x=>{const y={...x};if(v('org'))y.organisme=v('org');if(v('dom'))y.domaine=v('dom');if(v('num'))y.numRapport=v('num');if(v('date'))y.dateRapport=v('date');it.push(y)})});
-        if(!it.length)return $('#rserr').textContent='Coche au moins une feuille.';
-        if(it.some(x=>!x.domaine||!x.organisme))return $('#rserr').textContent='Renseigne l\'organisme et la famille de chaque feuille.';
-        rsImportPlan(it)}}
-    catch(x){$('#rsprev').innerHTML='';$('#rserr').textContent=x.message}};
+  rsDl();RSI.S=[];if(files&&files.length)rsImpFichiers(files);
 }
+const RSI={S:[]};
+async function rsImpFichiers(files){
+  const ok=files.filter(f=>new RegExp('\\.('+RS_ACC.replace(/[.]/g,'').replace(/,/g,'|')+')$','i').test(f.name)),ko=files.filter(f=>!ok.includes(f));
+  const err=[];ko.forEach(f=>err.push(`« ${f.name} » : format non lu (PDF ou Excel)`));
+  const z=$('#rsdrop');let p=z&&z.querySelector('.bmprog');if(z&&!p){p=document.createElement('div');p.className='bmprog';z.appendChild(p)}
+  for(const [i,f] of ok.entries()){if(p)p.innerHTML=`⏳ Lecture de « ${esc(f.name)} »${ok.length>1?` (${i+1}/${ok.length})`:''}…`;
+    try{const S=await rsLireFichier(f);if(!S.length){err.push(`« ${f.name} » : aucune réserve trouvée${/\.pdf$/i.test(f.name)?' (ni tableau ni liste numérotée d\'observations) : importe plutôt l\'annexe Excel du rapport':' (pas de colonne « Observation » / « Réserve » / « Anomalie »)'}`);continue}
+      S.forEach(s=>{s.fic=f.name;RSI.S.push(s)})}
+    catch(x){err.push(`« ${f.name} » : ${x.message}`)}}
+  if(p)p.remove();if(!$('#rsprev'))return;$('#rserr').innerHTML=err.map(esc).join('<br>');rsImpApercu()}
+function rsImpApercu(){const S=RSI.S;
+  const lib=Object.fromEntries(FORMS.Reserves.map(f=>[f.k,f.l.replace(/ \(.*/,'')]));
+  const un=(s,k)=>s.items.every(x=>x[k]===s.items[0][k])?s.items[0][k]:'';
+  $('#rsprev').innerHTML=S.map((s,i)=>`<div class="rsimp"><label class="chk"><input type="checkbox" data-i="${i}" checked> <b>${s.pdf?'📕':'📗'} ${esc(s.sn===s.fic.replace(/\.\w+$/,'')?s.fic:s.fic+' › '+s.sn)}</b> · ${s.items.length} réserve${s.items.length>1?'s':''}</label>
+    <div class="rsimpf"><label>Organisme<input data-k="org" data-i="${i}" list="dl-rsorg" value="${esc(s.org)}" placeholder="${s.pdf?'à renseigner':'selon la colonne'}"></label><label>Famille<input data-k="dom" data-i="${i}" list="dl-rsdom" value="${esc(s.dom)}" placeholder="${s.pdf?'à renseigner':'selon la colonne'}"></label>
+    <label>N° de rapport<input data-k="num" data-i="${i}" value="${esc(s.num||un(s,'numRapport'))}"></label><label>Date<input type="date" data-k="date" data-i="${i}" value="${esc(s.date||un(s,'dateRapport'))}"></label></div>
+    <details class="rsimpd"${s.pdf?' open':''}><summary>Voir les réserves lues${s.pdf?' (décoche celles qui n\'en sont pas)':''}</summary><ol>${s.items.map((x,j)=>`<li><label class="chk"><input type="checkbox" data-s="${i}" data-j="${j}" checked><span>${x.ref?`<b>${esc(x.ref)}</b> `:''}${esc(String(x.observation).slice(0,220))}${x.localisation?` <i>(${esc(x.localisation.slice(0,60))})</i>`:''}</span></label></li>`).join('')}</ol></details>
+    <small class="hint">Colonnes reconnues : ${Object.entries(s.map).map(([k,c])=>`${esc(lib[k]||k)} ← « ${esc(rsNorm(s.H[c]))} »`).join(' · ')}</small></div>`).join('');
+  const b=$('#rsgo');b.disabled=!S.length;b.onclick=()=>{
+    const it=[];$('#rsprev').querySelectorAll('input[type=checkbox][data-i]:checked').forEach(c=>{const i=+c.dataset.i,v=k=>{const x=$('#rsprev').querySelector(`input[data-k="${k}"][data-i="${i}"]`);return x?x.value.trim():''};
+      S[i].items.forEach((x,j)=>{const cj=$('#rsprev').querySelector(`input[data-s="${i}"][data-j="${j}"]`);if(cj&&!cj.checked)return;
+        const y={...x};if(v('org'))y.organisme=v('org');if(v('dom'))y.domaine=v('dom');if(v('num'))y.numRapport=v('num');if(v('date'))y.dateRapport=v('date');it.push(y)})});
+    if(!it.length)return $('#rserr').textContent='Coche au moins un fichier (et une réserve).';
+    if(it.some(x=>!x.domaine||!x.organisme))return $('#rserr').textContent='Renseigne l\'organisme et la famille de chaque fichier.';
+    rsImportPlan(it)}}
+// glisser-déposer : dans la fenêtre d'import (n'importe où dans la page) ou directement sur l'onglet Réserves
+(()=>{let n=0;const zone=()=>$('#rsdrop')||($('#rsview')&&!$('.ov')),isF=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].some(t=>t==='Files'||t==='application/x-moz-file');
+  const ban=on=>{const z=$('#rsdrop');if(z)z.classList.toggle('on',!!on);let b=$('#rsdropban');if(on&&!z&&!b){b=document.createElement('div');b.id='rsdropban';b.innerHTML='<div>📥 Dépose les rapports (PDF ou Excel) pour importer leurs réserves</div>';document.body.appendChild(b)}if((!on||z)&&b)b.remove()};
+  window.addEventListener('dragenter',e=>{if(!isF(e))return;n++;if(zone())ban(1)});
+  window.addEventListener('dragleave',e=>{if(!isF(e))return;if(--n<=0){n=0;ban(0)}});
+  window.addEventListener('dragover',e=>{if(!isF(e)||!zone())return;e.preventDefault();e.dataTransfer.dropEffect='copy'});
+  window.addEventListener('drop',e=>{const z=zone();n=0;ban(0);if(!z||!(e.dataTransfer&&e.dataTransfer.files.length))return;e.preventDefault();const F=[...e.dataTransfer.files];
+    if($('#rsdrop'))rsImpFichiers(F);else rsImport(F)});
+})();
 function rsImportPlan(it){
   const PL=rsPlanReprise(it),reprise=PL.filter(p=>p.O.length);
   const okey=o=>[o.numRapport,o.dateRapport&&rsD(o.dateRapport)].filter(Boolean).join(' du ');
@@ -5305,7 +5407,7 @@ function clLotForm(lot,L,h){
   const ban=on=>{let b=$('#cldropban');if(on&&!b){b=document.createElement('div');b.id='cldropban';b.innerHTML='<div>📥 Dépose le formulaire Excel de demande de clefs</div>';document.body.appendChild(b)}if(!on&&b)b.remove()};
   window.addEventListener('dragenter',e=>{if(!isF(e))return;n++;if(zone())ban(1)});
   window.addEventListener('dragleave',e=>{if(!isF(e))return;if(--n<=0){n=0;ban(0)}});
-  window.addEventListener('dragover',e=>{if(!isF(e))return;e.preventDefault();e.dataTransfer.dropEffect=zone()||$('#chpf')||$('#bmdrop')?'copy':'none'});
+  window.addEventListener('dragover',e=>{if(!isF(e))return;e.preventDefault();e.dataTransfer.dropEffect=zone()||$('#chpf')||$('#bmdrop')||$('#rsdrop')||$('#rsview')?'copy':'none'});
   window.addEventListener('drop',e=>{if(!isF(e)&&!(e.dataTransfer&&e.dataTransfer.files.length))return;e.preventDefault();n=0;ban(0); // jamais d'ouverture du fichier par le navigateur
     const f=e.dataTransfer.files[0];if(!f||!zone())return;if(!/\.(xlsx|xlsm|xls|csv)$/i.test(f.name))return toast('Dépose un fichier Excel (.xlsx)',1);
     clXFile(f)});
