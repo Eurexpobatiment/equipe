@@ -1383,8 +1383,11 @@ function render(){
   if(FBM&&me&&!AL.etat){AL.etat='charge';alDemarrer()}
   const el=$('#view');
   if(APPS[tab])return vApp(tab,el);
+  // garde la position de défilement des tableaux à défilement interne (ex. Réserves) quand la vue se redessine
+  const keep=render.tab===tab?[...el.querySelectorAll('.tblwrap')].map((w,i)=>[w.className,i,w.scrollTop,w.scrollLeft]).filter(k=>k[2]||k[3]):[];render.tab=tab;
   el.hidden=false;document.querySelectorAll('.appWrap').forEach(x=>x.hidden=true);document.body.style.overflow='';
   ({Dash:vDash,Memo:vMemo,Taches:vTaches,Nacelle:vNacelle,Regie:vRegie,Surete:vSurete,Equipe:vEquipe,Budget:vBudget,Projets:vProjets,Bench:vBench,Conformite:vConformite,Travaux:vTravauxHub,Planning:vPlanning,Demandes:vTravaux,Clefs:vClefs,Docs:vDocs})[tab](el);
+  if(keep.length){const W=[...el.querySelectorAll('.tblwrap')];keep.forEach(([c,i,t,l])=>{const w=W[i];if(w&&w.className===c){w.scrollTop=t;w.scrollLeft=l}})}
   hallsDatalist(); budgetDatalists(); memoObserve();
   if(!FBM&&(!me||!people().includes(me))&&!$('.ov')) pickUser();
 }
