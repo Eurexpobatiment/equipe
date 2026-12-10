@@ -45,9 +45,9 @@ export const SCHEMA = {
   Reserves:     ['id', 'domaine', 'organisme', 'typeRapport', 'dateRapport', 'numRapport', 'ref', 'observation', 'localisation', 'priorite',
                  'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'devisId', 'creePar', 'creeLe', 'majLe', 'majPar'],
   // Devis de levée de réserves : un devis peut couvrir plusieurs réserves (Reserves.devisId) · fichier dans Storage reserves/{id}/{fichier}
-  ResDevis:     ['id', 'numero', 'entreprise', 'date', 'montant', 'bdc', 'statut', 'objet', 'note', 'fichier', 'fichierNom', 'creePar', 'creeLe', 'majLe', 'majPar']
+  ResDevis:     ['id', 'numero', 'entreprise', 'date', 'validite', 'montant', 'tva', 'ttc', 'bdc', 'statut', 'objet', 'rapport', 'lignes', 'note', 'fichier', 'fichierNom', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
-export const RES_STATUTS = ['À traiter', 'En cours', 'Levée', 'Sans suite'];
+export const RES_STATUTS = ['À faire', 'Devis / demande en attente', 'En cours', 'À arbitrer', 'Levée', 'Sans action', 'Sans suite'];
 export const DESP_OPS = ['Mise en service', 'Vérification initiale', 'Inspection périodique', 'Requalification périodique', 'REX USNEF',
   'Attestation avant contrôle', 'Plan d\'inspection', 'Réparation / intervention', 'Autre'];
 export const DESP_STATUTS = ['Suivi CTP', 'À compléter', 'Hors suivi'];
@@ -408,7 +408,8 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
     case 'Reserves':
       if (!o.observation) throw new Error('Observation obligatoire');
       ['dateRapport', 'echeance', 'dateLevee'].forEach(k => { if (o[k] && !RE_DATE.test(o[k])) throw new Error('Date invalide : ' + k); });
-      if (RES_STATUTS.indexOf(o.statut) < 0) o.statut = o.dateLevee ? 'Levée' : 'À traiter';
+      if (o.statut === 'À traiter') o.statut = 'À faire';
+      if (RES_STATUTS.indexOf(o.statut) < 0) o.statut = o.dateLevee ? 'Levée' : 'À faire';
       if (!cur) { o.creePar = user; o.creeLe = now; }
       o.majLe = now; o.majPar = user;
       break;
@@ -417,6 +418,7 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
       if (o.date && !RE_DATE.test(o.date)) throw new Error('Date invalide');
       if (o.montant !== '' && o.montant !== undefined) { const n = Number(String(o.montant).replace(/\s/g, '').replace(',', '.').replace(/€/g, ''));
         if (!isFinite(n)) throw new Error('Montant invalide'); o.montant = String(Math.round(n * 100) / 100); }
+      ['tva', 'ttc'].forEach(k => { if (o[k] !== '' && o[k] !== undefined) { const n = Number(String(o[k]).replace(/\s/g, '').replace(',', '.').replace(/€/g, '')); o[k] = isFinite(n) ? String(Math.round(n * 100) / 100) : ''; } });
       if (!o.statut) o.statut = 'À valider';
       if (!cur) { o.creePar = user; o.creeLe = now; }
       o.majLe = now; o.majPar = user;

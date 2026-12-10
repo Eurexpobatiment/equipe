@@ -19,7 +19,7 @@ async function acJeton() {
   if (!acInst) return '';
   try { const r = await Promise.race([AC.getToken(acInst, false), new Promise(ok => setTimeout(() => ok(null), 4000))]); return (r && r.token) || ''; } catch (e) { return ''; }
 }
-import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=24';
+import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=25';
 
 let app, auth, db, st, CFG;
 let me = '', meEmail = '', meAcc = null;
@@ -463,6 +463,13 @@ async function importReserves(items) {
   journal('ajout', 'Reserves', '', R.length + ' réserves importées' + (DV.length ? ', ' + DV.length + ' devis' : ''));
   return { ajoutees: R.length, ignorees: items.length - R.length, devis: DV.length };
 }
+// Plusieurs réserves supprimées d'un coup (remplacement d'un import)
+async function supprReserves(ids) {
+  const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
+  for (let i = 0; i < L.length; i += 400) { const b = F.writeBatch(db); L.slice(i, i + 400).forEach(r => b.delete(ref('Reserves', r.id))); await wrap(b.commit()); }
+  journal('suppression', 'Reserves', '', L.length + ' réserves supprimées');
+  return L.length;
+}
 // Plusieurs réserves modifiées d'un coup (statut, priorité, devis lié…) : une seule écriture
 async function majReserves(ids, patch) {
   const L = (D_.Reserves || []).filter(r => ids.indexOf(r.id) >= 0);
@@ -570,6 +577,7 @@ export async function api(action, p = {}) {
     case 'ajoutDesp': return ajoutDesp(p.items);
     case 'importReserves': return importReserves(p.items);
     case 'majReserves': return majReserves(p.ids, p.patch);
+    case 'supprReserves': return supprReserves(p.ids);
     case 'saveDespOps': return saveDespOps(p.ops, p.equips);
     case 'importBudget': return importBudget(p.data);
     case 'importClefs': return importClefs(p.data);
