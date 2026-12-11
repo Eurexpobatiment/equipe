@@ -5444,13 +5444,40 @@ tr{break-inside:avoid}td.nw{white-space:nowrap}ul{margin:4px 0 0;padding-left:16
   if(im.length){let n=im.length;im.forEach(i=>i.onload=i.onerror=()=>{if(--n<=0)go()});setTimeout(go,2500)}else go();
 }
 async function rgExport(){
-  try{await loadXLSX();const wb=XLSX.utils.book_new(),dF=s=>s?parseD(s):'',L=rgFiltre();
-    const rows=L.map(x=>({'Date':dF(x.date),'Arrivée':x.arrivee,'Départ':x.depart,'Entreprise':x.entreprise,'Intervenant(s)':x.intervenant,'Téléphone':x.telephone,'Personnes':+x.nbPers||'',
-      'Motif':rgMot(x),'Famille':x.famille,'Objet':x.objet,'Localisation':x.localisation,'Nb de réserves':rgIds(x).length,'Réserves concernées':rgRes(x).map(o=>o.t).join('\n'),'Résultat':x.resultat,'Observations':x.observations,
-      'Accueilli par':x.accueilPar,'Signé':x.signature?'Oui':'Non','Signataire':x.signataire,'Signé le':x.signeLe?x.signeLe.replace('T',' ').slice(0,16):'','Saisi par':x.creePar}));
-    const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});
-    ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:k==='Réserves concernées'?70:Math.min(40,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').split('\n')[0].length+1)))}));
-    XLSX.utils.book_append_sheet(wb,ws,'Registre');XLSX.writeFile(wb,`Registre de securite Eurexpo - ${today()}.xlsx`)}catch(e){toast(e.message,1)}
+  // Excel mis en forme (même trame que les exports du Suivi projets) : en-tête avec logo, tableau zébré, motifs et résultats en couleur, signatures en image
+  try{const X=await pjXl(),{wb,F,A,fill,tint,dt}=X,L=rgFiltre().slice().reverse(),st=UI.reg||{};
+    const TEAL='#004B46',MC={'Levée de réserves':'#1F6B5A','Visite réglementaire / contrôle':'#2A4F8F','Maintenance / entretien':'#6A3D91','Autre intervention':'#4B5563'};
+    const RC=r=>/levées$|effectué$|terminée$|^Terminé$/.test(r||'')?'#1D6B40':/partielle|observations|poursuivre/.test(r||'')?'#9A5A00':'#4B5563';
+    const dd=L.map(x=>x.date).sort(),per=L.length?(dd[0]===dd[dd.length-1]?rsD(dd[0]):'du '+rsD(dd[0])+' au '+rsD(dd[dd.length-1])):'';
+    const filt=[st.mot&&'motif : '+st.mot,st.fam&&'famille : '+st.fam,st.ent&&'entreprise : '+st.ent,st.sig==='non'&&'non signés',st.sig==='oui'&&'signés',st.q&&'recherche « '+st.q+' »'].filter(Boolean).join(' · ');
+    const cols=[['Date',11],['Horaires',12],['Motif',17],['Famille',16],['Entreprise / organisme',22],['Intervenant(s)',20],['Objet',30],['Localisation',16],['Réserves concernées',48],['Résultat',18],['Observations',28],['Accueilli par',14],['Signature',22],['Signataire · signé le',20]];
+    const ws=X.sheet('Registre','Registre de sécurité · passages des entreprises',`Eurexpo Lyon · Service Bâtiment · ${L.length} passage${L.length>1?'s':''}${per?' · '+per:''}${filt?' · '+filt:''} · édité le ${rsD(today())} par ${me||''}`,cols.map(c=>c[1]),{land:1,freeze:5});
+    const r0=5,thin={style:'hair',color:{argb:'FFD0D5DD'}};
+    cols.forEach(([h],i)=>{const c=ws.getCell(r0,i+1);c.value=h;c.font={name:F,size:10,bold:true,color:{argb:'FFFFFFFF'}};c.fill=fill(TEAL);c.alignment={vertical:'middle',horizontal:i===0||i===1||i===12?'center':'left',wrapText:true,indent:i===0||i===1||i===12?0:1}});
+    ws.getRow(r0).height=26;
+    const lignes=(t,w)=>String(t||'').split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/(w*1.15))),0);
+    for(let j=0;j<L.length;j++){const x=L[j],r=r0+1+j,R=rgRes(x),z=j%2?'#F4F6F9':'#FFFFFF',mot=rgMot(x);
+      const v=[dt(x.date),rgH(x),mot,x.famille,x.entreprise,[x.intervenant,x.telephone,+x.nbPers>1?x.nbPers+' pers.':''].filter(Boolean).join('\n'),x.objet,x.localisation,
+        R.map(o=>'• '+o.t).join('\n'),x.resultat,x.observations,x.accueilPar,x.signature?'':'Non signé',x.signature?[x.signataire,x.signeLe&&fDT(x.signeLe)].filter(Boolean).join('\n'):''];
+      v.forEach((val,i)=>{const c=ws.getCell(r,i+1);c.value=val===''||val==null?null:val;
+        const pc=i===2?MC[mot]:i===9&&x.resultat?RC(x.resultat):i===12&&!x.signature?'#B42318':null;
+        c.font={name:F,size:10,bold:i===4||!!pc,color:{argb:A(pc||'#1F2937')}};c.fill=fill(pc?tint(pc,.86):z);
+        c.alignment={vertical:'top',horizontal:i===0||i===1||i===12?'center':'left',wrapText:true,indent:i===0||i===1||i===12?0:1};c.border={bottom:thin};if(i===0)c.numFmt='dd/mm/yyyy'});
+      let h=Math.max(20,...v.map((val,i)=>typeof val==='string'?lignes(val,cols[i][1])*13.5+6:0));
+      if(x.signature){const im=await bmImg(x.signature);if(im){const W=140,H=Math.min(44,Math.round(W*im.r)),w=Math.round(H/im.r)>W?W:Math.round(H/im.r);
+        ws.addImage(wb.addImage({base64:x.signature,extension:'png'}),{tl:{col:12+(cols[12][1]*7-w)/2/(cols[12][1]*7),row:r-1+.12},ext:{width:w,height:H}});h=Math.max(h,H*.75+10)}}
+      ws.getRow(r).height=Math.min(409,h)}
+    if(!L.length){const c=ws.getCell(r0+1,1);ws.mergeCells(r0+1,1,r0+1,cols.length);c.value='Aucun passage';c.font={name:F,size:10,italic:true}}
+    else ws.autoFilter={from:{row:r0,column:1},to:{row:r0+L.length,column:cols.length}};
+    // synthèse : par famille et par motif
+    const ws2=X.sheet('Synthèse','Registre de sécurité · synthèse',`${L.length} passage${L.length>1?'s':''}${per?' · '+per:''}${filt?' · '+filt:''}`,[28,12,14,14,14,12,12,12],{});
+    let r=5;const grp=k=>{const m={};L.forEach(x=>{const v=k(x)||'—';(m[v]=m[v]||[]).push(x)});return Object.entries(m).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'fr'))};
+    const ligne=G=>[G.length,G.filter(x=>rgMot(x)==='Visite réglementaire / contrôle').length,G.filter(x=>rgMot(x)===RG_LEV).length,G.filter(x=>rgMot(x)==='Maintenance / entretien'||rgMot(x)==='Autre intervention').length,new Set(G.flatMap(rgIds)).size,G.filter(x=>x.signature).length,G.filter(x=>!x.signature).length];
+    const hd=['Passages','Visites de contrôle','Levées de réserves','Maintenance / autre','Réserves concernées','Signés','Non signés'];
+    r=X.section(ws2,r,'Par famille',8);r=X.table(ws2,r,[{h:'Famille',b:1},...hd.map(h=>({h,tot:0}))],grp(x=>x.famille).map(([f,G])=>[f,...ligne(G)]));
+    r=X.section(ws2,r,'Par entreprise / organisme',8);r=X.table(ws2,r,[{h:'Entreprise',b:1},...hd.map(h=>({h}))],grp(x=>x.entreprise).map(([f,G])=>[f,...ligne(G)]));
+    for(let i=r;i>5;i--)for(let c=2;c<=8;c++){const x=ws2.getCell(i,c);if(typeof x.value==='number')x.alignment={horizontal:'center',vertical:'middle'}}
+    await X.save(`Registre de securite Eurexpo - ${today()}`)}catch(e){toast(e.message,1)}
 }
 
 /* ================== CONFORMITÉ › SYNTHÈSE COMMISSION DE SÉCURITÉ ==================
