@@ -550,6 +550,8 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .rgpadl{font-size:12px;color:var(--muted);text-align:center;margin-top:3px}
 .rgsigok{display:flex;gap:14px;align-items:center;background:#f1faf4;border-radius:10px;padding:8px 12px}.rgsigok img{max-height:70px;max-width:260px;background:#fff;border-radius:6px}
 .rgrecap{background:#f0f2f2;border-left:6px solid #3FB498;border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.rgm{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:9px;margin-right:4px;white-space:nowrap;vertical-align:1px}.rgm-lv{background:#e3f1ee;color:#1f6b5a}.rgm-vr{background:#e6eefb;color:#2a4f8f}.rgm-mt{background:#f3ecfa;color:#6a3d91}.rgm-au{background:#eceff3;color:#4b5563}
+.rgmot{flex-wrap:wrap}.rgmot button{flex:1 1 auto}
 .rgresl{margin:4px 0 0;padding-left:18px;font-size:13.5px}.rgresl li{margin:3px 0}.rgresl .rssel{font-size:11px;padding:1px 7px;border-radius:8px}
 @media(max-width:820px){.rgpad{height:170px}.rglev{padding-bottom:0}}
 .rstbl{min-width:1400px;font-size:13.5px}.rstbl td{vertical-align:top}.rstbl td.c,.rstbl th.c{text-align:center}.rstbl td.nw{white-space:nowrap}
@@ -1140,7 +1142,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '59'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '60'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[],Registre:[]};
@@ -5188,9 +5190,17 @@ async function rsArchiver(k,on){const ids=(D.Reserves||[]).filter(r=>rsKey(r)===
 /* ================== CONFORMITÉ › REGISTRE DE SÉCURITÉ ================== */
 // Passages des entreprises venues lever des réserves (date, horaires, intervenant, réserves concernées), signés à l'écran par l'intervenant.
 // reserves : ids des réserves (JSON) · reservesTxt : [{id,t}] copie lisible, gardée même si la réserve disparaît à l'import du rapport suivant
-const RG_RES=['Réserves levées','Levée partielle','Intervention sans levée','Diagnostic / devis'];
-const RG_CL={'Réserves levées':'ds-ok','Levée partielle':'ds-ac','Intervention sans levée':'ds-hs','Diagnostic / devis':'ds-hs'};
-const RG_CONSIGNES="L'intervenant atteste avoir pris connaissance des consignes de sécurité du site et des réserves à traiter, et que les informations ci-dessus sont exactes.";
+// motif du passage → résultats proposés (les réserves ne sont rattachées que si besoin, hors levée de réserves)
+const RG_MOTIFS={'Levée de réserves':['Réserves levées','Levée partielle','Intervention sans levée','Diagnostic / devis'],
+  'Visite réglementaire / contrôle':['Contrôle effectué','Contrôle effectué – observations émises','Contrôle à poursuivre','Rapport à venir'],
+  'Maintenance / entretien':['Intervention terminée','Intervention à poursuivre','Diagnostic / devis'],
+  'Autre intervention':['Terminé','À poursuivre']};
+const RG_LEV='Levée de réserves';
+const rgMot=x=>x&&x.motif||RG_LEV;
+const RG_CL={'Réserves levées':'ds-ok','Contrôle effectué':'ds-ok','Intervention terminée':'ds-ok','Terminé':'ds-ok','Levée partielle':'ds-ac','Contrôle effectué – observations émises':'ds-ac','Contrôle à poursuivre':'ds-ac','Intervention à poursuivre':'ds-ac','À poursuivre':'ds-ac'};
+const RG_MCL={'Levée de réserves':'rgm-lv','Visite réglementaire / contrôle':'rgm-vr','Maintenance / entretien':'rgm-mt','Autre intervention':'rgm-au'};
+const rgMotTag=x=>`<span class="rgm ${RG_MCL[rgMot(x)]||''}">${esc(rgMot(x))}</span>`;
+const RG_CONSIGNES="L'intervenant atteste avoir pris connaissance des consignes de sécurité du site et de l'objet de son intervention, et que les informations ci-dessus sont exactes.";
 const rgJ=s=>{try{const a=JSON.parse(s||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
 const rgIds=x=>rgJ(x&&x.reserves).map(String);
 const rgTxt=x=>rgJ(x&&x.reservesTxt);
@@ -5202,29 +5212,29 @@ const rgOrd=(a,b)=>(b.date+(b.arrivee||'')).localeCompare(a.date+(a.arrivee||'')
 function rgEtat(){const L=D.Registre||[],m=today().slice(0,7);return {tot:L.length,aSig:L.filter(x=>!x.signature).length,mois:L.filter(x=>String(x.date).slice(0,7)===m).length}}
 function rgDl(){const set=(id,L)=>{$('#'+id)||document.body.insertAdjacentHTML('beforeend',`<datalist id="${id}"></datalist>`);$('#'+id).innerHTML=L.map(x=>`<option value="${esc(x)}">`).join('')};
   const u=a=>[...new Set(a.map(x=>String(x||'').trim()).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'fr'));
-  set('dl-rgent',u([...(D.Registre||[]).map(x=>x.entreprise),...(D.Reserves||[]).map(r=>r.entreprise),...(D.ResDevis||[]).map(d=>d.entreprise)]));
+  set('dl-rgent',u([...(D.Registre||[]).map(x=>x.entreprise),...(D.Reserves||[]).map(r=>r.entreprise),...(D.ResDevis||[]).map(d=>d.entreprise),...(D.Controles||[]).map(c=>c.organisme),...(D.Reserves||[]).map(r=>r.organisme)]));
   set('dl-rgint',u((D.Registre||[]).map(x=>x.intervenant)))}
 function rgFiltre(){const st=UI.reg,q=st.q.trim().toLowerCase();
-  return (D.Registre||[]).filter(x=>(!st.ent||x.entreprise===st.ent)&&(!st.m||String(x.date).slice(0,7)===st.m)&&(!st.sig||(st.sig==='non'?!x.signature:!!x.signature))
-    &&(!q||[x.entreprise,x.intervenant,x.objet,x.localisation,x.observations,x.accueilPar,x.resultat,rgRes(x).map(o=>o.t).join(' ')].join(' ').toLowerCase().includes(q))).sort(rgOrd)}
+  return (D.Registre||[]).filter(x=>(!st.ent||x.entreprise===st.ent)&&(!st.mot||rgMot(x)===st.mot)&&(!st.m||String(x.date).slice(0,7)===st.m)&&(!st.sig||(st.sig==='non'?!x.signature:!!x.signature))
+    &&(!q||[x.entreprise,rgMot(x),x.intervenant,x.objet,x.localisation,x.observations,x.accueilPar,x.resultat,rgRes(x).map(o=>o.t).join(' ')].join(' ').toLowerCase().includes(q))).sort(rgOrd)}
 function vRegistre(el){
-  const st=UI.reg||(UI.reg={q:'',ent:'',m:'',sig:''});
+  const st=UI.reg||(UI.reg={q:'',ent:'',m:'',sig:'',mot:''});
   const warn=globalThis.REG_ERR?`<div class="docwarn">⚠️ Règles Firebase à mettre à jour pour le registre de sécurité (${esc(globalThis.REG_ERR)}).<br>Publie les nouvelles règles : console Firebase › Firestore Database › Règles (collection <b>Registre</b>).</div>`:'';
   const A=D.Registre||[],E=rgEtat(),L=rgFiltre();
   const ents=[...new Set(A.map(x=>x.entreprise).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const mois=[...new Set(A.map(x=>String(x.date).slice(0,7)).filter(Boolean))].sort().reverse();
   const nRes=new Set(A.flatMap(rgIds)).size;
-  const head=`${warn}<div class="bar"><h3 style="margin:0">Registre de sécurité <small class="hint">· passages des entreprises (levée de réserves)</small></h3><span class="sp"></span>
+  const head=`${warn}<div class="bar"><h3 style="margin:0">Registre de sécurité <small class="hint">· passages des entreprises (levées de réserves, contrôles, interventions)</small></h3><span class="sp"></span>
     ${A.length?`<button class="btn" onclick="rgExport()">⬇️ Excel</button><button class="btn" onclick="rgImprimer()" title="Imprime les passages affichés (filtres compris), avec les signatures">🖨️ Imprimer le registre</button>`:''}<button class="btn pri" onclick="rgEdit()">+ Passage</button></div>`;
   if(!A.length){el.innerHTML=head+`<div class="bblock"><p>Aucun passage pour l'instant.</p>
-    <p class="hint">• <b>+ Passage</b> : à l'arrivée de l'entreprise, note qui vient, quand et pour quelles réserves, puis fais signer l'intervenant à l'écran (téléphone, tablette ou PC). Tu peux aussi enregistrer l'arrivée et faire signer au départ.<br>
+    <p class="hint">• <b>+ Passage</b> : à l'arrivée de l'entreprise, note qui vient, quand et pourquoi (levée de réserves, visite réglementaire de contrôle, maintenance…) et, s'il y a lieu, les réserves concernées, puis fais signer l'intervenant à l'écran (téléphone, tablette ou PC). Tu peux aussi enregistrer l'arrivée et faire signer au départ.<br>
     • Depuis <b>Réserves des rapports</b> : coche les réserves puis « ✍️ Registre de sécurité » pour ouvrir un passage déjà rempli.<br>
     • Si l'entreprise a levé les réserves, elles passent en « Levée » au moment de l'enregistrement, avec la trace du passage dans leur commentaire.</p></div>`;return}
   const kpi=(l,n,sub,on,click)=>`<button class="kpi rskpi ${on?'on':''}" ${click?`onclick="${click}"`:'disabled'}><span>${l}</span><b>${n}</b>${sub?`<small>${sub}</small>`:''}</button>`;
   const sig=x=>x.signature?`<img class="rgmini" src="${x.signature}" alt="Signature"><small class="hint">${esc(x.signataire||'')}</small>`:`<button class="btn sm pri" onclick="event.stopPropagation();rgSigner('${x.id}')">✍️ Faire signer</button>`;
   const row=x=>{const R=rgRes(x);return `<tr class="${x.signature?'':'rgns'}" onclick="rgFiche('${x.id}')"><td class="nw"><b>${rsD(x.date)}</b>${rgH(x)?`<br><small class="hint">${esc(rgH(x))}</small>`:''}</td>
     <td><b>${esc(x.entreprise)}</b>${x.intervenant?`<br><small>${esc(x.intervenant)}${+x.nbPers>1?' · '+esc(x.nbPers)+' pers.':''}</small>`:''}</td>
-    <td class="obs">${esc(x.objet)}${x.localisation?`<small class="hint">📍 ${esc(x.localisation)}</small>`:''}</td>
+    <td class="obs">${rgMotTag(x)}${x.objet?' '+esc(x.objet):''}${x.localisation?`<small class="hint">📍 ${esc(x.localisation)}</small>`:''}</td>
     <td class="obs">${R.length?`<b>${R.length}</b> <small class="hint">${esc(R.slice(0,2).map(o=>o.t.slice(0,70)).join(' · '))}${R.length>2?'…':''}</small>`:'<span class="hint">—</span>'}</td>
     <td>${x.resultat?`<span class="dst ${RG_CL[x.resultat]||'ds-hs'}">${esc(x.resultat)}</span>`:''}</td><td><small>${esc(x.accueilPar)}</small></td><td class="rgsigc">${sig(x)}</td></tr>`};
   el.innerHTML=head+`<div class="kpis kc rskpis">${kpi('Passages',E.tot,'',!st.sig&&!st.m,"Object.assign(UI.reg,{sig:'',m:''});render()")}${kpi('Ce mois-ci',E.mois,'',st.m===today().slice(0,7),`UI.reg.m=UI.reg.m==='${today().slice(0,7)}'?'':'${today().slice(0,7)}';render()`)}
@@ -5232,9 +5242,10 @@ function vRegistre(el){
     <div class="bar chf"><input class="search" type="search" placeholder="Rechercher (entreprise, intervenant, objet, réserve…)" value="${esc(st.q)}" oninput="UI.reg.q=this.value;rgRefresh()">
       <select class="sel" onchange="UI.reg.ent=this.value;render()"><option value="">Toutes les entreprises</option>${ents.map(x=>`<option ${x===st.ent?'selected':''}>${esc(x)}</option>`).join('')}</select>
       <select class="sel" onchange="UI.reg.m=this.value;render()"><option value="">Tous les mois</option>${mois.map(m=>`<option value="${m}" ${m===st.m?'selected':''}>${(s=>s.charAt(0).toUpperCase()+s.slice(1))(fD(m+'-01',{month:'long',year:'numeric'}))}</option>`).join('')}</select>
+      <select class="sel" onchange="UI.reg.mot=this.value;render()"><option value="">Tous les motifs</option>${Object.keys(RG_MOTIFS).map(m=>`<option ${m===st.mot?'selected':''}>${esc(m)}</option>`).join('')}</select>
       <select class="sel" onchange="UI.reg.sig=this.value;render()"><option value="">Signés et non signés</option><option value="oui" ${st.sig==='oui'?'selected':''}>Signés</option><option value="non" ${st.sig==='non'?'selected':''}>À faire signer</option></select>
-      ${st.q||st.ent||st.m||st.sig?`<button class="btn sm" onclick="Object.assign(UI.reg,{q:'',ent:'',m:'',sig:''});render()">Tout afficher</button>`:''}</div>
-    <div id="rglist"><div class="tblwrap rswrap"><table class="btbl rstbl rgtbl"><thead><tr><th>Date</th><th>Entreprise / intervenant</th><th>Objet</th><th>Réserves</th><th>Résultat</th><th>Accueil</th><th>Signature</th></tr></thead>
+      ${st.q||st.ent||st.m||st.sig||st.mot?`<button class="btn sm" onclick="Object.assign(UI.reg,{q:'',ent:'',m:'',sig:'',mot:''});render()">Tout afficher</button>`:''}</div>
+    <div id="rglist"><div class="tblwrap rswrap"><table class="btbl rstbl rgtbl"><thead><tr><th>Date</th><th>Entreprise / intervenant</th><th>Motif et objet</th><th>Réserves</th><th>Résultat</th><th>Accueil</th><th>Signature</th></tr></thead>
       <tbody>${L.map(row).join('')||'<tr><td colspan="7" class="empty">Aucun résultat.</td></tr>'}</tbody></table></div>
     <p class="hint">${L.length} passage${L.length>1?'s':''} affiché${L.length>1?'s':''} sur ${A.length}. Touche une ligne pour voir le détail, la modifier ou l'imprimer.</p></div>`;
 }
@@ -5263,25 +5274,28 @@ const RGP={sel:new Set(),tout:false};
 function rgNouveau(ids){ids=ids||[...((UI.rs&&UI.rs.sel)||[])];if(UI.rs&&UI.rs.sel)UI.rs.sel.clear();const L=(D.Reserves||[]).filter(r=>ids.includes(r.id));
   const ent=[...new Set(L.map(r=>(r.entreprise||(rsDev(r.devisId)||{}).entreprise||'').trim()).filter(Boolean))];
   const loc=[...new Set(L.map(r=>(r.localisation||'').trim()).filter(Boolean))];
-  UI.cf='REG';goTab('Conformite');rgEdit(null,{reserves:JSON.stringify(ids),entreprise:ent.length===1?ent[0]:'',localisation:loc.length===1?loc[0]:'',objet:L.length?'Levée de réserves'+(L[0].domaine&&L.every(r=>r.domaine===L[0].domaine)?' '+L[0].domaine:''):''})}
+  UI.cf='REG';goTab('Conformite');rgEdit(null,{motif:RG_LEV,reserves:JSON.stringify(ids),entreprise:ent.length===1?ent[0]:'',localisation:loc.length===1?loc[0]:'',objet:L.length?'Levée de réserves'+(L[0].domaine&&L.every(r=>r.domaine===L[0].domaine)?' '+L[0].domaine:''):''})}
 function rgEdit(id,preset){
   const x=id?(D.Registre||[]).find(z=>z.id===id):null;rgDl();
-  const o=x?{...x}:{date:today(),arrivee:nowISO().slice(11,16),accueilPar:me,nbPers:'1',resultat:'Réserves levées',...(preset||{})};
-  RGP.sel=new Set(rgIds(o));RGP.tout=false;RGP.avant=new Set(x?rgIds(x):[]);RGP.id=x?x.id:null;
+  const o=x?{...x,motif:rgMot(x)}:{date:today(),arrivee:nowISO().slice(11,16),accueilPar:me,nbPers:'1',motif:RG_LEV,...(preset||{})};
+  if(!x&&!o.resultat&&o.motif===RG_LEV)o.resultat='Réserves levées';RGP.res0=o.resultat||'';
+  RGP.sel=new Set(rgIds(o));RGP.tout=false;RGP.motif=o.motif;RGP.voirRes=RGP.sel.size>0;RGP.avant=new Set(x?rgIds(x):[]);RGP.id=x?x.id:null;
   const ppl=people();if(o.accueilPar&&!ppl.includes(o.accueilPar))ppl.push(o.accueilPar);
   const inp=(k,l,attr='',cls='')=>`<label class="fl ${cls}"><span>${l}</span><input id="rg_${k}" value="${esc(o[k]||'')}" autocomplete="off" ${attr}></label>`;
   modal(`<h2>${x?'Passage du '+rsD(x.date)+' · '+esc(x.entreprise):'Nouveau passage au registre de sécurité'}</h2>
     <div class="form">
       ${inp('date','Date *','type="date"')}<div class="fl rgh"><span>Arrivée – départ</span><div><input id="rg_arrivee" type="time" step="300" value="${esc(o.arrivee||'')}"><input id="rg_depart" type="time" step="300" value="${esc(o.depart||'')}"></div></div>
-      ${inp('entreprise','Entreprise *','list="dl-rgent" oninput="rgListe()"')}${inp('intervenant','Intervenant(s) (nom, prénom)','list="dl-rgint"')}
+      <label class="fl full"><span>Motif du passage *</span><div class="seg-ctl rgmot">${Object.keys(RG_MOTIFS).map(m=>`<button type="button" class="${m===o.motif?'on':''}" onclick="rgMotif(this,${esc(JSON.stringify(m))})">${esc(m)}</button>`).join('')}</div></label>
+      ${inp('entreprise','Entreprise / organisme *','list="dl-rgent" oninput="rgListe()"')}${inp('intervenant','Intervenant(s) (nom, prénom)','list="dl-rgint"')}
       ${inp('telephone','Téléphone','type="tel"')}${inp('nbPers','Nombre de personnes','type="number" min="1" step="1" inputmode="numeric"')}
       <label class="fl"><span>Accueilli par</span><select id="rg_accueilPar"><option value="">—</option>${ppl.map(n=>`<option ${n===o.accueilPar?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
       ${inp('localisation','Localisation','list="dl-halls"')}
       <label class="fl full"><span>Objet de l'intervention</span><textarea id="rg_objet" rows="2">${esc(o.objet||'')}</textarea></label>
-      <div class="fl full"><span>Réserves concernées <b id="rg_n"></b></span>
+      <label class="chk full" id="rg_resadd"><input type="checkbox" onchange="RGP.voirRes=this.checked;rgMotifVis()"> Rattacher des réserves des rapports à ce passage</label>
+      <div class="fl full" id="rg_resw"><span>Réserves concernées <b id="rg_n"></b></span>
         <div class="rgresf"><input id="rg_q" type="search" placeholder="Filtrer (famille, réf., observation, local…)" oninput="rgListe()"><label class="chk"><input type="checkbox" id="rg_tout" onchange="RGP.tout=this.checked;rgListe()"> Toutes les réserves non levées</label></div>
         <div class="rgres" id="rg_res"></div></div>
-      <label class="fl"><span>Résultat</span><select id="rg_resultat" onchange="rgLevVis()"><option value=""></option>${RG_RES.map(r=>`<option ${r===o.resultat?'selected':''}>${r}</option>`).join('')}</select></label>
+      <label class="fl"><span>Résultat</span><select id="rg_resultat" onchange="rgLevVis()"></select></label>
       <label class="chk rglev" id="rg_levw"><input type="checkbox" id="rg_lev" checked> Passer les réserves cochées en « Levée » (date du passage)</label>
       <label class="fl full"><span>Observations</span><textarea id="rg_observations" rows="2">${esc(o.observations||'')}</textarea></label>
     </div>
@@ -5294,9 +5308,17 @@ function rgEdit(id,preset){
     <div class="err" id="ferr"></div>
     <div class="acts">${x?`<button class="btn" onclick="rgSuppr('${x.id}')">🗑️ Supprimer</button>`:''}<span class="sp"></span><button class="btn" onclick="closeModal(true)">Annuler</button><button class="btn pri" id="rg_ok" onclick="rgSave()">Enregistrer</button></div>`,true);
   $('.ov').classList.add('rgov');
-  rgListe();rgLevVis();rgPad($('#rg_pad'));
+  rgListe();rgMotifVis();rgPad($('#rg_pad'));
 }
 function rgLevVis(){const w=$('#rg_levw');if(w)w.style.display=$('#rg_resultat').value==='Réserves levées'?'':'none'}
+function rgMotif(b,m){b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const s=$('#rg_resultat');RGP.res0=s&&(RG_MOTIFS[m]||[]).includes(s.value)?s.value:'';RGP.motif=m;rgMotifVis()}
+// résultats propres au motif ; réserves affichées d'office pour une levée de réserves, sur demande sinon
+function rgMotifVis(){const m=RGP.motif||RG_LEV,lev=m===RG_LEV,s=$('#rg_resultat');if(!s)return;
+  const L=RG_MOTIFS[m]||[],v=L.includes(RGP.res0)?RGP.res0:(lev&&!RGP.res0?'Réserves levées':'');if(RGP.res0&&!L.includes(RGP.res0))L.push(RGP.res0);
+  s.innerHTML='<option value=""></option>'+L.map(r=>`<option ${r===v?'selected':''}>${esc(r)}</option>`).join('');
+  const w=$('#rg_resw'),a=$('#rg_resadd');if(w)w.style.display=lev||RGP.voirRes||RGP.sel.size?'':'none';if(a){a.style.display=lev||RGP.sel.size?'none':'';a.querySelector('input').checked=!!RGP.voirRes}
+  const ob=$('#rg_objet');if(ob)ob.placeholder=lev?'Ex. : remplacement des détecteurs signalés':m==='Visite réglementaire / contrôle'?'Ex. : vérification périodique SSI, contrôle Q18, visite triennale…':'Ex. : entretien semestriel';
+  rgLevVis()}
 function rgListe(){const box=$('#rg_res');if(!box)return;const q=($('#rg_q').value||'').trim().toLowerCase(),ent=($('#rg_entreprise').value||'').trim().toLowerCase();
   const entOf=r=>String(r.entreprise||(rsDev(r.devisId)||{}).entreprise||'').toLowerCase();
   const A=(D.Reserves||[]).filter(r=>r.archive!=='oui');
@@ -5313,9 +5335,10 @@ function rgCoche(i){i.checked?RGP.sel.add(i.value):RGP.sel.delete(i.value);i.clo
 function rgTxtDe(ids,ancien){const T=Object.fromEntries(rgTxt(ancien).map(o=>[o.id,o.t]));return JSON.stringify(ids.map(id=>{const r=(D.Reserves||[]).find(z=>z.id===id);return {id,t:(r?rgResLib(r):T[id]||'Réserve supprimée').slice(0,300)}}))}
 async function rgSave(){
   const x=RGP.id?(D.Registre||[]).find(z=>z.id===RGP.id):null,err=m=>{$('#ferr').textContent=m;return false},v=k=>{const e=$('#rg_'+k);return e?e.value.trim():''};
-  const o={...(x||{}),date:v('date'),arrivee:v('arrivee'),depart:v('depart'),entreprise:v('entreprise'),intervenant:v('intervenant'),telephone:v('telephone'),nbPers:v('nbPers'),
+  const o={...(x||{}),date:v('date'),arrivee:v('arrivee'),depart:v('depart'),motif:RGP.motif||RG_LEV,entreprise:v('entreprise'),intervenant:v('intervenant'),telephone:v('telephone'),nbPers:v('nbPers'),
     accueilPar:v('accueilPar'),localisation:v('localisation'),objet:v('objet'),resultat:v('resultat'),observations:v('observations')};
-  if(!o.entreprise)return err('Entreprise obligatoire');if(!o.date)return err('Date obligatoire');
+  if(!o.entreprise)return err('Entreprise / organisme obligatoire');
+  if(o.motif!==RG_LEV&&!RGP.voirRes&&RGP.sel.size&&!rgIds(x).length)RGP.sel.clear();if(!o.date)return err('Date obligatoire');
   if(o.arrivee&&o.depart&&o.depart<o.arrivee)return err('L\'heure de départ est avant l\'heure d\'arrivée');
   const ids=[...RGP.sel];o.reserves=JSON.stringify(ids);o.reservesTxt=rgTxtDe(ids,x);
   const pad=$('#rg_pad');
@@ -5330,7 +5353,7 @@ async function rgSave(){
 // réserves du passage : levées si l'entreprise les a traitées, et trace du passage dans leur commentaire (une seule fois par réserve)
 async function rgMajReserves(r,ids,avant){
   const anc=new Set(avant?rgIds(avant):[]),nouv=ids.filter(id=>!anc.has(id)),lev=$('#rg_lev')&&$('#rg_lev').checked&&r.resultat==='Réserves levées';
-  const trace=`Registre de sécurité ${rsD(r.date)} : ${r.entreprise}${r.intervenant?' ('+r.intervenant+')':''}${r.resultat?' – '+r.resultat:''}`;
+  const trace=`Registre de sécurité ${rsD(r.date)}${rgMot(r)!==RG_LEV?' ('+rgMot(r).toLowerCase()+')':''} : ${r.entreprise}${r.intervenant?' ('+r.intervenant+')':''}${r.resultat?' – '+r.resultat:''}`;
   const aLever=lev?(D.Reserves||[]).filter(z=>ids.includes(z.id)&&rsOuvert(z)).map(z=>z.id):[];
   try{
     if(aLever.length)await api('majReserves',{ids:aLever,patch:{statut:'Levée',dateLevee:r.date}});
@@ -5350,9 +5373,9 @@ function rgPassagesHtml(rid){const L=(D.Registre||[]).filter(x=>rgIds(x).include
 function rgFiche(id){const x=(D.Registre||[]).find(z=>z.id===id);if(!x)return;
   const li=(l,v)=>v?`<div><span>${l}</span>${esc(v)}</div>`:'';
   modal(`<h2>Passage du ${rsD(x.date)} · ${esc(x.entreprise)}</h2>
-    <div class="dsgrid">${li('Horaires',rgH(x))}${li('Intervenant(s)',x.intervenant)}${li('Téléphone',x.telephone)}${li('Personnes',x.nbPers)}${li('Accueilli par',x.accueilPar)}${li('Localisation',x.localisation)}${li('Résultat',x.resultat)}</div>
+    <div class="dsgrid">${li('Motif',rgMot(x))}${li('Horaires',rgH(x))}${li('Intervenant(s)',x.intervenant)}${li('Téléphone',x.telephone)}${li('Personnes',x.nbPers)}${li('Accueilli par',x.accueilPar)}${li('Localisation',x.localisation)}${li('Résultat',x.resultat)}</div>
     ${x.objet?`<div class="dsbloc"><span>Objet</span><p>${esc(x.objet)}</p></div>`:''}
-    <div class="dsbloc"><span>Réserves concernées (${rgIds(x).length})</span>${rgResHtml(x)}</div>
+    ${rgIds(x).length||rgMot(x)===RG_LEV?`<div class="dsbloc"><span>Réserves concernées (${rgIds(x).length})</span>${rgResHtml(x)}</div>`:''}
     ${x.observations?`<div class="dsbloc obs"><span>Observations</span><p>${esc(x.observations)}</p></div>`:''}
     <div class="dsbloc"><span>Signature de l'intervenant</span>${x.signature?`<div class="rgsigok"><img src="${x.signature}" alt="Signature"><div><b>${esc(x.signataire||x.intervenant||'')}</b><br><small class="hint">signé le ${fDT(x.signeLe)}${x.consignes==='oui'?' · consignes de sécurité prises en compte':''}</small></div></div>`:`<p><span class="dst ds-ac">Non signé</span></p>`}</div>
     <div class="made">Saisi par ${esc(x.creePar||'?')} le ${fDT(x.creeLe)}${x.majPar&&x.majLe!==x.creeLe?` · modifié par ${esc(x.majPar)} le ${fDT(x.majLe)}`:''}</div>
@@ -5361,8 +5384,8 @@ function rgFiche(id){const x=(D.Registre||[]).find(z=>z.id===id);if(!x)return;
 // écran à tendre à l'intervenant : récapitulatif du passage, consignes, signature (heure de départ remplie si vide)
 function rgSigner(id){const x=(D.Registre||[]).find(z=>z.id===id);if(!x)return;RGP.id=id;
   modal(`<h2>✍️ Signature du registre de sécurité</h2>
-    <div class="rgrecap"><div><b>${esc(x.entreprise)}</b>${x.intervenant?' · '+esc(x.intervenant):''}</div><div>${rsD(x.date)}${rgH(x)?' · '+esc(rgH(x)):''}${x.localisation?' · 📍 '+esc(x.localisation):''}</div>${x.objet?`<div>${esc(x.objet)}</div>`:''}${x.resultat?`<div>Résultat : <b>${esc(x.resultat)}</b></div>`:''}</div>
-    <div class="dsbloc"><span>Réserves concernées (${rgIds(x).length})</span>${rgResHtml(x)}</div>
+    <div class="rgrecap"><div>${rgMotTag(x)}</div><div><b>${esc(x.entreprise)}</b>${x.intervenant?' · '+esc(x.intervenant):''}</div><div>${rsD(x.date)}${rgH(x)?' · '+esc(rgH(x)):''}${x.localisation?' · 📍 '+esc(x.localisation):''}</div>${x.objet?`<div>${esc(x.objet)}</div>`:''}${x.resultat?`<div>Résultat : <b>${esc(x.resultat)}</b></div>`:''}</div>
+    ${rgIds(x).length?`<div class="dsbloc"><span>Réserves concernées (${rgIds(x).length})</span>${rgResHtml(x)}</div>`:''}
     <div class="form"><label class="fl"><span>Nom du signataire</span><input id="rgs_nom" value="${esc(x.signataire||x.intervenant||'')}" autocomplete="off"></label>
       <label class="fl"><span>Heure de départ</span><input id="rgs_dep" type="time" step="300" value="${esc(x.depart||(x.date===today()?nowISO().slice(11,16):''))}"></label></div>
     <label class="chk"><input type="checkbox" id="rgs_ok"> ${esc(RG_CONSIGNES)}</label>
@@ -5382,11 +5405,11 @@ async function rgSignerOk(){const x=(D.Registre||[]).find(z=>z.id===RGP.id);if(!
 function rgImprimer(ids){const L=ids?(D.Registre||[]).filter(x=>ids.includes(x.id)).sort(rgOrd):rgFiltre();if(!L.length)return toast('Aucun passage à imprimer',1);
   const st=UI.reg||{},un=L.length===1,dd=L.map(x=>x.date).sort();
   const per=un?rsD(L[0].date):dd[0]===dd[dd.length-1]?rsD(dd[0]):'du '+rsD(dd[0])+' au '+rsD(dd[dd.length-1]);
-  const filt=!ids&&[st.ent&&'Entreprise : '+st.ent,st.sig==='non'&&'passages non signés',st.sig==='oui'&&'passages signés',st.q&&'recherche « '+st.q+' »'].filter(Boolean).join(' · ');
+  const filt=!ids&&[st.mot&&'Motif : '+st.mot,st.ent&&'Entreprise : '+st.ent,st.sig==='non'&&'passages non signés',st.sig==='oui'&&'passages signés',st.q&&'recherche « '+st.q+' »'].filter(Boolean).join(' · ');
   const w=window.open('','_blank');if(!w)return toast('Fenêtre bloquée par le navigateur : autorise les fenêtres pour ce site',1);
   const base=location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'');
   const row=x=>`<tr><td class="nw"><b>${rsD(x.date)}</b><br>${esc(rgH(x))}</td><td><b>${esc(x.entreprise)}</b><br>${esc(x.intervenant||'')}${+x.nbPers>1?' ('+esc(x.nbPers)+' pers.)':''}${x.telephone?'<br><small>'+esc(x.telephone)+'</small>':''}</td>
-    <td>${esc(x.objet||'')}${x.localisation?'<br><small>📍 '+esc(x.localisation)+'</small>':''}${rgIds(x).length?`<ul>${rgRes(x).map(o=>`<li>${esc(o.t)}</li>`).join('')}</ul>`:''}</td>
+    <td><b>${esc(rgMot(x))}</b>${x.objet?'<br>'+esc(x.objet):''}${x.localisation?'<br><small>📍 '+esc(x.localisation)+'</small>':''}${rgIds(x).length?`<ul>${rgRes(x).map(o=>`<li>${esc(o.t)}</li>`).join('')}</ul>`:''}</td>
     <td>${esc(x.resultat||'')}${x.observations?'<br><small>'+esc(x.observations)+'</small>':''}</td><td>${esc(x.accueilPar||'')}</td>
     <td class="sg">${x.signature?`<img src="${x.signature}"><br><small>${esc(x.signataire||'')}${x.signeLe?' · '+fDT(x.signeLe):''}</small>`:'<small>Non signé</small>'}</td></tr>`;
   w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Registre de sécurité - Eurexpo - ${esc(per)}</title>
@@ -5396,10 +5419,10 @@ function rgImprimer(ids){const L=ids?(D.Registre||[]).filter(x=>ids.includes(x.i
 table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9d0d0;padding:5px 6px;text-align:left;vertical-align:top}th{background:#004B46;color:#fff;font-size:11px}
 tr{break-inside:avoid}td.nw{white-space:nowrap}ul{margin:4px 0 0;padding-left:16px}li{margin:1px 0}small{color:#6b7280}td.sg{width:170px;text-align:center}td.sg img{max-width:160px;max-height:60px}
 .foot{margin-top:10px;color:#6b7280;font-size:10.5px}@media print{button{display:none}body{padding:0}}</style></head><body>
-<div class="top"><img src="${base}logo.png" alt="GL events Lyon" onerror="this.remove()"><div><h1>Registre de sécurité · passages des entreprises</h1><div class="s">Eurexpo Lyon · Service Bâtiment · levée des réserves des rapports de vérification</div></div></div>
+<div class="top"><img src="${base}logo.png" alt="GL events Lyon" onerror="this.remove()"><div><h1>Registre de sécurité · passages des entreprises</h1><div class="s">Eurexpo Lyon · Service Bâtiment · levées de réserves, visites réglementaires de contrôle et interventions</div></div></div>
 <div class="meta"><b>Période :</b> ${esc(per)} · <b>${L.length}</b> passage${L.length>1?'s':''}${filt?' · '+esc(filt):''}</div>
-<table><thead><tr><th>Date / horaires</th><th>Entreprise / intervenant</th><th>Objet et réserves concernées</th><th>Résultat</th><th>Accueil</th><th>Signature de l'intervenant</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>
-<p class="foot">En signant, l'intervenant atteste avoir pris connaissance des consignes de sécurité du site et des réserves à traiter. Édité le ${fD(today(),{day:'2-digit',month:'2-digit',year:'numeric'})} à ${nowISO().slice(11,16)} par ${esc(me||'')}.</p>
+<table><thead><tr><th>Date / horaires</th><th>Entreprise / intervenant</th><th>Motif, objet et réserves concernées</th><th>Résultat</th><th>Accueil</th><th>Signature de l'intervenant</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>
+<p class="foot">En signant, l'intervenant atteste avoir pris connaissance des consignes de sécurité du site et de l'objet de son intervention. Édité le ${fD(today(),{day:'2-digit',month:'2-digit',year:'numeric'})} à ${nowISO().slice(11,16)} par ${esc(me||'')}.</p>
 <p><button onclick="print()">🖨️ Imprimer</button></p></body></html>`);
   w.document.close();
   const go=()=>{if(w._p)return;w._p=1;setTimeout(()=>{try{w.focus();w.print()}catch(e){}},200)},im=[...w.document.images].filter(i=>!i.complete);
@@ -5408,7 +5431,7 @@ tr{break-inside:avoid}td.nw{white-space:nowrap}ul{margin:4px 0 0;padding-left:16
 async function rgExport(){
   try{await loadXLSX();const wb=XLSX.utils.book_new(),dF=s=>s?parseD(s):'',L=rgFiltre();
     const rows=L.map(x=>({'Date':dF(x.date),'Arrivée':x.arrivee,'Départ':x.depart,'Entreprise':x.entreprise,'Intervenant(s)':x.intervenant,'Téléphone':x.telephone,'Personnes':+x.nbPers||'',
-      'Objet':x.objet,'Localisation':x.localisation,'Nb de réserves':rgIds(x).length,'Réserves concernées':rgRes(x).map(o=>o.t).join('\n'),'Résultat':x.resultat,'Observations':x.observations,
+      'Motif':rgMot(x),'Objet':x.objet,'Localisation':x.localisation,'Nb de réserves':rgIds(x).length,'Réserves concernées':rgRes(x).map(o=>o.t).join('\n'),'Résultat':x.resultat,'Observations':x.observations,
       'Accueilli par':x.accueilPar,'Signé':x.signature?'Oui':'Non','Signataire':x.signataire,'Signé le':x.signeLe?x.signeLe.replace('T',' ').slice(0,16):'','Saisi par':x.creePar}));
     const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});
     ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:k==='Réserves concernées'?70:Math.min(40,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').split('\n')[0].length+1)))}));

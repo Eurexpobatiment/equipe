@@ -46,10 +46,10 @@ export const SCHEMA = {
                  'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'devisId', 'historique', 'archive', 'pieces', 'creePar', 'creeLe', 'majLe', 'majPar'],
   // Devis de levée de réserves : un devis peut couvrir plusieurs réserves (Reserves.devisId) · fichier dans Storage reserves/{id}/{fichier}
   ResDevis:     ['id', 'numero', 'entreprise', 'date', 'validite', 'montant', 'tva', 'ttc', 'bdc', 'statut', 'objet', 'rapport', 'lignes', 'note', 'fichier', 'fichierNom', 'creePar', 'creeLe', 'majLe', 'majPar'],
-  // Conformité › Registre de sécurité : passages des entreprises venues lever des réserves, signés à l'écran
+  // Conformité › Registre de sécurité : passages des entreprises (levée de réserves, visite réglementaire, maintenance…), signés à l'écran
   // reserves : ids des réserves concernées (JSON) · reservesTxt : copie lisible (gardée même si la réserve est supprimée à l'import du rapport suivant)
   // signature : image PNG (data URL) de la signature de l'intervenant · signeLe : date-heure de la signature
-  Registre:     ['id', 'date', 'arrivee', 'depart', 'entreprise', 'intervenant', 'telephone', 'nbPers', 'objet', 'localisation', 'reserves', 'reservesTxt',
+  Registre:     ['id', 'date', 'arrivee', 'depart', 'motif', 'entreprise', 'intervenant', 'telephone', 'nbPers', 'objet', 'localisation', 'reserves', 'reservesTxt',
                  'resultat', 'observations', 'accueilPar', 'consignes', 'signataire', 'signature', 'signeLe', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
 export const REG_RESULTATS = ['Réserves levées', 'Levée partielle', 'Intervention sans levée', 'Diagnostic / devis'];
