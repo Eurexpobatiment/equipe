@@ -45,8 +45,14 @@ export const SCHEMA = {
   Reserves:     ['id', 'domaine', 'organisme', 'typeRapport', 'dateRapport', 'numRapport', 'ref', 'observation', 'localisation', 'priorite',
                  'action', 'entreprise', 'echeance', 'statut', 'dateLevee', 'justificatif', 'commentaire', 'devisId', 'historique', 'archive', 'pieces', 'creePar', 'creeLe', 'majLe', 'majPar'],
   // Devis de levée de réserves : un devis peut couvrir plusieurs réserves (Reserves.devisId) · fichier dans Storage reserves/{id}/{fichier}
-  ResDevis:     ['id', 'numero', 'entreprise', 'date', 'validite', 'montant', 'tva', 'ttc', 'bdc', 'statut', 'objet', 'rapport', 'lignes', 'note', 'fichier', 'fichierNom', 'creePar', 'creeLe', 'majLe', 'majPar']
+  ResDevis:     ['id', 'numero', 'entreprise', 'date', 'validite', 'montant', 'tva', 'ttc', 'bdc', 'statut', 'objet', 'rapport', 'lignes', 'note', 'fichier', 'fichierNom', 'creePar', 'creeLe', 'majLe', 'majPar'],
+  // Conformité › Registre de sécurité : passages des entreprises venues lever des réserves, signés à l'écran
+  // reserves : ids des réserves concernées (JSON) · reservesTxt : copie lisible (gardée même si la réserve est supprimée à l'import du rapport suivant)
+  // signature : image PNG (data URL) de la signature de l'intervenant · signeLe : date-heure de la signature
+  Registre:     ['id', 'date', 'arrivee', 'depart', 'entreprise', 'intervenant', 'telephone', 'nbPers', 'objet', 'localisation', 'reserves', 'reservesTxt',
+                 'resultat', 'observations', 'accueilPar', 'consignes', 'signataire', 'signature', 'signeLe', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
+export const REG_RESULTATS = ['Réserves levées', 'Levée partielle', 'Intervention sans levée', 'Diagnostic / devis'];
 export const RES_STATUTS = ['À faire', 'Devis / demande en attente', 'En cours', 'À arbitrer', 'Levée', 'Sans action', 'Sans suite'];
 export const DESP_OPS = ['Mise en service', 'Vérification initiale', 'Inspection périodique', 'Requalification périodique', 'REX USNEF',
   'Attestation avant contrôle', 'Plan d\'inspection', 'Réparation / intervention', 'Autre'];
@@ -54,7 +60,7 @@ export const DESP_STATUTS = ['Suivi CTP', 'À compléter', 'Hors suivi'];
 export const ST_BENCH = ['En consultation', 'En analyse', 'Attribué', 'Abandonné'];
 export const NAT_PROJET = ['Devis', 'BDC', 'Facture', 'Avoir'];
 // Collections créées dans Firebase (absentes de l'ancien Google Sheet) : jamais touchées par la reprise / mise à jour depuis le Sheet
-export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps', 'Controles', 'Reserves', 'ResDevis'];
+export const HORS_SHEET = ['Clefs', 'ClefsPrets', 'Documents', 'Projets', 'ProjetMvts', 'Benchmarks', 'BenchOffres', 'Desp', 'DespOps', 'Controles', 'Reserves', 'ResDevis', 'Registre'];
 
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RE_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -138,7 +144,7 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
   if (!user) throw new Error('Connexion nécessaire');
   const o = cur ? Object.assign({}, cur) : {};
   SCHEMA[name].forEach(k => {
-    if (k in item && k !== 'id') o[k] = clean_(item[k], name === 'Memos' && k === 'texte' ? 30000 : k === 'lignes' ? 400000 : k === 'pieces' ? 20000 : k === 'retours' ? 20000 : LONG_FIELDS.indexOf(k) >= 0 ? 5000 : k === 'scores' || k === 'criteres' ? 2000 : 300);
+    if (k in item && k !== 'id') o[k] = clean_(item[k], name === 'Memos' && k === 'texte' ? 30000 : k === 'lignes' ? 400000 : k === 'pieces' ? 20000 : k === 'signature' ? 200000 : k === 'reservesTxt' || k === 'reserves' ? 20000 : k === 'retours' ? 20000 : LONG_FIELDS.indexOf(k) >= 0 ? 5000 : k === 'scores' || k === 'criteres' ? 2000 : 300);
   });
   o.id = cur ? cur.id : (item.id && opts.keepId ? String(item.id) : newId());
   const now = now_();
@@ -423,6 +429,18 @@ export function prepare(name, item, user, cur, rows, opts = {}) {
       if (!cur) { o.creePar = user; o.creeLe = now; }
       o.majLe = now; o.majPar = user;
       break;
+    case 'Registre':
+      if (!o.entreprise) throw new Error('Entreprise obligatoire');
+      if (!RE_DATE.test(o.date || '')) throw new Error('Date obligatoire');
+      ['arrivee', 'depart'].forEach(k => { if (o[k] && !/^\d{2}:\d{2}$/.test(o[k])) throw new Error('Heure invalide'); });
+      if (o.arrivee && o.depart && o.depart < o.arrivee) throw new Error('L\'heure de départ est avant l\'heure d\'arrivée');
+      if (o.signature && !/^data:image\/(png|jpeg);base64,/.test(o.signature)) throw new Error('Signature illisible');
+      if (o.signature && !o.signeLe) o.signeLe = now;
+      if (!o.signature) o.signeLe = '';
+      if (cur && cur.signature && !o.signature && !opts.efface) { o.signature = cur.signature; o.signeLe = cur.signeLe; } // une signature ne s'efface pas en modifiant la fiche
+      if (!cur) { o.creePar = user; o.creeLe = now; }
+      o.majLe = now; o.majPar = user;
+      break;
     case 'Controles':
       if (!o.organisme) throw new Error('Bureau de contrôle obligatoire');
       if (!RE_DATE.test(o.dateDebut || '')) throw new Error('Date obligatoire');
@@ -482,6 +500,7 @@ export function summary_(name, o) {
     case 'DespOps': return 'DESP opération ' + o.type + ' du ' + o.date + (o.reference ? ' · ' + o.reference : '');
     case 'Reserves': return 'Réserve ' + [o.organisme, o.numRapport, o.ref].filter(Boolean).join(' · ') + ' · ' + String(o.observation || '').slice(0, 60) + ' · ' + o.statut;
     case 'ResDevis': return 'Devis réserves ' + [o.numero, o.entreprise, o.montant && o.montant + ' € HT', o.statut].filter(Boolean).join(' · ');
+    case 'Registre': return 'Registre de sécurité ' + o.date + ' · ' + o.entreprise + (o.intervenant ? ' (' + o.intervenant + ')' : '') + (o.objet ? ' · ' + String(o.objet).slice(0, 60) : '') + (o.signature ? ' · signé' : ' · non signé');
     case 'Controles': return 'Bureau de contrôle ' + o.organisme + (o.objet ? ' · ' + o.objet : '') + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
     case 'Chantiers': return o.titre + ' · ' + o.espace + ' · ' + o.dateDebut + ' → ' + o.dateFin + ' · ' + o.statut;
   }

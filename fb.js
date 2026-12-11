@@ -19,7 +19,7 @@ async function acJeton() {
   if (!acInst) return '';
   try { const r = await Promise.race([AC.getToken(acInst, false), new Promise(ok => setTimeout(() => ok(null), 4000))]); return (r && r.token) || ''; } catch (e) { return ''; }
 }
-import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=27';
+import { SCHEMA, prepare, summary_, nouveauxAttribues, normaliserReprise, list_, estPerso_, accesProjet_, checkNacelle_, now_, newId, money_, HORS_SHEET } from './logic.js?v=28';
 
 let app, auth, db, st, CFG;
 let me = '', meEmail = '', meAcc = null;
@@ -158,6 +158,7 @@ export function start(D, onChange, onErr) {
       if (name === 'Desp') globalThis.DESP_ERR = '';
       if (name === 'Controles') globalThis.CTRL_ERR = '';
       if (name === 'Reserves' || name === 'ResDevis') globalThis.RES_ERR = '';
+      if (name === 'Registre') globalThis.REG_ERR = '';
       merge(name);
       if (first) { first = false; pending--; }
       if (!done && pending === 0) done = true;
@@ -170,6 +171,7 @@ export function start(D, onChange, onErr) {
       if (essais < 3 || !first) return; // l'erreur n'est signalée qu'au premier chargement, après 3 essais
       // Documents : nouvelle collection, les règles Firebase peuvent ne pas être encore publiées → on le signale dans l'onglet seulement
       // Bureaux de contrôle : nouvelle collection, signalé dans le Planning global seulement
+      if (name === 'Registre') { globalThis.REG_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Reserves' || name === 'ResDevis') { globalThis.RES_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Controles') { globalThis.CTRL_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
       if (name === 'Desp' || name === 'DespOps') { globalThis.DESP_ERR = errMsg(e); if (first) { first = false; pending--; } if (!done && pending === 0) { done = true; onChange(true, true); } return; }
