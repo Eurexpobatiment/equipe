@@ -49,7 +49,7 @@ export const SCHEMA = {
   // Conformité › Registre de sécurité : passages des entreprises (levée de réserves, visite réglementaire, maintenance…), signés à l'écran
   // reserves : ids des réserves concernées (JSON) · reservesTxt : copie lisible (gardée même si la réserve est supprimée à l'import du rapport suivant)
   // signature : image PNG (data URL) de la signature de l'intervenant · signeLe : date-heure de la signature
-  Registre:     ['id', 'date', 'arrivee', 'depart', 'motif', 'entreprise', 'intervenant', 'telephone', 'nbPers', 'objet', 'localisation', 'reserves', 'reservesTxt',
+  Registre:     ['id', 'date', 'arrivee', 'depart', 'motif', 'famille', 'entreprise', 'intervenant', 'telephone', 'nbPers', 'objet', 'localisation', 'reserves', 'reservesTxt',
                  'resultat', 'observations', 'accueilPar', 'consignes', 'signataire', 'signature', 'signeLe', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
 export const REG_RESULTATS = ['Réserves levées', 'Levée partielle', 'Intervention sans levée', 'Diagnostic / devis'];

@@ -553,6 +553,7 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .rgsigok{display:flex;gap:14px;align-items:center;background:#f1faf4;border-radius:10px;padding:8px 12px}.rgsigok img{max-height:70px;max-width:260px;background:#fff;border-radius:6px}
 .rgrecap{background:#f0f2f2;border-left:6px solid #3FB498;border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:14px;display:flex;flex-direction:column;gap:3px}
 .rgm{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:9px;margin-right:4px;white-space:nowrap;vertical-align:1px}.rgm-lv{background:#e3f1ee;color:#1f6b5a}.rgm-vr{background:#e6eefb;color:#2a4f8f}.rgm-mt{background:#f3ecfa;color:#6a3d91}.rgm-au{background:#eceff3;color:#4b5563}
+.rgm-fa{background:#fff1dc;color:#8a4b00}
 .rgmot{flex-wrap:wrap}.rgmot button{flex:1 1 auto}
 .rgresl{margin:4px 0 0;padding-left:18px;font-size:13.5px}.rgresl li{margin:3px 0}.rgresl .rssel{font-size:11px;padding:1px 7px;border-radius:8px}
 @media(max-width:820px){.rgpad{height:170px}.rglev{padding-bottom:0}}
@@ -1144,7 +1145,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '60'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '61'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[],Registre:[]};
@@ -5199,9 +5200,11 @@ const RG_MOTIFS={'Levée de réserves':['Réserves levées','Levée partielle','
   'Autre intervention':['Terminé','À poursuivre']};
 const RG_LEV='Levée de réserves';
 const rgMot=x=>x&&x.motif||RG_LEV;
+// familles proposées pour un passage : celles des rapports (registre e-carnet), des réserves et des passages déjà saisis
+const rgFamilles=()=>[...new Set([...RS_RAPPORTS.map(r=>r[0]),...(D.Reserves||[]).map(r=>r.domaine),...(D.Registre||[]).map(x=>x.famille)].map(x=>String(x||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
 const RG_CL={'Réserves levées':'ds-ok','Contrôle effectué':'ds-ok','Intervention terminée':'ds-ok','Terminé':'ds-ok','Levée partielle':'ds-ac','Contrôle effectué – observations émises':'ds-ac','Contrôle à poursuivre':'ds-ac','Intervention à poursuivre':'ds-ac','À poursuivre':'ds-ac'};
 const RG_MCL={'Levée de réserves':'rgm-lv','Visite réglementaire / contrôle':'rgm-vr','Maintenance / entretien':'rgm-mt','Autre intervention':'rgm-au'};
-const rgMotTag=x=>`<span class="rgm ${RG_MCL[rgMot(x)]||''}">${esc(rgMot(x))}</span>`;
+const rgMotTag=x=>`<span class="rgm ${RG_MCL[rgMot(x)]||''}">${esc(rgMot(x))}</span>${x&&x.famille?`<span class="rgm rgm-fa">${esc(x.famille)}</span>`:''}`;
 const RG_CONSIGNES="L'intervenant atteste avoir pris connaissance des consignes de sécurité du site et de l'objet de son intervention, et que les informations ci-dessus sont exactes.";
 const rgJ=s=>{try{const a=JSON.parse(s||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
 const rgIds=x=>rgJ(x&&x.reserves).map(String);
@@ -5217,8 +5220,8 @@ function rgDl(){const set=(id,L)=>{$('#'+id)||document.body.insertAdjacentHTML('
   set('dl-rgent',u([...(D.Registre||[]).map(x=>x.entreprise),...(D.Reserves||[]).map(r=>r.entreprise),...(D.ResDevis||[]).map(d=>d.entreprise),...(D.Controles||[]).map(c=>c.organisme),...(D.Reserves||[]).map(r=>r.organisme)]));
   set('dl-rgint',u((D.Registre||[]).map(x=>x.intervenant)))}
 function rgFiltre(){const st=UI.reg,q=st.q.trim().toLowerCase();
-  return (D.Registre||[]).filter(x=>(!st.ent||x.entreprise===st.ent)&&(!st.mot||rgMot(x)===st.mot)&&(!st.m||String(x.date).slice(0,7)===st.m)&&(!st.sig||(st.sig==='non'?!x.signature:!!x.signature))
-    &&(!q||[x.entreprise,rgMot(x),x.intervenant,x.objet,x.localisation,x.observations,x.accueilPar,x.resultat,rgRes(x).map(o=>o.t).join(' ')].join(' ').toLowerCase().includes(q))).sort(rgOrd)}
+  return (D.Registre||[]).filter(x=>(!st.ent||x.entreprise===st.ent)&&(!st.mot||rgMot(x)===st.mot)&&(!st.fam||x.famille===st.fam)&&(!st.m||String(x.date).slice(0,7)===st.m)&&(!st.sig||(st.sig==='non'?!x.signature:!!x.signature))
+    &&(!q||[x.entreprise,rgMot(x),x.famille,x.intervenant,x.objet,x.localisation,x.observations,x.accueilPar,x.resultat,rgRes(x).map(o=>o.t).join(' ')].join(' ').toLowerCase().includes(q))).sort(rgOrd)}
 function vRegistre(el){
   const st=UI.reg||(UI.reg={q:'',ent:'',m:'',sig:'',mot:''});
   const warn=globalThis.REG_ERR?`<div class="docwarn">⚠️ Règles Firebase à mettre à jour pour le registre de sécurité (${esc(globalThis.REG_ERR)}).<br>Publie les nouvelles règles : console Firebase › Firestore Database › Règles (collection <b>Registre</b>).</div>`:'';
@@ -5244,9 +5247,10 @@ function vRegistre(el){
     <div class="bar chf"><input class="search" type="search" placeholder="Rechercher (entreprise, intervenant, objet, réserve…)" value="${esc(st.q)}" oninput="UI.reg.q=this.value;rgRefresh()">
       <select class="sel" onchange="UI.reg.ent=this.value;render()"><option value="">Toutes les entreprises</option>${ents.map(x=>`<option ${x===st.ent?'selected':''}>${esc(x)}</option>`).join('')}</select>
       <select class="sel" onchange="UI.reg.m=this.value;render()"><option value="">Tous les mois</option>${mois.map(m=>`<option value="${m}" ${m===st.m?'selected':''}>${(s=>s.charAt(0).toUpperCase()+s.slice(1))(fD(m+'-01',{month:'long',year:'numeric'}))}</option>`).join('')}</select>
+      ${(F=>F.length?`<select class="sel" onchange="UI.reg.fam=this.value;render()"><option value="">Toutes les familles</option>${F.map(f=>`<option ${f===st.fam?'selected':''}>${esc(f)}</option>`).join('')}</select>`:'')([...new Set(A.map(x=>x.famille).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')))}
       <select class="sel" onchange="UI.reg.mot=this.value;render()"><option value="">Tous les motifs</option>${Object.keys(RG_MOTIFS).map(m=>`<option ${m===st.mot?'selected':''}>${esc(m)}</option>`).join('')}</select>
       <select class="sel" onchange="UI.reg.sig=this.value;render()"><option value="">Signés et non signés</option><option value="oui" ${st.sig==='oui'?'selected':''}>Signés</option><option value="non" ${st.sig==='non'?'selected':''}>À faire signer</option></select>
-      ${st.q||st.ent||st.m||st.sig||st.mot?`<button class="btn sm" onclick="Object.assign(UI.reg,{q:'',ent:'',m:'',sig:'',mot:''});render()">Tout afficher</button>`:''}</div>
+      ${st.q||st.ent||st.m||st.sig||st.mot||st.fam?`<button class="btn sm" onclick="Object.assign(UI.reg,{q:'',ent:'',m:'',sig:'',mot:'',fam:''});render()">Tout afficher</button>`:''}</div>
     <div id="rglist"><div class="tblwrap rswrap"><table class="btbl rstbl rgtbl"><thead><tr><th>Date</th><th>Entreprise / intervenant</th><th>Motif et objet</th><th>Réserves</th><th>Résultat</th><th>Accueil</th><th>Signature</th></tr></thead>
       <tbody>${L.map(row).join('')||'<tr><td colspan="7" class="empty">Aucun résultat.</td></tr>'}</tbody></table></div>
     <p class="hint">${L.length} passage${L.length>1?'s':''} affiché${L.length>1?'s':''} sur ${A.length}. Touche une ligne pour voir le détail, la modifier ou l'imprimer.</p></div>`;
@@ -5276,7 +5280,7 @@ const RGP={sel:new Set(),tout:false};
 function rgNouveau(ids){ids=ids||[...((UI.rs&&UI.rs.sel)||[])];if(UI.rs&&UI.rs.sel)UI.rs.sel.clear();const L=(D.Reserves||[]).filter(r=>ids.includes(r.id));
   const ent=[...new Set(L.map(r=>(r.entreprise||(rsDev(r.devisId)||{}).entreprise||'').trim()).filter(Boolean))];
   const loc=[...new Set(L.map(r=>(r.localisation||'').trim()).filter(Boolean))];
-  UI.cf='REG';goTab('Conformite');rgEdit(null,{motif:RG_LEV,reserves:JSON.stringify(ids),entreprise:ent.length===1?ent[0]:'',localisation:loc.length===1?loc[0]:'',objet:L.length?'Levée de réserves'+(L[0].domaine&&L.every(r=>r.domaine===L[0].domaine)?' '+L[0].domaine:''):''})}
+  UI.cf='REG';goTab('Conformite');rgEdit(null,{motif:RG_LEV,famille:L.length&&L.every(r=>r.domaine===L[0].domaine)?L[0].domaine:'',reserves:JSON.stringify(ids),entreprise:ent.length===1?ent[0]:'',localisation:loc.length===1?loc[0]:'',objet:L.length?'Levée de réserves'+(L[0].domaine&&L.every(r=>r.domaine===L[0].domaine)?' '+L[0].domaine:''):''})}
 function rgEdit(id,preset){
   const x=id?(D.Registre||[]).find(z=>z.id===id):null;rgDl();
   const o=x?{...x,motif:rgMot(x)}:{date:today(),arrivee:nowISO().slice(11,16),accueilPar:me,nbPers:'1',motif:RG_LEV,...(preset||{})};
@@ -5288,6 +5292,7 @@ function rgEdit(id,preset){
     <div class="form">
       ${inp('date','Date *','type="date"')}<div class="fl rgh"><span>Arrivée – départ</span><div><input id="rg_arrivee" type="time" step="300" value="${esc(o.arrivee||'')}"><input id="rg_depart" type="time" step="300" value="${esc(o.depart||'')}"></div></div>
       <label class="fl full"><span>Motif du passage *</span><div class="seg-ctl rgmot">${Object.keys(RG_MOTIFS).map(m=>`<button type="button" class="${m===o.motif?'on':''}" onclick="rgMotif(this,${esc(JSON.stringify(m))})">${esc(m)}</button>`).join('')}</div></label>
+      <label class="fl"><span>Famille (Sprinkler, Q18, Q19, SSI…)</span><select id="rg_famille" onchange="rgFamille(this)"><option value="">—</option>${(f=>{const L=rgFamilles();if(f&&!L.includes(f))L.push(f);return L.map(x=>`<option ${x===f?'selected':''}>${esc(x)}</option>`).join('')})(o.famille||'')}<option value="__autre">Autre (à saisir)…</option></select></label>
       ${inp('entreprise','Entreprise / organisme *','list="dl-rgent" oninput="rgListe()"')}${inp('intervenant','Intervenant(s) (nom, prénom)','list="dl-rgint"')}
       ${inp('telephone','Téléphone','type="tel"')}${inp('nbPers','Nombre de personnes','type="number" min="1" step="1" inputmode="numeric"')}
       <label class="fl"><span>Accueilli par</span><select id="rg_accueilPar"><option value="">—</option>${ppl.map(n=>`<option ${n===o.accueilPar?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
@@ -5312,6 +5317,7 @@ function rgEdit(id,preset){
     <div class="err" id="ferr"></div>
     <div class="acts">${x?`<button class="btn" onclick="rgSuppr('${x.id}')">🗑️ Supprimer</button>`:''}<span class="sp"></span><button class="btn" onclick="closeModal(true)">Annuler</button><button class="btn pri" id="rg_ok" onclick="rgSave()">Enregistrer</button></div>`,true);
   $('.ov').classList.add('rgov');
+  {const f=$('#rg_fam');if(f&&o.famille&&[...f.options].some(x=>x.value===o.famille))f.value=o.famille}
   rgListe();rgMotifVis();rgPad($('#rg_pad'));
 }
 function rgLevVis(){const w=$('#rg_levw');if(w)w.style.display=$('#rg_resultat').value==='Réserves levées'?'':'none'}
@@ -5335,13 +5341,16 @@ function rgListe(){const box=$('#rg_res');if(!box)return;const q=($('#rg_q').val
     +manq.map(id=>`<label class="rgri on"><input type="checkbox" value="${id}" checked onchange="rgCoche(this)"><span><i>${esc(T[id]||'Réserve supprimée')}</i></span></label>`).join('')
     ||`<p class="hint" style="padding:8px">${fam?'Aucune réserve non levée pour cette famille.':ent||RGP.tout?'Aucune réserve non levée trouvée'+(ent&&!RGP.tout?' pour cette entreprise : coche « Toutes les réserves non levées » pour choisir dans la liste complète.':'.'):'Choisis la famille (Sprinkler, Q18, SSI…) ou saisis l\'entreprise pour voir ses réserves, ou coche « Toutes les réserves non levées ».'}</p>`;
   const n=$('#rg_n');if(n)n.textContent=RGP.sel.size?'· '+RGP.sel.size+' cochée'+(RGP.sel.size>1?'s':''):''}
+function rgFamille(s){if(s.value==='__autre'){const v=(prompt('Famille de la visite :')||'').trim();if(!v){s.value='';return}s.add(new Option(v,v,true,true),s.options.length-1);s.value=v}
+  // levée de réserves : la famille du passage filtre aussi la liste des réserves
+  const f=$('#rg_fam');if(f&&[...f.options].some(o=>o.value===s.value)){f.value=s.value;rgListe()}}
 function rgCocheTout(on){document.querySelectorAll('#rg_res .rgri input').forEach(i=>{i.checked=!!on;on?RGP.sel.add(i.value):RGP.sel.delete(i.value);i.closest('.rgri').classList.toggle('on',!!on)});const n=$('#rg_n');if(n)n.textContent=RGP.sel.size?'· '+RGP.sel.size+' cochée'+(RGP.sel.size>1?'s':''):''}
 function rgCoche(i){i.checked?RGP.sel.add(i.value):RGP.sel.delete(i.value);i.closest('.rgri').classList.toggle('on',i.checked);const n=$('#rg_n');if(n)n.textContent=RGP.sel.size?'· '+RGP.sel.size+' cochée'+(RGP.sel.size>1?'s':''):''}
 // texte gardé pour chaque réserve (au cas où elle serait supprimée plus tard)
 function rgTxtDe(ids,ancien){const T=Object.fromEntries(rgTxt(ancien).map(o=>[o.id,o.t]));return JSON.stringify(ids.map(id=>{const r=(D.Reserves||[]).find(z=>z.id===id);return {id,t:(r?rgResLib(r):T[id]||'Réserve supprimée').slice(0,300)}}))}
 async function rgSave(){
   const x=RGP.id?(D.Registre||[]).find(z=>z.id===RGP.id):null,err=m=>{$('#ferr').textContent=m;return false},v=k=>{const e=$('#rg_'+k);return e?e.value.trim():''};
-  const o={...(x||{}),date:v('date'),arrivee:v('arrivee'),depart:v('depart'),motif:RGP.motif||RG_LEV,entreprise:v('entreprise'),intervenant:v('intervenant'),telephone:v('telephone'),nbPers:v('nbPers'),
+  const o={...(x||{}),date:v('date'),arrivee:v('arrivee'),depart:v('depart'),motif:RGP.motif||RG_LEV,famille:v('famille')==='__autre'?'':v('famille'),entreprise:v('entreprise'),intervenant:v('intervenant'),telephone:v('telephone'),nbPers:v('nbPers'),
     accueilPar:v('accueilPar'),localisation:v('localisation'),objet:v('objet'),resultat:v('resultat'),observations:v('observations')};
   if(!o.entreprise)return err('Entreprise / organisme obligatoire');
   if(o.motif!==RG_LEV&&!RGP.voirRes&&RGP.sel.size&&!rgIds(x).length)RGP.sel.clear();if(!o.date)return err('Date obligatoire');
@@ -5379,7 +5388,7 @@ function rgPassagesHtml(rid){const L=(D.Registre||[]).filter(x=>rgIds(x).include
 function rgFiche(id){const x=(D.Registre||[]).find(z=>z.id===id);if(!x)return;
   const li=(l,v)=>v?`<div><span>${l}</span>${esc(v)}</div>`:'';
   modal(`<h2>Passage du ${rsD(x.date)} · ${esc(x.entreprise)}</h2>
-    <div class="dsgrid">${li('Motif',rgMot(x))}${li('Horaires',rgH(x))}${li('Intervenant(s)',x.intervenant)}${li('Téléphone',x.telephone)}${li('Personnes',x.nbPers)}${li('Accueilli par',x.accueilPar)}${li('Localisation',x.localisation)}${li('Résultat',x.resultat)}</div>
+    <div class="dsgrid">${li('Motif',rgMot(x))}${li('Famille',x.famille)}${li('Horaires',rgH(x))}${li('Intervenant(s)',x.intervenant)}${li('Téléphone',x.telephone)}${li('Personnes',x.nbPers)}${li('Accueilli par',x.accueilPar)}${li('Localisation',x.localisation)}${li('Résultat',x.resultat)}</div>
     ${x.objet?`<div class="dsbloc"><span>Objet</span><p>${esc(x.objet)}</p></div>`:''}
     ${rgIds(x).length||rgMot(x)===RG_LEV?`<div class="dsbloc"><span>Réserves concernées (${rgIds(x).length})</span>${rgResHtml(x)}</div>`:''}
     ${x.observations?`<div class="dsbloc obs"><span>Observations</span><p>${esc(x.observations)}</p></div>`:''}
@@ -5415,7 +5424,7 @@ function rgImprimer(ids){const L=ids?(D.Registre||[]).filter(x=>ids.includes(x.i
   const w=window.open('','_blank');if(!w)return toast('Fenêtre bloquée par le navigateur : autorise les fenêtres pour ce site',1);
   const base=location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'');
   const row=x=>`<tr><td class="nw"><b>${rsD(x.date)}</b><br>${esc(rgH(x))}</td><td><b>${esc(x.entreprise)}</b><br>${esc(x.intervenant||'')}${+x.nbPers>1?' ('+esc(x.nbPers)+' pers.)':''}${x.telephone?'<br><small>'+esc(x.telephone)+'</small>':''}</td>
-    <td><b>${esc(rgMot(x))}</b>${x.objet?'<br>'+esc(x.objet):''}${x.localisation?'<br><small>📍 '+esc(x.localisation)+'</small>':''}${rgIds(x).length?`<ul>${rgRes(x).map(o=>`<li>${esc(o.t)}</li>`).join('')}</ul>`:''}</td>
+    <td><b>${esc(rgMot(x))}</b>${x.famille?' · <b>'+esc(x.famille)+'</b>':''}${x.objet?'<br>'+esc(x.objet):''}${x.localisation?'<br><small>📍 '+esc(x.localisation)+'</small>':''}${rgIds(x).length?`<ul>${rgRes(x).map(o=>`<li>${esc(o.t)}</li>`).join('')}</ul>`:''}</td>
     <td>${esc(x.resultat||'')}${x.observations?'<br><small>'+esc(x.observations)+'</small>':''}</td><td>${esc(x.accueilPar||'')}</td>
     <td class="sg">${x.signature?`<img src="${x.signature}"><br><small>${esc(x.signataire||'')}${x.signeLe?' · '+fDT(x.signeLe):''}</small>`:'<small>Non signé</small>'}</td></tr>`;
   w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Registre de sécurité - Eurexpo - ${esc(per)}</title>
@@ -5437,7 +5446,7 @@ tr{break-inside:avoid}td.nw{white-space:nowrap}ul{margin:4px 0 0;padding-left:16
 async function rgExport(){
   try{await loadXLSX();const wb=XLSX.utils.book_new(),dF=s=>s?parseD(s):'',L=rgFiltre();
     const rows=L.map(x=>({'Date':dF(x.date),'Arrivée':x.arrivee,'Départ':x.depart,'Entreprise':x.entreprise,'Intervenant(s)':x.intervenant,'Téléphone':x.telephone,'Personnes':+x.nbPers||'',
-      'Motif':rgMot(x),'Objet':x.objet,'Localisation':x.localisation,'Nb de réserves':rgIds(x).length,'Réserves concernées':rgRes(x).map(o=>o.t).join('\n'),'Résultat':x.resultat,'Observations':x.observations,
+      'Motif':rgMot(x),'Famille':x.famille,'Objet':x.objet,'Localisation':x.localisation,'Nb de réserves':rgIds(x).length,'Réserves concernées':rgRes(x).map(o=>o.t).join('\n'),'Résultat':x.resultat,'Observations':x.observations,
       'Accueilli par':x.accueilPar,'Signé':x.signature?'Oui':'Non','Signataire':x.signataire,'Signé le':x.signeLe?x.signeLe.replace('T',' ').slice(0,16):'','Saisi par':x.creePar}));
     const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});
     ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:k==='Réserves concernées'?70:Math.min(40,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').split('\n')[0].length+1)))}));
@@ -5523,7 +5532,7 @@ function csHtml(o){
     </tbody></table>`:'<p>Aucune réserve levée sur la période.</p>'}`;
   const secReg=!o.reg?'':`<h2>Registre de sécurité : passages des entreprises ${esc(per)} (${P.length})</h2>${P.length?`
     <table><thead><tr><th class="nw">Date</th><th>Motif</th><th>Entreprise / intervenant</th><th>Objet</th><th>Résultat</th>${o.sig?'<th>Signature</th>':'<th>Signé</th>'}</tr></thead><tbody>
-    ${P.map(x=>`<tr><td class="nw">${dd(x.date)}${rgH(x)?'<br><small>'+esc(rgH(x))+'</small>':''}</td><td><small>${esc(rgMot(x))}</small></td><td><b>${esc(x.entreprise)}</b>${x.intervenant?'<br><small>'+esc(x.intervenant)+'</small>':''}</td>
+    ${P.map(x=>`<tr><td class="nw">${dd(x.date)}${rgH(x)?'<br><small>'+esc(rgH(x))+'</small>':''}</td><td><small>${esc(rgMot(x))}${x.famille?'<br><b>'+esc(x.famille)+'</b>':''}</small></td><td><b>${esc(x.entreprise)}</b>${x.intervenant?'<br><small>'+esc(x.intervenant)+'</small>':''}</td>
       <td>${esc(x.objet||'')}${rgIds(x).length?`<br><small>${pl(rgIds(x).length,'réserve')} concernée${rgIds(x).length>1?'s':''}</small>`:''}</td><td><small>${esc(x.resultat||'')}${x.observations?'<br>'+esc(x.observations):''}</small></td>
       <td class="sg">${x.signature?(o.sig?`<img src="${x.signature}"><br><small>${esc(x.signataire||'')}</small>`:'Oui'):'<small>Non signé</small>'}</td></tr>`).join('')}
     </tbody></table>`:'<p>Aucun passage enregistré sur la période.</p>'}`;
