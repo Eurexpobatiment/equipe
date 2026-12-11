@@ -5458,7 +5458,7 @@ async function rgExport(){
     const lignes=(t,w)=>String(t||'').split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/(w*1.15))),0);
     for(let j=0;j<L.length;j++){const x=L[j],r=r0+1+j,R=rgRes(x),z=j%2?'#F4F6F9':'#FFFFFF',mot=rgMot(x);
       const v=[dt(x.date),rgH(x),mot,x.famille,x.entreprise,[x.intervenant,x.telephone,+x.nbPers>1?x.nbPers+' pers.':''].filter(Boolean).join('\n'),x.objet,x.localisation,
-        R.map(o=>'• '+o.t).join('\n'),x.resultat,x.observations,x.accueilPar,x.signature?'':'Non signé',x.signature?[x.signataire,x.signeLe&&fDT(x.signeLe)].filter(Boolean).join('\n'):''];
+        R.map(o=>'• '+o.t).join('\n'),x.resultat,x.observations,x.accueilPar,x.signature?'':'Non signé',x.signature?[x.signataire,x.signeLe&&('le '+rsD(x.signeLe)+' à '+x.signeLe.slice(11,16))].filter(Boolean).join('\n'):''];
       v.forEach((val,i)=>{const c=ws.getCell(r,i+1);c.value=val===''||val==null?null:val;
         const pc=i===2?MC[mot]:i===9&&x.resultat?RC(x.resultat):i===12&&!x.signature?'#B42318':null;
         c.font={name:F,size:10,bold:i===4||!!pc,color:{argb:A(pc||'#1F2937')}};c.fill=fill(pc?tint(pc,.86):z);
