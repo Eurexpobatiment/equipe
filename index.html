@@ -5475,10 +5475,10 @@ function csHtml(o){
   const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const STOP=new Set(['verification','organisme','agree','entretien','controle','visite','annuelle','synthese','periodique','des','les','materiels','pour','avec','rapport','rapports']);
   const tok=t=>new Set(nrm(t).split(/[^a-z0-9.]+/).map(x=>x.replace(/\.+$/,'')).filter(x=>x.length>=3&&!STOP.has(x)));
-  const G={};A.forEach(x=>{const k=rsKey(x);(G[k]=G[k]||{fam:x.domaine||'—',obj:'',org:x.organisme||'',date:x.dateRapport||'',num:x.numRapport||'',type:x.typeRapport||'Organisme agréé',L:[]}).L.push(x)});
+  const G={};A.forEach(x=>{const k=rsKey(x);(G[k]=G[k]||{fam:x.domaine||'—',obj:'',org:x.organisme||'',date:x.dateRapport||'',num:x.numRapport||'',type:x.typeRapport||'Organisme agréé',res:1,L:[]}).L.push(x)});
   const V=Object.values(G);
   RS_RAPPORTS.filter(r=>r[0]!=='Commission de sécurité').forEach(r=>{const e={fam:r[0],obj:r[1],org:r[2],date:r[3],num:r[4],type:r[5]||'Organisme agréé'},te=tok(e.fam+' '+e.obj),pluri=/triennal|quinquennal/i.test(e.obj);
-    let best=null,sc=0;V.filter(v=>v.L&&nrm(v.org)===nrm(e.org)).forEach(v=>{let n;
+    let best=null,sc=0;V.filter(v=>v.res&&nrm(v.org)===nrm(e.org)).forEach(v=>{let n;
       if((e.date&&v.date===e.date)||(e.num&&v.num===e.num))n=99;
       else if(pluri)n=0;
       else{const tv=tok(v.fam),com=[...tv].filter(x=>te.has(x)).length;n=(com>=2||(com>=1&&[...tv].every(x=>te.has(x))))&&(!v.date||v.date>=e.date)?com:0}
