@@ -1,4 +1,4 @@
-/* Supervision Eurexpo : calcule l'état des 62 indicateurs du cahier des charges (supervision-indicateurs.js).
+/* Supervision Eurexpo : calcule l'état des indicateurs du cahier des charges (supervision-indicateurs.js).
  * Module pur (aucun accès à l'écran ni à Firebase) : testable avec Node.
  *
  * État d'un indicateur :
@@ -8,7 +8,7 @@
  *   gris   : non vérifiable (source pas reliée, données non lues, ou seuls des signalements indirects)
  * Règle du cahier des charges : un point sans preuve ne passe jamais au vert. */
 import { INDICATEURS, MODULES } from './supervision-indicateurs.js';
-import { calculer, seuils, edlSynthese } from './alertes.js';
+import { calculer, seuils, edlSynthese, rapResActives, rapResOuverte, rapResCommission } from './alertes.js';
 
 export { INDICATEURS, MODULES };
 const nrm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
@@ -52,6 +52,7 @@ export function indicateurDe(a) {
   if (/^mm-/.test(id)) { const n = parMots(txt, MOTS_VEILLE); return n || (a.cat === 'Veille sûreté' ? 47 : null); }
   if (/^ta-/.test(id)) { const t = nrm(txt); return /observation|lever|levee|prescription|non[- ]conformite|reserve du bureau/.test(t) ? 50 : /verification|controle periodique|bureau de controle|apave|socotec|veritas|dekra|qualiconsult|rapport de controle/.test(t) ? 49 : null; }
   if (/^desp-/.test(id)) return 49;
+  if (/^rs-/.test(id)) return { cs: 51, obs: 50, ech: 63, echr: 63, act: 64, arb: 65, dev: 66, taux: 67 }[id.split('-')[1]] || 50;
   if (/^edl-(retard|conf)-/.test(id)) return 57;
   if (/^edl-ench-/.test(id)) return 60;
   if (/^edl-secu-/.test(id)) return 58;
@@ -112,10 +113,27 @@ export function superviser({ D, ext, regl, auj, maintenant, moi, manquesPav, env
     61: () => ['Régie + Devis EDL', syn.halls.filter(h => h.occupe).length + ' hall(s) occupé(s) sur ' + syn.halls.length + ' suivis'],
     62: () => ['Régie + Devis EDL', pl(syn.salons.length, 'salon') + ' suivi' + (syn.salons.length > 1 ? 's' : '')]
   };
+  // Conformité › Réserves des rapports
+  const RS = rapResActives(D), RSo = RS.filter(rapResOuverte), RScs = RS.filter(rapResCommission), nRap = L => new Set(L.map(r => [r.organisme, r.numRapport, r.dateRapport, r.domaine].join('|'))).size;
+  const rsVide = m => env.resErr ? 'Réserves des rapports non lues (' + String(env.resErr).slice(0, 100) + ') :' : !RS.length && m;
+  const rsCtl = (L, mot) => ['Gestion conformité › Réserves des rapports', pl(L.length, mot) + ' examinée' + (L.length > 1 ? 's' : '') + ' sur ' + pl(nRap(RS), 'rapport')];
+  Object.assign(CTRL, {
+    50: () => rsCtl(RSo.filter(r => !rapResCommission(r)), 'réserve ouverte'),
+    51: () => ['Gestion conformité › Réserves des rapports', pl(RScs.filter(rapResOuverte).length, 'prescription') + ' non levée(s) sur ' + RScs.length + ' (commission de sécurité)'],
+    63: () => rsCtl(RSo.filter(r => r.echeance), 'échéance'),
+    64: () => rsCtl(RSo, 'réserve ouverte'),
+    65: () => ['Gestion conformité › Réserves des rapports', 'aucune réserve « À arbitrer » sur ' + pl(RSo.length, 'ouverte')],
+    66: () => ['Gestion conformité › Réserves des rapports › Devis', pl((D.ResDevis || []).length, 'devis') + ' contrôlé' + ((D.ResDevis || []).length > 1 ? 's' : '')],
+    67: () => { const lv = RS.filter(r => r.statut === 'Levée').length, t = RS.filter(r => r.statut !== 'Sans suite').length; return ['Gestion conformité › Réserves des rapports', pl(nRap(RS), 'rapport') + ' · ' + (t ? Math.round(lv / t * 100) : 0) + ' % de réserves levées (' + lv + '/' + t + ')']; }
+  });
   const VEILLE = [42, 43, 44, 45, 46, 47];
   const DATA_EXT = { conso: () => ext && ext.salons !== undefined, cpt: () => ext && (ext.eau !== undefined || ext.ctrl !== undefined), tickets: () => ext && ext.tickets !== undefined, devis: () => ext && ext.devis !== undefined };
   const VIDE = { 32: () => !nb(D.BudgetLignes || []) && 'Aucune ligne budgétaire saisie dans Budget.', 34: () => !nb(D.BudgetLignes || []) && 'Aucune ligne budgétaire saisie dans Budget.',
-    33: () => !nb(D.Projets || []) && 'Aucun projet saisi dans Suivi projets.', 57: () => !nb(D.EDL || []) && 'Aucune fiche EDL dans la Régie.', 60: () => !nb(D.EDL || []) && 'Aucune fiche EDL dans la Régie.' };
+    33: () => !nb(D.Projets || []) && 'Aucun projet saisi dans Suivi projets.',
+    50: () => rsVide('Aucune réserve dans Gestion conformité › Réserves des rapports (importe les rapports de vérification).'),
+    51: () => rsVide('') || (!RScs.length && 'Aucun rapport « Commission de sécurité » dans Gestion conformité › Réserves des rapports (saisis les prescriptions du dernier PV).'),
+    63: () => rsVide('Aucune réserve importée.'), 64: () => rsVide('Aucune réserve importée.'), 65: () => rsVide('Aucune réserve importée.'), 67: () => rsVide('Aucune réserve importée.'),
+    66: () => rsVide('') || (!nb(D.ResDevis || []) && 'Aucun devis de levée saisi.'), 57: () => !nb(D.EDL || []) && 'Aucune fiche EDL dans la Régie.', 60: () => !nb(D.EDL || []) && 'Aucune fiche EDL dans la Régie.' };
 
   const indicateurs = INDICATEURS.map(d => {
     const L = (par[d.n] || []).sort((a, b) => b.niv - a.niv), niv = L.reduce((m, a) => Math.max(m, a.niv), 0);

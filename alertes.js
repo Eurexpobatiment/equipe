@@ -45,6 +45,12 @@ export const SEUILS = [
   { k: 'demandeJours', d: 3, u: 'jours', g: 'exploit', l: 'Demande de travaux « Nouvelle » sans suite au bout de' },
   { k: 'demandeImpJours', d: 7, u: 'jours', g: 'exploit', l: 'Demande avec date impérative dans moins de' },
   { k: 'despJours', d: 90, u: 'jours', g: 'exploit', l: 'Équipement sous pression (DESP) : échéance REX, inspection ou requalification dans moins de' },
+  { k: 'resAncJours', d: 90, u: 'jours', g: 'exploit', l: 'Réserve d\'un rapport de vérification (priorité haute ou non) toujours ouverte, signalée au bout de (après le rapport)' },
+  { k: 'resActionJours', d: 30, u: 'jours', g: 'exploit', l: 'Réserve toujours « À faire » ou « Sans action » au bout de (après le rapport)' },
+  { k: 'resCsJours', d: 30, u: 'jours', g: 'exploit', l: 'Prescription de la commission de sécurité : échéance de levée signalée dans moins de' },
+  { k: 'resDevisJours', d: 15, u: 'jours', g: 'exploit', l: 'Devis de levée de réserves pas encore validé au bout de' },
+  { k: 'resTauxPct', d: 50, u: '%', g: 'exploit', l: 'Rapport de vérification avec moins de ce taux de réserves levées…' },
+  { k: 'resTauxMois', d: 6, u: 'mois', g: 'exploit', l: '…au bout de (après la date du rapport)' },
   { k: 'pavJours', d: 14, u: 'jours', g: 'exploit', l: 'Pavoisement avec drapeaux manquants dans moins de' },
   { k: 'cacheMin', d: 30, u: 'min', g: 'general', l: 'Données des autres applis (conso, compteurs, tickets…) relues au plus toutes les' }];
 
@@ -174,6 +180,96 @@ export function alertesExploitInternes(D, S, auj, manquesPav) {
     const j = estJour(p.dateDebut) ? ecartJ(p.dateDebut, auj) : 0; if (j > S.pavJours) return;
     A.push({ id: 'pv-' + p.id, dom: 'exploit', niv: j <= 3 ? 3 : 2, cat: 'Drapeaux', titre: 'Drapeaux manquants : ' + p.titre,
       detail: court([p.lieu, p.manques].filter(Boolean).join(' — '), 170), val: j > 0 ? 'pose dans ' + pl(j, 'jour') : 'en cours', go: ['tab', 'Regie'], tri: -j });
+  });
+  return A;
+}
+
+/* ================== CONFORMITÉ › RÉSERVES DES RAPPORTS DE VÉRIFICATION (D.Reserves, D.ResDevis) ==================
+ * Ids (rattachés aux indicateurs de la supervision, supervision.js) :
+ *   rs-cs-   prescription de la commission de sécurité (n° 51)      rs-obs-  ouvertes, priorité haute ou anciennes (n° 50)
+ *   rs-ech-  échéance de levée dépassée (n° 63)                      rs-act-  aucune action engagée (n° 64)
+ *   rs-arb   à arbitrer (n° 65)   rs-dev-  devis de levée pas validé (n° 66)   rs-taux- taux de levée trop bas (n° 67)
+ * Critique seulement si une échéance réglementaire est dépassée : prescription de la commission, ou réserve de priorité haute. */
+export const RES_FERMEES = ['Levée', 'Sans suite'];
+export const rapResOuverte = r => !RES_FERMEES.includes(r.statut);
+export const rapResCommission = r => r.typeRapport === 'Commission de sécurité' || /commission/i.test(r.domaine || '');
+export const rapResActives = D => ((D && D.Reserves) || []).filter(r => r.archive !== 'oui');
+export const resCle = r => [r.organisme || '', r.numRapport || '', r.dateRapport || '', r.domaine || ''].join('|');
+const hache = s => { let x = 7; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) | 0; return (x >>> 0).toString(36); };
+const RES_DEV_ATTENTE = /valider|attente/i;
+
+export function alertesReserves(D, S, auj) {
+  const A = [], R = rapResActives(D); if (!R.length && !((D && D.ResDevis) || []).length) return A;
+  const src = 'Gestion conformité › Réserves des rapports';
+  const age = r => estJour(r.dateRapport) ? ecartJ(auj, r.dateRapport) : null;
+  const retard = r => rapResOuverte(r) && estJour(r.echeance) && r.echeance < auj;
+  const rapLib = r => [r.organisme, r.domaine].filter(Boolean).join(' – ') + (r.numRapport ? ' · ' + r.numRapport : '') + (estJour(r.dateRapport) ? ' du ' + dFr(r.dateRapport) + '/' + String(r.dateRapport).slice(0, 4) : '');
+  const champsR = r => [['Rapport', rapLib(r)], ['Réf.', r.ref], ['Observation', court(r.observation, 200)], ['Localisation', r.localisation], ['Priorité', r.priorite || 'non fixée'],
+    ['Statut', r.statut], ['Chargé de la levée', r.entreprise], ['Échéance', estJour(r.echeance) ? dFr(r.echeance) + '/' + String(r.echeance).slice(0, 4) : '']].filter(x => x[1]);
+  const parRap = L => { const m = {}; L.forEach(r => { const k = resCle(r); (m[k] = m[k] || { k, r, L: [] }).L.push(r); }); return Object.values(m); };
+  const ouv = R.filter(rapResOuverte), CS = ouv.filter(rapResCommission), AUT = ouv.filter(r => !rapResCommission(r));
+
+  // n° 51 · prescriptions de la commission de sécurité, une par une : critique dès l'échéance dépassée
+  CS.forEach(r => {
+    const j = estJour(r.echeance) ? ecartJ(r.echeance, auj) : null, a = age(r);
+    if (j === null ? !(a !== null && a > S.resAncJours) : j > S.resCsJours) return;
+    A.push({ id: 'rs-cs-' + r.id, dom: 'exploit', niv: j !== null && j < 0 ? 3 : 2, cat: 'Commission de sécurité',
+      titre: (j !== null && j < 0 ? 'Prescription non levée à l\'échéance : ' : j !== null ? 'Prescription à lever : ' : 'Prescription non levée : ') + court(r.observation, 90),
+      detail: [r.localisation, r.entreprise ? 'levée : ' + r.entreprise : '', 'statut « ' + r.statut + ' »'].filter(Boolean).join(' · '),
+      val: j === null ? 'depuis ' + pl(a, 'jour') : j < 0 ? pl(-j, 'jour') + ' de retard' : 'dans ' + pl(j, 'jour'), go: ['res', { id: r.id }], tri: j === null ? a : -j,
+      preuve: { src, regle: 'Prescription de la commission de sécurité non levée : critique après l\'échéance, à surveiller ' + S.resCsJours + ' jours avant (ou ' + S.resAncJours + ' jours après la visite s\'il n\'y a pas d\'échéance).', champs: champsR(r) } });
+  });
+
+  // n° 63 · échéance de levée dépassée : priorité haute une par une (critique), les autres regroupées par rapport
+  AUT.filter(r => retard(r) && r.priorite === 'Haute').forEach(r => { const j = ecartJ(auj, r.echeance);
+    A.push({ id: 'rs-ech-' + r.id, dom: 'exploit', niv: 3, cat: 'Réserve priorité haute', titre: 'Réserve prioritaire non levée à l\'échéance : ' + court(r.observation, 90),
+      detail: [rapLib(r), r.localisation, r.entreprise ? 'levée : ' + r.entreprise : 'personne de chargé de la levée'].filter(Boolean).join(' · '), val: pl(j, 'jour') + ' de retard', go: ['res', { id: r.id }], tri: j,
+      preuve: { src, regle: 'Réserve de priorité haute dont l\'échéance de levée est dépassée.', champs: champsR(r) } }); });
+  parRap(AUT.filter(r => retard(r) && r.priorite !== 'Haute')).forEach(g => { const max = Math.max(...g.L.map(r => ecartJ(auj, r.echeance)));
+    A.push({ id: 'rs-echr-' + hache(g.k), dom: 'exploit', niv: 2, cat: 'Réserves', titre: pl(g.L.length, 'réserve') + ' à échéance dépassée : ' + [g.r.organisme, g.r.domaine].filter(Boolean).join(' – '),
+      detail: court(g.L.slice(0, 3).map(r => (r.ref ? r.ref + ' ' : '') + court(r.observation, 60)).join(' ; '), 170), val: 'jusqu\'à ' + pl(max, 'jour') + ' de retard', go: ['res', { rap: g.k, s: 'late' }], tri: max,
+      preuve: { src, regle: 'Réserves ouvertes dont l\'échéance de levée est dépassée (priorité autre que haute : à surveiller).', champs: [['Rapport', rapLib(g.r)], ['Réserves en retard', String(g.L.length)], ['Plus gros retard', pl(max, 'jour')]] } }); });
+
+  // n° 50 · observations ouvertes de priorité haute ou anciennes (hors échéance dépassée, déjà comptée au n° 63), par rapport
+  parRap(AUT.filter(r => !retard(r) && (r.priorite === 'Haute' || (age(r) !== null && age(r) > S.resAncJours)))).forEach(g => {
+    const h = g.L.filter(r => r.priorite === 'Haute').length, a = age(g.r);
+    A.push({ id: 'rs-obs-' + hache(g.k), dom: 'exploit', niv: 2, cat: 'Réserves', titre: pl(g.L.length, 'observation') + ' non levée' + (g.L.length > 1 ? 's' : '') + ' : ' + [g.r.organisme, g.r.domaine].filter(Boolean).join(' – '),
+      detail: [h ? h + ' de priorité haute' : '', a !== null && a > S.resAncJours ? 'rapport du ' + dFr(g.r.dateRapport) + '/' + String(g.r.dateRapport).slice(0, 4) : '', court(g.L.map(r => r.statut).filter((s, i, T) => T.indexOf(s) === i).join(', '), 80)].filter(Boolean).join(' · '),
+      val: a !== null ? 'rapport à J+' + a : '', go: ['res', h && h === g.L.length ? { rap: g.k, s: 'ouv', pr: 'Haute' } : { rap: g.k, s: 'ouv' }], tri: a || 0,
+      preuve: { src, regle: 'Observation non levée de priorité haute, ou ouverte plus de ' + S.resAncJours + ' jours après le rapport.', champs: [['Rapport', rapLib(g.r)], ['Observations concernées', String(g.L.length)], ['Dont priorité haute', String(h)], ['Ancienneté du rapport', a !== null ? pl(a, 'jour') : 'date inconnue']] } });
+  });
+
+  // n° 64 · aucune action engagée (« À faire » ou « Sans action ») longtemps après le rapport, par rapport
+  parRap(AUT.filter(r => (r.statut === 'À faire' || r.statut === 'Sans action') && age(r) !== null && age(r) > S.resActionJours)).forEach(g => {
+    const sp = g.L.filter(r => !String(r.entreprise || '').trim()).length;
+    A.push({ id: 'rs-act-' + hache(g.k), dom: 'exploit', niv: 2, cat: 'Réserves', titre: pl(g.L.length, 'réserve') + ' sans action engagée : ' + [g.r.organisme, g.r.domaine].filter(Boolean).join(' – '),
+      detail: [g.L.filter(r => r.statut === 'À faire').length + ' « À faire »', g.L.filter(r => r.statut === 'Sans action').length + ' « Sans action »', sp ? sp + ' sans chargé de la levée' : ''].filter(x => x && !/^0 /.test(x)).join(' · '),
+      val: 'rapport à J+' + age(g.r), go: ['res', { rap: g.k, s: 'ouv' }], tri: age(g.r),
+      preuve: { src, regle: 'Réserves toujours « À faire » ou « Sans action » plus de ' + S.resActionJours + ' jours après le rapport.', champs: [['Rapport', rapLib(g.r)], ['Réserves concernées', String(g.L.length)], ['Sans chargé de la levée', String(sp)]] } });
+  });
+
+  // n° 65 · à arbitrer : une seule ligne, c'est une décision à prendre
+  const arb = ouv.filter(r => r.statut === 'À arbitrer');
+  if (arb.length) A.push({ id: 'rs-arb', dom: 'exploit', niv: 2, cat: 'Réserves', titre: pl(arb.length, 'réserve') + ' à arbitrer',
+    detail: court(arb.slice(0, 3).map(r => r.domaine + ' : ' + court(r.observation, 60)).join(' ; '), 170), val: [...new Set(arb.map(r => r.domaine))].length + ' famille(s)', go: ['res', { s: 'À arbitrer' }], tri: arb.length,
+    preuve: { src, regle: 'Réserves au statut « À arbitrer » : une décision est attendue (faire, refuser, reporter).', champs: arb.slice(0, 8).map(r => [r.domaine || 'Réserve', court(r.observation, 120) + (r.localisation ? ' (' + r.localisation + ')' : '')]) } });
+
+  // n° 66 · devis de levée reçus mais pas validés
+  ((D && D.ResDevis) || []).filter(d => RES_DEV_ATTENTE.test(d.statut || '') && estJour(d.date) && ecartJ(auj, d.date) > S.resDevisJours).forEach(d => {
+    const j = ecartJ(auj, d.date), n = R.filter(r => r.devisId === d.id).length;
+    A.push({ id: 'rs-dev-' + d.id, dom: 'exploit', niv: 2, cat: 'Devis de levée', titre: 'Devis à valider : ' + [d.entreprise, d.numero].filter(Boolean).join(' '),
+      detail: [d.objet, num(d.montant) ? eur(num(d.montant)) + ' HT' : '', n ? pl(n, 'réserve') : '', 'statut « ' + d.statut + ' »'].filter(Boolean).join(' · '), val: 'reçu il y a ' + pl(j, 'jour'), go: ['resDevis', d.id], tri: j,
+      preuve: { src: src + ' › Devis', regle: 'Devis de levée de réserves pas validé ' + S.resDevisJours + ' jours après sa date.', champs: [['Entreprise', d.entreprise], ['N°', d.numero], ['Date', dFr(d.date) + '/' + String(d.date).slice(0, 4)], ['Montant HT', num(d.montant) ? eur(num(d.montant)) : ''], ['Réserves couvertes', String(n)], ['Statut', d.statut]].filter(x => x[1]) } });
+  });
+
+  // n° 67 · taux de levée trop bas longtemps après le rapport
+  parRap(R).forEach(g => {
+    const a = age(g.r); if (a === null || a < S.resTauxMois * 30.4) return;
+    const tot = g.L.filter(r => r.statut !== 'Sans suite').length, lv = g.L.filter(r => r.statut === 'Levée').length; if (!tot) return;
+    const p = lv / tot; if (p * 100 >= S.resTauxPct) return;
+    A.push({ id: 'rs-taux-' + hache(g.k), dom: 'exploit', niv: 2, cat: 'Réserves', titre: 'Seulement ' + Math.round(p * 100) + ' % de réserves levées : ' + [g.r.organisme, g.r.domaine].filter(Boolean).join(' – '),
+      detail: lv + ' levée' + (lv > 1 ? 's' : '') + ' sur ' + tot + ' · rapport du ' + dFr(g.r.dateRapport) + '/' + String(g.r.dateRapport).slice(0, 4), val: Math.round(p * 100) + ' %', go: ['res', { rap: g.k, s: 'ouv' }], tri: 100 - p * 100,
+      preuve: { src, regle: 'Moins de ' + S.resTauxPct + ' % des réserves levées ' + S.resTauxMois + ' mois après le rapport (« Sans suite » non comptées).', champs: [['Rapport', rapLib(g.r)], ['Réserves', String(tot)], ['Levées', String(lv)], ['Taux de levée', Math.round(p * 100) + ' %']] } });
   });
   return A;
 }
@@ -497,7 +593,7 @@ export function alertesEDL(D, ext, S, auj, maintenant) {
 /* ================== Tout ensemble ================== */
 export function calculer({ D, ext, regl, auj, maintenant, moi, manquesPav }) {
   const S = seuils(regl);
-  const A = [...alertesExternes(ext, S, auj, maintenant, D), ...alertesBudget(D, S, auj, moi), ...alertesSurete(D, S, auj, moi), ...alertesEDL(D, ext, S, auj, maintenant), ...alertesExploitInternes(D, S, auj, manquesPav)];
+  const A = [...alertesExternes(ext, S, auj, maintenant, D), ...alertesBudget(D, S, auj, moi), ...alertesSurete(D, S, auj, moi), ...alertesEDL(D, ext, S, auj, maintenant), ...alertesExploitInternes(D, S, auj, manquesPav), ...alertesReserves(D, S, auj)];
   const od = DOMAINES.map(d => d.id);
   const cmp = (a, b) => typeof a === 'string' || typeof b === 'string' ? String(b).localeCompare(String(a)) : (b || 0) - (a || 0);
   A.sort((a, b) => b.niv - a.niv || od.indexOf(a.dom) - od.indexOf(b.dom) || cmp(a.tri, b.tri));

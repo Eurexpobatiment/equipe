@@ -1125,7 +1125,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '56'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '57'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[]};
@@ -1833,6 +1833,10 @@ function alAller(i){
   if(k==='chantier'){goTab('Travaux');return chEdit(v)}
   if(k==='edl')return editAg('EDL',v);
   if(k==='devis')return goTab('Devis');
+  if(k==='res'||k==='resDevis'){UI.cf='RES';const st=UI.rs||(UI.rs={q:'',dom:'',org:'',typ:'',rap:'',s:'',pr:'',dv:'',vue:'syn',tri:{k:'dateRapport',d:-1},sel:new Set()});
+    if(k==='resDevis'){goTab('Conformite');return rsDevisEdit(v)}
+    if(v&&v.id){goTab('Conformite');return rsEdit(v.id)}
+    Object.assign(st,{q:'',dom:'',org:'',typ:'',rap:'',s:'',pr:'',dv:'',arch:false,vue:'tab'},v||{});return goTab('Conformite')}
   if(k==='recharger')return alCharger(true);
 }
 /* ================== SUPERVISION EUREXPO : les 62 indicateurs du cahier des charges ==================
@@ -1843,7 +1847,7 @@ const SUP_ETAT={rouge:['Critique','#dc2626'],orange:['À surveiller','#d97706'],
 function supEnv(){
   let salons=[];try{salons=svSalons().map(s=>({nom:s.nom,halls:s.halls,ph:s.ph,debut:s.debut,fin:s.fin,trav:s.trav}))}catch(e){}
   const B=D.Memos.filter(m=>m.type===SV_TYPE&&memoActif(m)),syn=D.Memos.filter(m=>m.type===SV_TYPE&&svSynth(m)).map(m=>m.dateBulletin||String(m.creeLe||'').slice(0,10)).sort().pop()||'';
-  return {salons,bulletins:B,syntheseLe:syn};
+  return {salons,bulletins:B,syntheseLe:syn,resErr:globalThis.RES_ERR||''};
 }
 function supCalc(){
   const t=today(),lim=addDays(t,ALM.seuils(AL.regl).pavJours);
@@ -1857,7 +1861,7 @@ function supHtml(){
   const lu=AL.charge?'lecture des autres applis…':AL.ext?'autres applis lues '+(ymd(new Date(AL.ext.at))===today()?'à ':'le '+fD(ymd(new Date(AL.ext.at)),{day:'numeric',month:'short'})+' à ')+new Date(AL.ext.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):AL.err?'autres applis non lues':'';
   const LIB={rouge:['critique','critiques'],orange:['à surveiller','à surveiller'],vert:['OK','OK'],gris:['non vérifiable','non vérifiables']};
   const res=['rouge','orange','vert','gris'].map(e=>T[e]?`<b style="color:${SUP_ETAT[e][1]}">${T[e]} ${LIB[e][T[e]>1?1:0]}</b>`:'').filter(Boolean).join(' · ');
-  const tete=`<div class="albh"><button class="btn sm" onclick="AL.vue='';AL.m='';AL.fe='';alPeindre()" title="Revenir au mur de supervision">← Mur</button><h2>Les 62 indicateurs</h2><span class="albs">${T.n} indicateurs : ${res}</span><span class="sp"></span><small>${esc(lu)}</small>
+  const tete=`<div class="albh"><button class="btn sm" onclick="AL.vue='';AL.m='';AL.fe='';alPeindre()" title="Revenir au mur de supervision">← Mur</button><h2>Les ${T.n} indicateurs</h2><span class="albs">${T.n} indicateurs : ${res}</span><span class="sp"></span><small>${esc(lu)}</small>
       <button class="btn sm" onclick="alCharger(true)" ${AL.charge?'disabled':''} title="Relire les consommations, compteurs, températures, tickets, demandes et réserves">↻ Actualiser</button>
       <a class="btn sm" href="${SUP_SHEET}" target="_blank" rel="noopener" title="Le cahier des charges des indicateurs (seuils, porteurs, références)">📑 Cahier des charges</a>
       ${alAdmin()?'<button class="btn sm" onclick="alReglages()" title="Qui voit la supervision, et à partir de quels seuils">⚙️ Réglages</button>':''}</div>`;
@@ -1884,7 +1888,7 @@ function supHtml(){
       ${x.id==='edl'&&(!f||f==='alerte')?edlPanneau():''}</section>`}).join('');
   const mq=alMasques(),HG=R.horsGrille.filter(a=>!mq[a.id]);
   const hors=!m&&!f&&HG.length?`<section class="supm"><h3>📎 Autres points remontés par l'appli (hors cahier des charges)</h3>
-      <p class="hint">Points que l'appli détecte mais qui ne correspondent à aucun des 62 indicateurs : à rattacher dans le cahier des charges si besoin.</p>
+      <p class="hint">Points que l'appli détecte mais qui ne correspondent à aucun des indicateurs : à rattacher dans le cahier des charges si besoin.</p>
       ${HG.map(a=>ligneAl(a,true)).join('')}</section>`:'';
   return `<section class="alb">${tete}${bandeau}<div class="albt">${tuiles}</div>${chips}
     ${AL.err?`<p class="hint negt">Lecture des autres applis impossible : ${esc(AL.err)}</p>`:''}
@@ -1932,6 +1936,7 @@ function supMurHtml(){
   const tb=(v,w)=>v>0?(w?'is-warn':'is-bad'):'is-ok';
   const bud=[32,33,34].map(byN),budN=bud.reduce((n,i)=>n+i.alertes.filter(a=>a.niv>=2).length,0),budE=murEtat(bud);
   const con=I.filter(i=>i.mod==='con'),conN=con.reduce((n,i)=>n+i.alertes.filter(a=>a.niv>=2).length,0);
+  const RSa=ALM.rapResActives(D),RSo=RSa.filter(ALM.rapResOuverte),RSh=RSo.filter(r=>r.priorite==='Haute').length,RSl=RSo.filter(r=>r.echeance&&r.echeance<t).length;
   const tuiles=[
     tuile('t-crit','Alertes critiques',crit.length,'Alertes actives : <b>'+act.length+'</b>',tb(crit.length),"AL.vue='liste';AL.fe='alerte';alPeindre()"),
     tuile('t-penal','Alertes à risque pénal',pen.length,'Ta responsabilité ou celle de l\'exploitant',tb(pen.length),"AL.vue='liste';AL.fe='penal';alPeindre()"),
@@ -1940,7 +1945,7 @@ function supMurHtml(){
     tuile('t-edl','EDL en cours',Y.compte.enCours,'Réserves en cours : <b>'+Y.compte.reserves+'</b> salon(s)',tb(nMod('edl'),1),"supPreuve(57)"),
     tuile('t-res','Réserves ouvertes',Y.devisLu?resOuv:'—',Y.devisLu?(secu?'<b class="sv-bad">dont '+secu+' sécurité</b>':'aucune réserve sécurité'):'Devis EDL non lu',secu?'is-bad':resOuv?'is-warn':Y.devisLu?'is-ok':'',"supPreuve(58)"),
     tuile('t-budget','Budget et projets',budN,budE==='gris'?'Aucune donnée budgétaire':'Points à surveiller (OPEX, CAPEX, atterrissage)',budE==='gris'?'':tb(budN,1),"supPreuve(32)"),
-    tuile('t-conf','Conformité',conN,murEtat(con)==='gris'&&!conN?'Non vérifiable : sources à brancher':'Échéances DESP, vérifications, observations',murEtat(con)==='gris'&&!conN?'':tb(conN),"supPreuve(49)")
+    tuile('t-conf','Conformité',conN,RSa.length?'Réserves ouvertes : <b>'+RSo.length+'</b>'+(RSh?' · haute : <b>'+RSh+'</b>':'')+(RSl?' · <b class="sv-bad">'+RSl+' en retard</b>':''):murEtat(con)==='gris'&&!conN?'Non vérifiable : sources à brancher':'Échéances DESP, vérifications, observations',murEtat(con)==='gris'&&!conN?'':tb(conN),RSa.length?"supPreuve(50)":"supPreuve(49)")
   ].join('');
   // --- état par domaine (les 10 modules du cahier des charges)
   const mat=SUPM.MODULES.map(m=>{const L=I.filter(i=>i.mod===m.id),e=murEtat(L),c={rouge:0,orange:0,vert:0,gris:0};L.forEach(i=>c[i.etat]++);
@@ -1964,7 +1969,7 @@ function supMurHtml(){
       <div class="w-clock" id="mur-clock">${esc(murHeure())}</div><div class="w-asof">${esc(lu)}</div>
       <div class="w-global ${glob[1]}">Situation : ${glob[0]}</div>
       <div class="w-tools"><button class="btn sm" onclick="alCharger(true)" ${AL.charge?'disabled':''} title="Relire les autres applis">↻</button>
-      <button class="btn sm" onclick="AL.vue='liste';AL.m='';AL.fe='';alPeindre()" title="Le détail des 62 indicateurs, avec leur preuve">📋 62 indicateurs</button>
+      <button class="btn sm" onclick="AL.vue='liste';AL.m='';AL.fe='';alPeindre()" title="Le détail des ${I.length} indicateurs, avec leur preuve">📋 ${I.length} indicateurs</button>
       <button class="btn sm" onclick="murPleinEcran()" title="Plein écran (mur d'écrans)">⛶</button>
       ${alAdmin()?'<button class="btn sm" onclick="alReglages()" title="Accès et seuils">⚙️</button>':''}</div></header>`;
   return `<section class="sv-mur"><div class="w" id="sv-wall">${tete}
