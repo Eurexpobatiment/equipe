@@ -123,7 +123,7 @@ export function superviser({ D, ext, regl, auj, maintenant, moi, manquesPav, env
     63: () => rsCtl(RSo.filter(r => r.echeance), 'échéance'),
     64: () => rsCtl(RSo, 'réserve ouverte'),
     65: () => ['Gestion conformité › Réserves des rapports', 'aucune réserve « À arbitrer » sur ' + pl(RSo.length, 'ouverte')],
-    66: () => ['Gestion conformité › Réserves des rapports › Devis', pl((D.ResDevis || []).length, 'devis') + ' contrôlé' + ((D.ResDevis || []).length > 1 ? 's' : '')],
+    66: () => ['Gestion conformité › Réserves des rapports › Devis', (D.ResDevis || []).length + ' devis contrôlé' + ((D.ResDevis || []).length > 1 ? 's' : '')],
     67: () => { const lv = RS.filter(r => r.statut === 'Levée').length, t = RS.filter(r => r.statut !== 'Sans suite').length; return ['Gestion conformité › Réserves des rapports', pl(nRap(RS), 'rapport') + ' · ' + (t ? Math.round(lv / t * 100) : 0) + ' % de réserves levées (' + lv + '/' + t + ')']; }
   });
   const VEILLE = [42, 43, 44, 45, 46, 47];
@@ -132,7 +132,7 @@ export function superviser({ D, ext, regl, auj, maintenant, moi, manquesPav, env
     33: () => !nb(D.Projets || []) && 'Aucun projet saisi dans Suivi projets.',
     50: () => rsVide('Aucune réserve dans Gestion conformité › Réserves des rapports (importe les rapports de vérification).'),
     51: () => rsVide('') || (!RScs.length && 'Aucun rapport « Commission de sécurité » dans Gestion conformité › Réserves des rapports (saisis les prescriptions du dernier PV).'),
-    63: () => rsVide('Aucune réserve importée.'), 64: () => rsVide('Aucune réserve importée.'), 65: () => rsVide('Aucune réserve importée.'), 67: () => rsVide('Aucune réserve importée.'),
+    63: () => rsVide('Aucune réserve importée.') || (!RSo.some(r => r.echeance) && 'Aucune échéance de levée renseignée sur les réserves ouvertes : à saisir pour suivre ce point.'), 64: () => rsVide('Aucune réserve importée.'), 65: () => rsVide('Aucune réserve importée.'), 67: () => rsVide('Aucune réserve importée.'),
     66: () => rsVide('') || (!nb(D.ResDevis || []) && 'Aucun devis de levée saisi.'), 57: () => !nb(D.EDL || []) && 'Aucune fiche EDL dans la Régie.', 60: () => !nb(D.EDL || []) && 'Aucune fiche EDL dans la Régie.' };
 
   const indicateurs = INDICATEURS.map(d => {
