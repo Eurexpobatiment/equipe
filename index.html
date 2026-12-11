@@ -5470,11 +5470,20 @@ function csGo(){
 function csHtml(o){
   const A=(D.Reserves||[]).filter(r=>r.archive!=='oui'),inP=d=>d&&(!o.du||d>=o.du)&&d<=o.au,dd=s=>s?rsD(s):'—';
   const pl=(n,s)=>n+' '+s+(n>1?'s':'');
-  // vérifications : rapports du registre e-carnet + rapports présents dans les réserves, avec leurs compteurs
-  const V=RS_RAPPORTS.filter(r=>r[0]!=='Commission de sécurité').map(r=>({fam:r[0],obj:r[1],org:r[2],date:r[3],num:r[4],type:r[5]||'Organisme agréé',L:[]}));
-  const lie=x=>V.find(v=>v.org===x.organisme&&v.fam===x.domaine&&((x.numRapport&&v.num&&x.numRapport===v.num)||(x.dateRapport&&x.dateRapport===v.date)))
-    ||V.find(v=>v.org===x.organisme&&x.numRapport&&v.num===x.numRapport&&(!x.dateRapport||x.dateRapport===v.date));
-  A.forEach(x=>{let v=lie(x);if(!v){v=V.find(z=>z.extra&&z.k===rsKey(x));if(!v)V.push(v={extra:1,k:rsKey(x),fam:x.domaine||'—',obj:'',org:x.organisme||'',date:x.dateRapport||'',num:x.numRapport||'',type:x.typeRapport||'Organisme agréé',L:[]})}v.L.push(x)});
+  // vérifications : une ligne par rapport suivi dans les réserves (celui qui fait foi), puis les rapports du registre e-carnet
+  // qu'aucun de ces rapports ne recouvre (même organisme et même date / n°, ou même famille plus récente)
+  const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const STOP=new Set(['verification','organisme','agree','entretien','controle','visite','annuelle','synthese','periodique','des','les','materiels','pour','avec','rapport','rapports']);
+  const tok=t=>new Set(nrm(t).split(/[^a-z0-9.]+/).map(x=>x.replace(/\.+$/,'')).filter(x=>x.length>=3&&!STOP.has(x)));
+  const G={};A.forEach(x=>{const k=rsKey(x);(G[k]=G[k]||{fam:x.domaine||'—',obj:'',org:x.organisme||'',date:x.dateRapport||'',num:x.numRapport||'',type:x.typeRapport||'Organisme agréé',L:[]}).L.push(x)});
+  const V=Object.values(G);
+  RS_RAPPORTS.filter(r=>r[0]!=='Commission de sécurité').forEach(r=>{const e={fam:r[0],obj:r[1],org:r[2],date:r[3],num:r[4],type:r[5]||'Organisme agréé'},te=tok(e.fam+' '+e.obj),pluri=/triennal|quinquennal/i.test(e.obj);
+    let best=null,sc=0;V.filter(v=>v.L&&nrm(v.org)===nrm(e.org)).forEach(v=>{let n;
+      if((e.date&&v.date===e.date)||(e.num&&v.num===e.num))n=99;
+      else if(pluri)n=0;
+      else{const tv=tok(v.fam),com=[...tv].filter(x=>te.has(x)).length;n=(com>=2||(com>=1&&[...tv].every(x=>te.has(x))))&&(!v.date||v.date>=e.date)?com:0}
+      if(n>sc){sc=n;best=v}});
+    if(best){if(!best.obj)best.obj=e.obj;return}V.push({...e,L:[]})});
   V.sort((a,b)=>String(a.fam).localeCompare(String(b.fam),'fr')||String(b.date).localeCompare(String(a.date)));
   const ouv=A.filter(rsOuvert),lev=A.filter(r=>r.statut==='Levée'&&inP(r.dateLevee)).sort((a,b)=>String(a.dateLevee).localeCompare(String(b.dateLevee)));
   const sol=A.filter(r=>!rsOuvert(r)).length,haute=ouv.filter(r=>r.priorite==='Haute').length;
