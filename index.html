@@ -4429,7 +4429,7 @@ function despEtat(){const L=D.Desp.filter(e=>e.statut!=='Hors suivi');let late=0
 function vConformite(el){
   if(!CF_SUB.some(s=>s[0]===UI.cf))UI.cf='DESP';
   const st=despEtat();
-  el.innerHTML=`<div class="bar"><h2>Gestion conformité</h2></div>
+  el.innerHTML=`<div class="bar"><h2>Gestion conformité</h2><span class="sp"></span><button class="btn" onclick="csOuvrir()" title="Document à imprimer ou en PDF pour les pompiers : vérifications, réserves, registre de sécurité">🚒 Synthèse commission de sécurité</button></div>
     <div class="seg-ctl bsub">${CF_SUB.map(([k,l])=>`<button class="${UI.cf===k?'on':''}" onclick="UI.cf='${k}';render()">${l}${k==='DESP'&&st.late?` <span class="badge">${st.late}</span>`:''}${k==='RES'&&rsEtat().late?` <span class="badge">${rsEtat().late}</span>`:''}${k==='REG'&&(D.Registre||[]).some(x=>!x.signature)?` <span class="badge" title="Passages à faire signer">${rgEtat().aSig}</span>`:''}</button>`).join('')}</div><div id="cfview"></div>`;
   ({DESP:vDesp,RES:vReserves,REG:vRegistre})[UI.cf]($('#cfview'));
 }
@@ -5436,6 +5436,94 @@ async function rgExport(){
     const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});
     ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:k==='Réserves concernées'?70:Math.min(40,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').split('\n')[0].length+1)))}));
     XLSX.utils.book_append_sheet(wb,ws,'Registre');XLSX.writeFile(wb,`Registre de securite Eurexpo - ${today()}.xlsx`)}catch(e){toast(e.message,1)}
+}
+
+/* ================== CONFORMITÉ › SYNTHÈSE COMMISSION DE SÉCURITÉ ==================
+   Document imprimable (ou PDF) pour les pompiers : vérifications réglementaires et réserves, réserves levées sur la période,
+   réserves restant à lever, passages au registre de sécurité (contrôles et levées, signés) */
+function csOuvrir(){
+  const com=RS_RAPPORTS.filter(r=>r[0]==='Commission de sécurité').map(r=>r[3]).sort().pop()||'';
+  modal(`<h2>🚒 Synthèse pour la commission de sécurité</h2>
+    <p class="hint">Document à imprimer ou à enregistrer en PDF : vérifications réglementaires, état des réserves, réserves levées et passages au registre de sécurité sur la période.</p>
+    <div class="form">
+      <label class="fl"><span>Depuis le</span><input type="date" id="cs_du" value="${com}"></label>
+      <label class="fl"><span>Jusqu'au</span><input type="date" id="cs_au" value="${today()}"></label>
+      <label class="fl"><span>Date de la commission</span><input type="date" id="cs_date" value="${today()}"></label>
+      <label class="fl"><span>Établissement</span><input id="cs_etab" value="${esc(lsGet('equipe.csEtab')||'Parc des expositions Eurexpo Lyon')}" autocomplete="off"></label>
+      <div class="fl full"><span>Contenu</span><div class="multi">${[['ver','Vérifications réglementaires'],['rest','Réserves restant à lever'],['lev','Réserves levées sur la période'],['reg','Registre de sécurité (passages signés)']].map(([k,l])=>`<label class="mchip"><input type="checkbox" id="cs_${k}" checked><span>${l}</span></label>`).join('')}</div></div>
+      <label class="chk full"><input type="checkbox" id="cs_sig" checked> Montrer les signatures des intervenants</label>
+    </div>
+    <p class="hint">Par défaut, la période part de la dernière commission enregistrée${com?` (${rsD(com)})`:''}.</p>
+    <div class="err" id="ferr"></div>
+    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="csGo()">🖨️ Éditer la synthèse</button></div>`);
+}
+function csGo(){
+  const v=k=>$('#cs_'+k).value,c=k=>$('#cs_'+k).checked,o={du:v('du'),au:v('au')||today(),date:v('date'),etab:v('etab').trim(),ver:c('ver'),rest:c('rest'),lev:c('lev'),reg:c('reg'),sig:c('sig')};
+  if(o.du&&o.du>o.au)return $('#ferr').textContent='La date de début est après la date de fin';
+  lsSet('equipe.csEtab',o.etab);
+  const w=window.open('','_blank');if(!w)return toast('Fenêtre bloquée par le navigateur : autorise les fenêtres pour ce site',1);
+  closeModal();w.document.write(csHtml(o));w.document.close();
+  const go=()=>{if(w._p)return;w._p=1;setTimeout(()=>{try{w.focus();w.print()}catch(e){}},250)},im=[...w.document.images].filter(i=>!i.complete);
+  if(im.length){let n=im.length;im.forEach(i=>i.onload=i.onerror=()=>{if(--n<=0)go()});setTimeout(go,3000)}else go();
+}
+function csHtml(o){
+  const A=(D.Reserves||[]).filter(r=>r.archive!=='oui'),inP=d=>d&&(!o.du||d>=o.du)&&d<=o.au,dd=s=>s?rsD(s):'—';
+  const pl=(n,s)=>n+' '+s+(n>1?'s':'');
+  // vérifications : rapports du registre e-carnet + rapports présents dans les réserves, avec leurs compteurs
+  const V=RS_RAPPORTS.filter(r=>r[0]!=='Commission de sécurité').map(r=>({fam:r[0],obj:r[1],org:r[2],date:r[3],num:r[4],type:r[5]||'Organisme agréé',L:[]}));
+  const lie=x=>V.find(v=>v.org===x.organisme&&v.fam===x.domaine&&((x.numRapport&&v.num&&x.numRapport===v.num)||(x.dateRapport&&x.dateRapport===v.date)))
+    ||V.find(v=>v.org===x.organisme&&x.numRapport&&v.num===x.numRapport&&(!x.dateRapport||x.dateRapport===v.date));
+  A.forEach(x=>{let v=lie(x);if(!v){v=V.find(z=>z.extra&&z.k===rsKey(x));if(!v)V.push(v={extra:1,k:rsKey(x),fam:x.domaine||'—',obj:'',org:x.organisme||'',date:x.dateRapport||'',num:x.numRapport||'',type:x.typeRapport||'Organisme agréé',L:[]})}v.L.push(x)});
+  V.sort((a,b)=>String(a.fam).localeCompare(String(b.fam),'fr')||String(b.date).localeCompare(String(a.date)));
+  const ouv=A.filter(rsOuvert),lev=A.filter(r=>r.statut==='Levée'&&inP(r.dateLevee)).sort((a,b)=>String(a.dateLevee).localeCompare(String(b.dateLevee)));
+  const sol=A.filter(r=>!rsOuvert(r)).length,haute=ouv.filter(r=>r.priorite==='Haute').length;
+  const P=(D.Registre||[]).filter(x=>inP(x.date)).sort((a,b)=>(a.date+(a.arrivee||'')).localeCompare(b.date+(b.arrivee||'')));
+  const nVis=P.filter(x=>rgMot(x)==='Visite réglementaire / contrôle').length;
+  // passages au registre liés à une réserve (preuve de levée)
+  const pass=id=>(D.Registre||[]).filter(x=>rgIds(x).includes(id)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  const etat=r=>`<span class="st ${r.statut==='Levée'?'ok':r.statut==='En cours'?'ec':r.statut==='Sans suite'||r.statut==='Sans action'?'gr':'af'}">${esc(r.statut)}</span>`;
+  const base=location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'');
+  const per=(o.du?'du '+rsD(o.du)+' ':'')+'au '+rsD(o.au);
+  const kpi=(l,n,s)=>`<div class="k"><b>${n}</b><span>${l}</span>${s?`<small>${s}</small>`:''}</div>`;
+  const secVer=!o.ver?'':`<h2>Vérifications réglementaires et entretiens</h2>
+    <table><thead><tr><th>Famille</th><th>Objet</th><th>Organisme / prestataire</th><th>Type</th><th class="nw">Dernier rapport</th><th>N°</th><th class="c">Réserves</th><th class="c">Levées</th><th class="c">Restantes</th></tr></thead><tbody>
+    ${V.map(v=>{const n=v.L.length,l=v.L.filter(r=>!rsOuvert(r)).length,rst=n-l;return `<tr><td><b>${esc(v.fam)}</b></td><td>${esc(v.obj)}</td><td>${esc(v.org)}</td><td><small>${esc(v.type)}</small></td><td class="nw">${dd(v.date)}</td><td><small>${esc(v.num)}</small></td><td class="c">${n||'—'}</td><td class="c">${n?l:''}</td><td class="c ${rst?'rst':''}">${n?rst:''}</td></tr>`}).join('')}
+    </tbody></table>`;
+  const secRest=!o.rest?'':`<h2>Réserves restant à lever (${ouv.length})</h2>${ouv.length?`
+    <table><thead><tr><th>Famille</th><th>Rapport</th><th>Réf.</th><th>Observation</th><th>Localisation</th><th>Action engagée</th><th class="nw">Échéance</th><th>Statut</th></tr></thead><tbody>
+    ${ouv.sort((a,b)=>(RS_PRIO.indexOf(a.priorite||'zz')-RS_PRIO.indexOf(b.priorite||'zz'))||String(a.domaine).localeCompare(String(b.domaine),'fr')||rsNum(a.ref).localeCompare(rsNum(b.ref))).map(r=>{const d=rsDev(r.devisId);
+      return `<tr><td><b>${esc(r.domaine)}</b>${r.priorite==='Haute'?'<br><span class="st af">Priorité haute</span>':''}</td><td><small>${esc(r.organisme)}<br>${dd(r.dateRapport)}</small></td><td class="c">${esc(r.ref)}</td><td class="obs">${esc(r.observation)}</td><td>${esc(r.localisation)}</td>
+      <td><small>${esc([r.action,r.entreprise&&'Prestataire : '+r.entreprise,d&&('Devis '+(d.numero||'')+' ('+(d.statut||'')+')')].filter(Boolean).join(' · '))}</small></td><td class="nw">${dd(r.echeance)}</td><td>${etat(r)}</td></tr>`}).join('')}
+    </tbody></table>`:'<p>Aucune réserve en attente de levée.</p>'}`;
+  const secLev=!o.lev?'':`<h2>Réserves levées ${esc(per)} (${lev.length})</h2>${lev.length?`
+    <table><thead><tr><th class="nw">Levée le</th><th>Famille</th><th>Rapport</th><th>Réf.</th><th>Observation</th><th>Levée par / justificatif</th></tr></thead><tbody>
+    ${lev.map(r=>{const p=pass(r.id),pcs=rsPcs(r);return `<tr><td class="nw">${dd(r.dateLevee)}</td><td><b>${esc(r.domaine)}</b></td><td><small>${esc(r.organisme)}<br>${dd(r.dateRapport)}</small></td><td class="c">${esc(r.ref)}</td><td class="obs">${esc(r.observation)}${r.localisation?` <small>(${esc(r.localisation)})</small>`:''}</td>
+      <td><small>${esc([r.entreprise,r.justificatif,pcs.length&&'Rapport de levée : '+pcs.map(x=>x.n).join(', '),p&&('Registre de sécurité du '+rsD(p.date)+' – '+p.entreprise+(p.signature?' (signé)':''))].filter(Boolean).join(' · '))}</small></td></tr>`}).join('')}
+    </tbody></table>`:'<p>Aucune réserve levée sur la période.</p>'}`;
+  const secReg=!o.reg?'':`<h2>Registre de sécurité : passages des entreprises ${esc(per)} (${P.length})</h2>${P.length?`
+    <table><thead><tr><th class="nw">Date</th><th>Motif</th><th>Entreprise / intervenant</th><th>Objet</th><th>Résultat</th>${o.sig?'<th>Signature</th>':'<th>Signé</th>'}</tr></thead><tbody>
+    ${P.map(x=>`<tr><td class="nw">${dd(x.date)}${rgH(x)?'<br><small>'+esc(rgH(x))+'</small>':''}</td><td><small>${esc(rgMot(x))}</small></td><td><b>${esc(x.entreprise)}</b>${x.intervenant?'<br><small>'+esc(x.intervenant)+'</small>':''}</td>
+      <td>${esc(x.objet||'')}${rgIds(x).length?`<br><small>${pl(rgIds(x).length,'réserve')} concernée${rgIds(x).length>1?'s':''}</small>`:''}</td><td><small>${esc(x.resultat||'')}${x.observations?'<br>'+esc(x.observations):''}</small></td>
+      <td class="sg">${x.signature?(o.sig?`<img src="${x.signature}"><br><small>${esc(x.signataire||'')}</small>`:'Oui'):'<small>Non signé</small>'}</td></tr>`).join('')}
+    </tbody></table>`:'<p>Aucun passage enregistré sur la période.</p>'}`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Synthèse commission de sécurité - ${esc(o.etab)} - ${rsD(o.date||today())}</title>
+<style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1c1c1c;margin:0 auto;padding:18px;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.top{display:flex;align-items:center;gap:16px;border-bottom:3px solid #004B46;padding-bottom:8px}.top img{height:46px}.top h1{font-size:20px;margin:0 0 3px;color:#004B46}.top .s{color:#4b5563;font-size:12px}
+.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 20px;background:#f0f2f2;border-left:8px solid #3FB498;padding:8px 12px;margin:10px 0;font-size:12px}
+.kp{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0 4px}.k{border:1px solid #c9d0d0;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column}.k b{font-size:20px;color:#004B46}.k span{font-size:10.5px;text-transform:uppercase;color:#4b5563}.k small{color:#6b7280}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#004B46;margin:18px 0 6px;display:flex;align-items:center;gap:8px;break-after:avoid}h2::before{content:'';width:22px;height:8px;background:#3FB498;flex:none}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9d0d0;padding:4px 6px;text-align:left;vertical-align:top}th{background:#004B46;color:#fff;font-size:10.5px}thead{display:table-header-group}tr{break-inside:avoid}
+td.c,th.c{text-align:center}.nw{white-space:nowrap}td.obs{max-width:330px}td.rst{font-weight:700;color:#b42318}small{color:#4b5563}td.sg{width:150px;text-align:center}td.sg img{max-width:140px;max-height:50px}
+.st{display:inline-block;border-radius:3px;padding:1px 6px;font-size:10px;font-weight:700;white-space:nowrap}.st.ok{background:#e8f6ee;color:#1d6b40}.st.ec{background:#fff5e0;color:#9a5a00}.st.af{background:#fdecea;color:#b42318}.st.gr{background:#eceff3;color:#4b5563}
+.vis{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:20px;break-inside:avoid}.vis div{border:1px solid #c9d0d0;height:80px;padding:6px;color:#4b5563}
+.foot{margin-top:10px;color:#6b7280;font-size:10px}@media print{button{display:none}body{padding:0}}</style></head><body>
+<div class="top"><img src="${base}logo.png" alt="GL events Lyon" onerror="this.remove()"><div><h1>Synthèse pour la commission de sécurité</h1><div class="s">${esc(o.etab)} · Service Bâtiment · vérifications réglementaires, réserves et registre de sécurité</div></div></div>
+<div class="meta"><div><b>Commission du :</b> ${o.date?rsD(o.date):'—'}</div><div><b>Période :</b> ${esc(per)}</div><div><b>Édité le :</b> ${rsD(today())} par ${esc(me||'')}</div></div>
+<div class="kp">${kpi('Rapports suivis',V.length)}${kpi('Réserves',A.length)}${kpi('Levées / soldées',sol,A.length?Math.round(sol*100/A.length)+' %':'')}${kpi('Restant à lever',ouv.length,haute?pl(haute,'priorité')+' haute'+(haute>1?'s':''):'')}${kpi('Levées sur la période',lev.length)}${kpi('Passages au registre',P.length,nVis?pl(nVis,'visite')+' de contrôle':'')}</div>
+${secVer}${secRest}${secLev}${secReg}
+<div class="vis"><div>Visa du responsable de l'établissement</div><div>Observations de la commission</div></div>
+<p class="foot">Document établi d'après le suivi des réserves des rapports de vérification et le registre de sécurité tenus dans l'appli du service Bâtiment. Les rapports complets sont consultables sur demande.</p>
+<p><button onclick="print()">🖨️ Imprimer / enregistrer en PDF</button></p></body></html>`;
 }
 
 /* ================== CLEFS ================== */
