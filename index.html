@@ -542,7 +542,9 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .rgresf{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.rgresf input[type=search]{flex:1;min-width:200px}
 .rgres{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fafbfc}
 .rgri{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13.5px;cursor:pointer;text-transform:none;letter-spacing:0;color:inherit}.rgri:last-child{border-bottom:0}
-.rgri.on{background:#eef7f4}.rgri input{margin-top:3px;flex:none}.rgri .rssel{font-size:11px;padding:1px 7px;border-radius:8px;pointer-events:none}
+.rgri.on{background:#eef7f4}.rgov .rgri input{margin-top:3px;flex:none;width:18px;height:18px;min-height:0;padding:0}.rgri>span{flex:1;min-width:0;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--text,#1c1c1c);line-height:1.35}
+.rgov .rgresf select{flex:0 1 230px;width:auto}.rgov .rgresf .chk{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;text-transform:none;letter-spacing:0}.rgov .rgresf .chk input,.rgov .chk input[type=checkbox]{width:18px;height:18px;flex:none;min-height:0;padding:0}
+.rgresb{font-size:12.5px;margin:0 0 6px}.rgri .rssel{font-size:11px;padding:1px 7px;border-radius:8px;pointer-events:none}
 .rglev{align-self:end;padding-bottom:8px}
 .rgsigb{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.rgsigb h3{margin:0 0 8px;font-size:15px}.rgsigb .chk,.rgov>.mod>.chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:6px 0 10px}
 .rgpadw{margin:8px 0}.rgpadh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px}
@@ -5293,7 +5295,9 @@ function rgEdit(id,preset){
       <label class="fl full"><span>Objet de l'intervention</span><textarea id="rg_objet" rows="2">${esc(o.objet||'')}</textarea></label>
       <label class="chk full" id="rg_resadd"><input type="checkbox" onchange="RGP.voirRes=this.checked;rgMotifVis()"> Rattacher des réserves des rapports à ce passage</label>
       <div class="fl full" id="rg_resw"><span>Réserves concernées <b id="rg_n"></b></span>
-        <div class="rgresf"><input id="rg_q" type="search" placeholder="Filtrer (famille, réf., observation, local…)" oninput="rgListe()"><label class="chk"><input type="checkbox" id="rg_tout" onchange="RGP.tout=this.checked;rgListe()"> Toutes les réserves non levées</label></div>
+        <div class="rgresf"><select id="rg_fam" onchange="rgListe()"><option value="">Famille : toutes</option>${[...new Set((D.Reserves||[]).filter(r=>r.archive!=='oui'&&rsOuvert(r)).map(r=>r.domaine).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).map(f=>`<option>${esc(f)}</option>`).join('')}</select>
+          <input id="rg_q" type="search" placeholder="Filtrer (réf., observation, local…)" oninput="rgListe()"><label class="chk"><input type="checkbox" id="rg_tout" onchange="RGP.tout=this.checked;rgListe()"> Toutes les réserves non levées</label></div>
+        <div class="rgresb"><a href="#" onclick="rgCocheTout(1);return false">Cocher toutes les réserves affichées</a> · <a href="#" onclick="rgCocheTout(0);return false">Tout décocher</a></div>
         <div class="rgres" id="rg_res"></div></div>
       <label class="fl"><span>Résultat</span><select id="rg_resultat" onchange="rgLevVis()"></select></label>
       <label class="chk rglev" id="rg_levw"><input type="checkbox" id="rg_lev" checked> Passer les réserves cochées en « Levée » (date du passage)</label>
@@ -5319,17 +5323,19 @@ function rgMotifVis(){const m=RGP.motif||RG_LEV,lev=m===RG_LEV,s=$('#rg_resultat
   const w=$('#rg_resw'),a=$('#rg_resadd');if(w)w.style.display=lev||RGP.voirRes||RGP.sel.size?'':'none';if(a){a.style.display=lev||RGP.sel.size?'none':'';a.querySelector('input').checked=!!RGP.voirRes}
   const ob=$('#rg_objet');if(ob)ob.placeholder=lev?'Ex. : remplacement des détecteurs signalés':m==='Visite réglementaire / contrôle'?'Ex. : vérification périodique SSI, contrôle Q18, visite triennale…':'Ex. : entretien semestriel';
   rgLevVis()}
-function rgListe(){const box=$('#rg_res');if(!box)return;const q=($('#rg_q').value||'').trim().toLowerCase(),ent=($('#rg_entreprise').value||'').trim().toLowerCase();
+function rgListe(){const box=$('#rg_res');if(!box)return;const q=($('#rg_q').value||'').trim().toLowerCase(),ent=($('#rg_entreprise').value||'').trim().toLowerCase(),fam=($('#rg_fam')||{}).value||'';
   const entOf=r=>String(r.entreprise||(rsDev(r.devisId)||{}).entreprise||'').toLowerCase();
   const A=(D.Reserves||[]).filter(r=>r.archive!=='oui');
-  let L=A.filter(r=>RGP.sel.has(r.id)||(rsOuvert(r)&&(RGP.tout||(ent&&(entOf(r).includes(ent)||ent.includes(entOf(r))&&entOf(r)))) ));
+  // famille choisie : toutes ses réserves non levées (le prestataire n'est pas toujours renseigné) ; sinon celles de l'entreprise
+  let L=A.filter(r=>RGP.sel.has(r.id)||(rsOuvert(r)&&(fam?r.domaine===fam:(RGP.tout||(ent&&(entOf(r).includes(ent)||ent.includes(entOf(r))&&entOf(r)))))));
   if(q)L=L.filter(r=>RGP.sel.has(r.id)||[r.domaine,r.organisme,r.ref,r.observation,r.localisation,r.entreprise,r.numRapport].join(' ').toLowerCase().includes(q));
   L.sort((a,b)=>(RGP.sel.has(b.id)-RGP.sel.has(a.id))||String(a.domaine).localeCompare(String(b.domaine),'fr')||rsNum(a.ref).localeCompare(rsNum(b.ref)));
   const manq=[...RGP.sel].filter(id=>!A.some(r=>r.id===id)),T=Object.fromEntries(rgTxt((D.Registre||[]).find(z=>z.id===RGP.id)).map(o=>[o.id,o.t]));
   box.innerHTML=L.map(r=>`<label class="rgri ${RGP.sel.has(r.id)?'on':''}"><input type="checkbox" value="${r.id}" ${RGP.sel.has(r.id)?'checked':''} onchange="rgCoche(this)"><span><b>${esc([r.domaine,r.ref&&'réf. '+r.ref].filter(Boolean).join(' · '))}</b> <span class="rssel ${RS_CL[r.statut]||''}">${esc(RS_COURT[r.statut]||r.statut)}</span><br>${esc(String(r.observation||'').slice(0,220))}${r.localisation?` <small class="hint">📍 ${esc(r.localisation)}</small>`:''}${r.entreprise?` <small class="hint">· ${esc(r.entreprise)}</small>`:''}</span></label>`).join('')
     +manq.map(id=>`<label class="rgri on"><input type="checkbox" value="${id}" checked onchange="rgCoche(this)"><span><i>${esc(T[id]||'Réserve supprimée')}</i></span></label>`).join('')
-    ||`<p class="hint" style="padding:8px">${ent||RGP.tout?'Aucune réserve non levée trouvée'+(ent&&!RGP.tout?' pour cette entreprise : coche « Toutes les réserves non levées » pour choisir dans la liste complète.':'.'):'Saisis l\'entreprise pour voir ses réserves, ou coche « Toutes les réserves non levées ».'}</p>`;
+    ||`<p class="hint" style="padding:8px">${fam?'Aucune réserve non levée pour cette famille.':ent||RGP.tout?'Aucune réserve non levée trouvée'+(ent&&!RGP.tout?' pour cette entreprise : coche « Toutes les réserves non levées » pour choisir dans la liste complète.':'.'):'Choisis la famille (Sprinkler, Q18, SSI…) ou saisis l\'entreprise pour voir ses réserves, ou coche « Toutes les réserves non levées ».'}</p>`;
   const n=$('#rg_n');if(n)n.textContent=RGP.sel.size?'· '+RGP.sel.size+' cochée'+(RGP.sel.size>1?'s':''):''}
+function rgCocheTout(on){document.querySelectorAll('#rg_res .rgri input').forEach(i=>{i.checked=!!on;on?RGP.sel.add(i.value):RGP.sel.delete(i.value);i.closest('.rgri').classList.toggle('on',!!on)});const n=$('#rg_n');if(n)n.textContent=RGP.sel.size?'· '+RGP.sel.size+' cochée'+(RGP.sel.size>1?'s':''):''}
 function rgCoche(i){i.checked?RGP.sel.add(i.value):RGP.sel.delete(i.value);i.closest('.rgri').classList.toggle('on',i.checked);const n=$('#rg_n');if(n)n.textContent=RGP.sel.size?'· '+RGP.sel.size+' cochée'+(RGP.sel.size>1?'s':''):''}
 // texte gardé pour chaque réserve (au cas où elle serait supprimée plus tard)
 function rgTxtDe(ids,ancien){const T=Object.fromEntries(rgTxt(ancien).map(o=>[o.id,o.t]));return JSON.stringify(ids.map(id=>{const r=(D.Reserves||[]).find(z=>z.id===id);return {id,t:(r?rgResLib(r):T[id]||'Réserve supprimée').slice(0,300)}}))}
