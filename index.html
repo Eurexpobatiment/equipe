@@ -5451,6 +5451,7 @@ function csOuvrir(){
       <label class="fl"><span>Date de la commission</span><input type="date" id="cs_date" value="${today()}"></label>
       <label class="fl"><span>Établissement</span><input id="cs_etab" value="${esc(lsGet('equipe.csEtab')||'Parc des expositions Eurexpo Lyon')}" autocomplete="off"></label>
       <div class="fl full"><span>Contenu</span><div class="multi">${[['ver','Vérifications réglementaires'],['rest','Réserves restant à lever'],['lev','Réserves levées sur la période'],['reg','Registre de sécurité (passages signés)']].map(([k,l])=>`<label class="mchip"><input type="checkbox" id="cs_${k}" checked><span>${l}</span></label>`).join('')}</div></div>
+      <label class="fl full"><span>Réserves restant à lever</span><select id="cs_restm"><option value="resume">Résumé par famille + détail des priorités hautes</option><option value="haute">Détail des priorités hautes seulement</option><option value="tout">Détail de toutes les réserves (document long)</option></select></label>
       <label class="chk full"><input type="checkbox" id="cs_sig" checked> Montrer les signatures des intervenants</label>
     </div>
     <p class="hint">Par défaut, la période part de la dernière commission enregistrée${com?` (${rsD(com)})`:''}.</p>
@@ -5458,7 +5459,7 @@ function csOuvrir(){
     <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="csGo()">🖨️ Éditer la synthèse</button></div>`);
 }
 function csGo(){
-  const v=k=>$('#cs_'+k).value,c=k=>$('#cs_'+k).checked,o={du:v('du'),au:v('au')||today(),date:v('date'),etab:v('etab').trim(),ver:c('ver'),rest:c('rest'),lev:c('lev'),reg:c('reg'),sig:c('sig')};
+  const v=k=>$('#cs_'+k).value,c=k=>$('#cs_'+k).checked,o={du:v('du'),au:v('au')||today(),date:v('date'),etab:v('etab').trim(),ver:c('ver'),rest:c('rest'),lev:c('lev'),reg:c('reg'),sig:c('sig'),restm:v('restm')};
   if(o.du&&o.du>o.au)return $('#ferr').textContent='La date de début est après la date de fin';
   lsSet('equipe.csEtab',o.etab);
   const w=window.open('','_blank');if(!w)return toast('Fenêtre bloquée par le navigateur : autorise les fenêtres pour ce site',1);
@@ -5489,12 +5490,17 @@ function csHtml(o){
     <table><thead><tr><th>Famille</th><th>Objet</th><th>Organisme / prestataire</th><th>Type</th><th class="nw">Dernier rapport</th><th>N°</th><th class="c">Réserves</th><th class="c">Levées</th><th class="c">Restantes</th></tr></thead><tbody>
     ${V.map(v=>{const n=v.L.length,l=v.L.filter(r=>!rsOuvert(r)).length,rst=n-l;return `<tr><td><b>${esc(v.fam)}</b></td><td>${esc(v.obj)}</td><td>${esc(v.org)}</td><td><small>${esc(v.type)}</small></td><td class="nw">${dd(v.date)}</td><td><small>${esc(v.num)}</small></td><td class="c">${n||'—'}</td><td class="c">${n?l:''}</td><td class="c ${rst?'rst':''}">${n?rst:''}</td></tr>`}).join('')}
     </tbody></table>`;
-  const secRest=!o.rest?'':`<h2>Réserves restant à lever (${ouv.length})</h2>${ouv.length?`
+  const det=o.restm==='tout'?ouv:ouv.filter(r=>r.priorite==='Haute');
+  const fams={};ouv.forEach(r=>{const f=r.domaine||'—';(fams[f]=fams[f]||{n:0,h:0,ec:0,dv:0,late:0});const x=fams[f];x.n++;if(r.priorite==='Haute')x.h++;if(r.statut==='En cours')x.ec++;if(r.statut==='Devis / demande en attente'||r.devisId)x.dv++;if(rsRetard(r))x.late++});
+  const resume=o.restm==='resume'&&ouv.length?`<table><thead><tr><th>Famille</th><th class="c">Restant à lever</th><th class="c">dont priorité haute</th><th class="c">En cours de levée</th><th class="c">Devis / demande engagés</th><th class="c">Échéance dépassée</th></tr></thead><tbody>
+    ${Object.entries(fams).sort((a,b)=>b[1].h-a[1].h||b[1].n-a[1].n).map(([f,x])=>`<tr><td><b>${esc(f)}</b></td><td class="c">${x.n}</td><td class="c ${x.h?'rst':''}">${x.h||'—'}</td><td class="c">${x.ec||'—'}</td><td class="c">${x.dv||'—'}</td><td class="c">${x.late||'—'}</td></tr>`).join('')}
+    <tr><th>Total</th><th class="c">${ouv.length}</th><th class="c">${haute}</th><th class="c">${ouv.filter(r=>r.statut==='En cours').length}</th><th class="c">${ouv.filter(r=>r.statut==='Devis / demande en attente'||r.devisId).length}</th><th class="c">${ouv.filter(rsRetard).length}</th></tr></tbody></table>`:'';
+  const secRest=!o.rest?'':`<h2>Réserves restant à lever (${ouv.length})</h2>${resume}${o.restm!=='tout'&&ouv.length?`<h2>${det.length?'Détail des réserves de priorité haute ('+det.length+')':'Aucune réserve de priorité haute en attente'}</h2>`:''}${det.length?`
     <table><thead><tr><th>Famille</th><th>Rapport</th><th>Réf.</th><th>Observation</th><th>Localisation</th><th>Action engagée</th><th class="nw">Échéance</th><th>Statut</th></tr></thead><tbody>
-    ${ouv.sort((a,b)=>(RS_PRIO.indexOf(a.priorite||'zz')-RS_PRIO.indexOf(b.priorite||'zz'))||String(a.domaine).localeCompare(String(b.domaine),'fr')||rsNum(a.ref).localeCompare(rsNum(b.ref))).map(r=>{const d=rsDev(r.devisId);
+    ${det.sort((a,b)=>(RS_PRIO.indexOf(a.priorite||'zz')-RS_PRIO.indexOf(b.priorite||'zz'))||String(a.domaine).localeCompare(String(b.domaine),'fr')||rsNum(a.ref).localeCompare(rsNum(b.ref))).map(r=>{const d=rsDev(r.devisId);
       return `<tr><td><b>${esc(r.domaine)}</b>${r.priorite==='Haute'?'<br><span class="st af">Priorité haute</span>':''}</td><td><small>${esc(r.organisme)}<br>${dd(r.dateRapport)}</small></td><td class="c">${esc(r.ref)}</td><td class="obs">${esc(r.observation)}</td><td>${esc(r.localisation)}</td>
       <td><small>${esc([r.action,r.entreprise&&'Prestataire : '+r.entreprise,d&&('Devis '+(d.numero||'')+' ('+(d.statut||'')+')')].filter(Boolean).join(' · '))}</small></td><td class="nw">${dd(r.echeance)}</td><td>${etat(r)}</td></tr>`}).join('')}
-    </tbody></table>`:'<p>Aucune réserve en attente de levée.</p>'}`;
+    </tbody></table>`:ouv.length?'':'<p>Aucune réserve en attente de levée.</p>'}`;
   const secLev=!o.lev?'':`<h2>Réserves levées ${esc(per)} (${lev.length})</h2>${lev.length?`
     <table><thead><tr><th class="nw">Levée le</th><th>Famille</th><th>Rapport</th><th>Réf.</th><th>Observation</th><th>Levée par / justificatif</th></tr></thead><tbody>
     ${lev.map(r=>{const p=pass(r.id),pcs=rsPcs(r);return `<tr><td class="nw">${dd(r.dateLevee)}</td><td><b>${esc(r.domaine)}</b></td><td><small>${esc(r.organisme)}<br>${dd(r.dateRapport)}</small></td><td class="c">${esc(r.ref)}</td><td class="obs">${esc(r.observation)}${r.localisation?` <small>(${esc(r.localisation)})</small>`:''}</td>
