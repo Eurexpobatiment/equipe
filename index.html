@@ -4924,7 +4924,7 @@ async function rsDevisVoir(id){const d=rsDev(id);if(!d||!d.fichier||!FB||!FB.lir
     if(w)w.location=u;else{const a=document.createElement('a');a.href=u;a.download=d.fichierNom||'devis';a.click()}}catch(e){if(w)w.close();toast(e.message,1)}}
 async function rsExport(){
   // Excel mis en forme (même trame que les exports du Suivi projets) : synthèse, réserves (statuts et priorités en couleur), devis et leur détail
-  try{const X=await pjXl(),{dt}=X,L=rsTri(UI.rs?rsFiltre():(D.Reserves||[])),A=rsActifs(),st=UI.rs||{};
+  try{const X=await pjXl(),{dt}=X,L=UI.rs?rsTri(rsFiltre()):rsActifs(),A=rsActifs(),st=UI.rs||{};
     const SC={'À faire':'#B42318','Devis / demande en attente':'#B26B00','En cours':'#1F5FA8','À arbitrer':'#6A3D91','Levée':'#1D6B40','Sans action':'#4B5563','Sans suite':'#6B7280'};
     const PC={'Haute':'#B42318','Moyenne':'#B26B00','Basse':'#4B5563'};
     const filt=[st.dom&&'famille : '+st.dom,st.org&&'organisme : '+st.org,st.typ&&st.typ,st.rap&&'rapport : '+st.rap.split('|').filter(Boolean).join(' '),st.s&&'statut : '+(st.s==='ouv'?'non levées':st.s==='late'?'en retard':st.s),st.pr&&'priorité : '+(st.pr==='-'?'aucune':st.pr),st.q&&'recherche « '+st.q+' »'].filter(Boolean).join(' · ');
