@@ -4923,18 +4923,45 @@ async function rsDevisVoir(id){const d=rsDev(id);if(!d||!d.fichier||!FB||!FB.lir
   const w=window.open('','_blank');try{const blob=await FB.lireFichierRes(d.id,d.fichier),typ=/\.pdf$/i.test(d.fichierNom)?'application/pdf':blob.type,u=URL.createObjectURL(new Blob([blob],{type:typ}));
     if(w)w.location=u;else{const a=document.createElement('a');a.href=u;a.download=d.fichierNom||'devis';a.click()}}catch(e){if(w)w.close();toast(e.message,1)}}
 async function rsExport(){
-  try{await loadXLSX();const pd=s=>s?parseD(s):'',L=rsTri(UI.rs?rsFiltre():(D.Reserves||[])),wb=XLSX.utils.book_new();
-    const add=(rows,name)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':''}],{cellDates:true,dateNF:'dd/mm/yyyy'});ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.min(60,Math.max(10,k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').length+1)))}));if(ws['!ref'])ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(wb,ws,name)};
-    add(L.map(r=>{const d=rsDev(r.devisId)||{};return {'Famille':r.domaine,'Organisme':r.organisme,'Type de rapport':r.typeRapport,'Date du rapport':pd(r.dateRapport),'N° de rapport':r.numRapport,'Réf.':r.ref,'Observation':r.observation,
-      'Localisation':r.localisation,'Priorité':r.priorite,'Action à mener':r.action,'Chargé de la levée':r.entreprise,'N° de devis':d.numero||'','Montant devis HT':d.montant?+d.montant:'','N° de BDC':d.bdc||'','Statut devis':d.statut||'',
-      'Échéance':pd(r.echeance),'Statut':r.statut,'Levée le':pd(r.dateLevee),'Justificatif':r.justificatif,'Rapports de levée joints':rsPcs(r).map(x=>x.n).join(' ; '),'Commentaire':r.commentaire,'Historique':r.historique||''}}),'Réserves');
-    const rap={};(D.Reserves||[]).forEach(r=>{const k=rsKey(r);(rap[k]=rap[k]||{r,L:[]}).L.push(r)});
-    const SY=rsSynLignes();add([...SY.map(g=>Object.assign({'Rapport':g.lib,'N° de rapport':g.r.numRapport,'Date':pd(g.r.dateRapport),'Total':g.L.length},Object.fromEntries(RS_ST.filter(x=>x!=='Sans suite'||g.L.some(r=>r.statut===x)).map(x=>[x,g.L.filter(r=>r.statut===x).length])),{'% levées':g.L.length?Math.round(g.L.filter(r=>r.statut==='Levée').length*100/g.L.length)+' %':''})),
-      Object.assign({'Rapport':'TOTAL','N° de rapport':'','Date':'','Total':(D.Reserves||[]).length},Object.fromEntries(RS_ST.map(x=>[x,(D.Reserves||[]).filter(r=>r.statut===x).length])))],'Synthèse');
-    add((D.ResDevis||[]).map(d=>{const G=(D.Reserves||[]).filter(r=>r.devisId===d.id);return {'Rapport':d.rapport,'N° de devis':d.numero,'Entreprise':d.entreprise,'Date':pd(d.date),'Validité':d.validite,'Objet':d.objet,'Montant HT':d.montant?+d.montant:'','TVA':d.tva?+d.tva:'','Montant TTC':d.ttc?+d.ttc:'','N° de BDC':d.bdc,'Statut':d.statut,
-      'Réserves couvertes':G.length,'Dont levées':G.filter(r=>!rsOuvert(r)).length,'Familles':[...new Set(G.map(r=>r.domaine))].join(', '),'Note':d.note}}),'Devis');
-    const LG=[];(D.ResDevis||[]).forEach(d=>{let l=[];try{l=JSON.parse(d.lignes||'[]')}catch(e){}l.forEach(x=>LG.push({'Devis':[d.entreprise,d.numero].filter(Boolean).join(' '),'Référence':x.ref,'Désignation':x.d,'Qté':x.q,'PU net HT':x.pu,'Montant HT':x.t}))});if(LG.length)add(LG,'Détail des devis');
-    XLSX.writeFile(wb,`Suivi levées de réserves Eurexpo - ${today()}.xlsx`)}catch(e){toast(e.message,1)}
+  // Excel mis en forme (même trame que les exports du Suivi projets) : synthèse, réserves (statuts et priorités en couleur), devis et leur détail
+  try{const X=await pjXl(),{dt}=X,L=rsTri(UI.rs?rsFiltre():(D.Reserves||[])),A=rsActifs(),st=UI.rs||{};
+    const SC={'À faire':'#B42318','Devis / demande en attente':'#B26B00','En cours':'#1F5FA8','À arbitrer':'#6A3D91','Levée':'#1D6B40','Sans action':'#4B5563','Sans suite':'#6B7280'};
+    const PC={'Haute':'#B42318','Moyenne':'#B26B00','Basse':'#4B5563'};
+    const filt=[st.dom&&'famille : '+st.dom,st.org&&'organisme : '+st.org,st.typ&&st.typ,st.rap&&'rapport : '+st.rap.split('|').filter(Boolean).join(' '),st.s&&'statut : '+(st.s==='ouv'?'non levées':st.s==='late'?'en retard':st.s),st.pr&&'priorité : '+(st.pr==='-'?'aucune':st.pr),st.q&&'recherche « '+st.q+' »'].filter(Boolean).join(' · ');
+    const sub=n=>`Eurexpo Lyon · Service Bâtiment · ${n} · édité le ${rsD(today())} par ${me||''}`;
+    // 1. Synthèse
+    const E=rsEtat(),SY=rsSynLignes(),cols=RS_ST.filter(x=>x!=='Sans suite'||A.some(r=>r.statut===x));
+    const w1=X.sheet('Synthèse','Suivi des levées de réserves · synthèse',sub(SY.length+' rapports de vérification'),[44,16,12,...cols.map(()=>13),12],{land:1});
+    let r=5;r=X.section(w1,r,'Chiffres clés',cols.length+4);
+    r=X.table(w1,r,[{h:'Réserves',b:1},{h:'Levées / soldées'},{h:'Restant à lever'},{h:'% levées',fmt:'pct'},{h:'Priorité haute non levées'},{h:'Échéance dépassée'}],
+      [[E.tot,E.lv+E.ss,E.ouv,E.tot?(E.lv+E.ss)/E.tot:0,E.haute,E.late]]);
+    r=X.section(w1,r,'Par rapport',cols.length+4);
+    r=X.table(w1,r,[{h:'Rapport',b:1,wrap:1},{h:'N° de rapport'},{h:'Date',fmt:'date'},{h:'Total',tot:1},...cols.map(x=>({h:x,tot:1,fc:rw=>rw[0]?SC[x]:null})),{h:'% levées',fmt:'pct'}],
+      SY.map(g=>[g.lib,g.r.numRapport,dt(g.r.dateRapport),g.L.length,...cols.map(x=>g.L.filter(z=>z.statut===x).length||null),g.L.length?g.L.filter(z=>z.statut==='Levée').length/g.L.length:0]),{totLab:'TOTAL',h:20});
+    w1.eachRow(rw=>rw.eachCell(c=>{if(typeof c.value==='number'&&!c.numFmt)c.alignment={...c.alignment,horizontal:'center'};if(c.value&&c.value.formula){c.numFmt='0';c.alignment={...c.alignment,horizontal:'center'}}}));
+    // 2. Réserves
+    const W=[16,16,11,14,7,52,20,10,34,20,16,12,16,11,36];
+    const w2=X.sheet('Réserves','Suivi des levées de réserves',sub(L.length+' réserve'+(L.length>1?'s':'')+(filt?' · '+filt:'')),W,{land:1,freeze:5});
+    X.table(w2,5,[{h:'Famille',b:1},{h:'Organisme'},{h:'Date du rapport',fmt:'date'},{h:'N° de rapport'},{h:'Réf.'},{h:'Observation',wrap:1},{h:'Localisation',wrap:1},
+      {h:'Priorité',pill:rw=>PC[rw[7]]},{h:'Action à mener',wrap:1},{h:'Chargé de la levée',wrap:1},{h:'Devis',wrap:1},{h:'Échéance',fmt:'date',fc:rw=>rw[15]?'#B42318':null},
+      {h:'Statut',pill:rw=>SC[rw[12]]||'#4B5563'},{h:'Levée le',fmt:'date'},{h:'Commentaire / justificatif',wrap:1}],
+      L.map(z=>{const d=rsDev(z.devisId);return [z.domaine,z.organisme,dt(z.dateRapport),z.numRapport,z.ref,z.observation,z.localisation,z.priorite,z.action,z.entreprise,
+        d?[d.numero,d.montant&&rsEur(d.montant)+' HT',d.statut].filter(Boolean).join('\n'):'',dt(z.echeance),z.statut,dt(z.dateLevee),
+        [z.justificatif,rsPcs(z).length&&'Rapport de levée : '+rsPcs(z).map(x=>x.n).join(', '),z.commentaire].filter(Boolean).join('\n'),rsRetard(z)]}),{filter:1,vide:'Aucune réserve'});
+    const nl=(t,w)=>String(t||'').split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/(w*1.15))),0);
+    L.forEach((z,j)=>{const rw=w2.getRow(6+j),txt=[[z.observation,5],[z.localisation,6],[z.action,8],[z.entreprise,9],[[z.justificatif,z.commentaire].filter(Boolean).join('\n')+(rsPcs(z).length?'\nx':''),14]];
+      rw.height=Math.min(300,Math.max(20,...txt.map(([t,i])=>nl(t,W[i])*13.5+6)));rw.eachCell(c=>{c.alignment={...c.alignment,vertical:'top'}})});
+    // 3. Devis
+    const DV=(D.ResDevis||[]).slice().sort((a,b)=>String(b.date||b.creeLe).localeCompare(String(a.date||a.creeLe)));
+    const w3=X.sheet('Devis','Devis de levée de réserves',sub(DV.length+' devis'),[26,16,22,11,12,34,14,12,14,14,18,11,10],{land:1,freeze:5});
+    X.table(w3,5,[{h:'Rapport',wrap:1},{h:'N° de devis',b:1},{h:'Entreprise',b:1},{h:'Date',fmt:'date'},{h:'Validité'},{h:'Objet',wrap:1},{h:'Montant HT',fmt:'eur',tot:1},{h:'TVA',fmt:'eur',tot:1},{h:'Montant TTC',fmt:'eur',tot:1},{h:'N° de BDC'},
+      {h:'Statut',pill:rw=>/refus/i.test(rw[10])?'#B42318':/r[ée]alis/i.test(rw[10])?'#1D6B40':/command|valid[ée]$/i.test(rw[10])?'#1F5FA8':'#B26B00'},{h:'Réserves'},{h:'Levées'}],
+      DV.map(d=>{const G=A.filter(z=>z.devisId===d.id);return [d.rapport,d.numero,d.entreprise,dt(d.date),d.validite,d.objet,d.montant?+d.montant:null,d.tva?+d.tva:null,d.ttc?+d.ttc:null,d.bdc,d.statut,G.length||null,G.filter(z=>!rsOuvert(z)).length||null]}),{filter:1,vide:'Aucun devis',h:22});
+    // 4. Détail des devis
+    const LG=[];DV.forEach(d=>{let l=[];try{l=JSON.parse(d.lignes||'[]')}catch(e){}l.forEach(x=>LG.push([[d.entreprise,d.numero].filter(Boolean).join(' '),x.ref,x.d,x.q===''||x.q==null?null:+x.q||x.q,x.pu===''||x.pu==null?null:+x.pu,x.t===''||x.t==null?null:+x.t]))});
+    if(LG.length){const w4=X.sheet('Détail des devis','Détail des devis de levée de réserves',sub(LG.length+' lignes'),[26,16,60,8,14,14],{freeze:5});
+      X.table(w4,5,[{h:'Devis',b:1},{h:'Référence'},{h:'Désignation',wrap:1},{h:'Qté'},{h:'PU net HT',fmt:'eur'},{h:'Montant HT',fmt:'eur',tot:1}],LG,{filter:1})}
+    await X.save(`Suivi levées de réserves Eurexpo - ${today()}`)}catch(e){toast(e.message,1)}
 }
 /* Import d'un tableau Excel : colonnes reconnues d'après leurs titres, sur toutes les feuilles (le nom de la feuille sert d'organisme s'il n'y a pas de colonne) */
 const RS_MAP=[ // ordre = priorité de reconnaissance
