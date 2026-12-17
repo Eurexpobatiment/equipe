@@ -582,6 +582,7 @@ i.ebsw{display:inline-block;width:14px;min-width:14px;height:14px;border-radius:
 .rsdv small{color:var(--muted);font-size:11px}.rsd-0{border-color:#f1d39a;background:#fffaf0}.rsd-1,.rsd-2{border-color:#b9d3f1;background:#eef5fd}.rsd-3{border-color:#b9e2c8;background:#f1faf4}.rsd-4{color:#8a919c;text-decoration:line-through}
 .rstbl td.r,.rstbl th.r{text-align:right}.rsdl{margin:4px 0;padding-left:18px;font-size:13.5px}.rsdl li{margin:3px 0}
 .rspj{display:inline-block;margin:2px 2px 0 0;padding:1px 6px;border:1px solid var(--line,#dde1e7);border-radius:6px;background:#f7f8fa;font-size:11.5px;cursor:pointer;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.rspj:hover{background:#eef3fb}
+.fauto{background:#fff8db!important;box-shadow:inset 0 0 0 1px #e9c46a}.rsauto{margin:4px 0 0;font-size:13px}.rsauto:empty{display:none}.rsdfz{padding:12px;margin:4px 0}
 .rsldrop{border:2px dashed #b9c3d0;border-radius:10px;padding:18px;text-align:center;color:var(--muted);cursor:pointer;margin:8px 0}.rsldrop.on,.rsldrop:hover{border-color:var(--pri,#0b5cad);background:#f2f7fd;color:inherit}
 .rs-dv{background:#efe8fb;color:#5b3c99}.rssel.rs-dv{background:#efe8fb;color:#5b3c99;border-color:#d3c4f0}.rsn.rs-dv{background:#efe8fb;color:#5b3c99}
 .rs-ar{background:#e6f0fb;color:#1f5fa8}.rssel.rs-ar{background:#e6f0fb;color:#1f5fa8;border-color:#bcd3ef}.rsn.rs-ar{background:#e6f0fb;color:#1f5fa8}
@@ -4845,24 +4846,25 @@ async function rsPieceRetirer(id,f){const r=(D.Reserves||[]).find(z=>z.id===id),
   if(!confirm(`Retirer « ${x.n} » de cette réserve ?`+(n>1?`\nIl reste joint aux ${n-1} autres réserves.`:'\nLe fichier sera effacé.')))return;
   try{await api('majReserves',{ids:[id],patch:{piecesRetrait:f}});closeModal();toast('Rapport retiré');if(!FBM)await loadAll(true);render();rsEdit(id)}catch(e){toast(e.message,1)}}
 const RSL={F:[]};
-function rsLevee(ids){ids=ids||[...UI.rs.sel];if(!ids.length)return;RSL.ids=ids;RSL.F=[];const n=ids.length,s=n>1?'s':'';
+function rsLevee(ids){ids=ids||[...UI.rs.sel];if(!ids.length)return;RSL.ids=ids;RSL.F=[];RSL.lu=0;const n=ids.length,s=n>1?'s':'';
   const L=(D.Reserves||[]).filter(r=>ids.includes(r.id)),ouv=L.filter(rsOuvert).length;
   modal(`<h2>Joindre un rapport de levée</h2>
     <p class="hint">${n===1?esc([L[0].domaine,L[0].ref&&'n° '+L[0].ref].filter(Boolean).join(' · ')+' — '+String(L[0].observation||'').slice(0,120)):`${n} réserves sélectionnées`}</p>
-    <div id="rsldrop" class="rsldrop" onclick="$('#rslf').click()">📥 Glisse ici le ou les rapports (PDF, photos, attestation…) ou <u>clique pour choisir</u>
+    <div id="rsldrop" class="rsldrop" onclick="$('#rslf').click()">📥 Glisse ici le ou les rapports (PDF, photos, attestation…) : <b>la date et le justificatif se remplissent depuis le PDF</b> · <u>ou clique pour choisir</u>
       <input type="file" id="rslf" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.heic,.webp,.xlsx,.xls,.docx,.doc,.msg,.eml" onchange="rsLevAjout(this.files);this.value=''"></div>
     <ul class="rsdl" id="rsllist"></ul>
     <p style="margin:10px 0 4px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="rslst" ${ouv?'checked':''} onchange="$('#rsldt').disabled=!this.checked"> Passer ${n>1?'les réserves':'la réserve'} en « Levée »${ouv<n?` <small class="hint">(${n-ouv} déjà soldée${n-ouv>1?'s':''})</small>`:''}</label></p>
     <div class="form">
       <label class="fl"><span>Levée le</span><input type="date" id="rsldt" value="${today()}" ${ouv?'':'disabled'}></label>
       <label class="fl"><span>Justificatif (texte, facultatif)</span><input id="rslj" placeholder="Ex. : rapport de contre-visite SOCOTEC n° …"></label></div>
+    <div id="rslauto" class="hint rsauto"></div>
     <div class="err" id="rslerr"></div>
     <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="rslok" onclick="rsLevOk()">Joindre${n>1?` aux ${n} réserves`:''}</button></div>`);
-  const z=$('#rsldrop');if(!z)return;
+  rsAutoSuivi('#rsldt,#rslj');const z=$('#rsldrop');if(!z)return;
   z.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();z.classList.add('on')});
   z.addEventListener('dragleave',()=>z.classList.remove('on'));
   z.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();z.classList.remove('on');rsLevAjout(e.dataTransfer.files)})}
-function rsLevAjout(files){[...(files||[])].forEach(f=>{if(f.size>25*1024*1024)return toast(f.name+' : plus de 25 Mo',1);if(!RSL.F.some(x=>x.name===f.name&&x.size===f.size))RSL.F.push(f)});
+function rsLevAjout(files){[...(files||[])].forEach(f=>{if(f.size>25*1024*1024)return toast(f.name+' : plus de 25 Mo',1);if(!RSL.F.some(x=>x.name===f.name&&x.size===f.size)){RSL.F.push(f);if(!RSL.lu&&/\.pdf$/i.test(f.name)){RSL.lu=1;rsLevLire(f)}}});
   const u=$('#rsllist');if(u)u.innerHTML=RSL.F.map((f,i)=>`<li>📎 ${esc(f.name)} <small class="hint">${Math.max(1,Math.round(f.size/1024))} Ko</small> <button class="btn sm" onclick="RSL.F.splice(${i},1);rsLevAjout([])">✕</button></li>`).join('')}
 async function rsLevOk(){const F=RSL.F,ids=RSL.ids||[],err=m=>{$('#rslerr').textContent=m||''};
   const lev=$('#rslst').checked,dt=$('#rsldt').value,j=($('#rslj').value||'').trim();
@@ -4905,11 +4907,14 @@ function rsDevisEdit(id,lier){
   const G=d?(D.Reserves||[]).filter(r=>r.devisId===d.id):[];
   const ids=lier||[];const ent=ids.length?[...new Set((D.Reserves||[]).filter(r=>ids.includes(r.id)).map(r=>r.entreprise).filter(Boolean))]:[];
   openForm('ResDevis',d||{statut:'À valider',date:today(),entreprise:ent.length===1?ent[0]:''},d?'Devis '+(d.numero||d.entreprise):'Nouveau devis'+(ids.length?` (${ids.length} réserve${ids.length>1?'s':''})`:''),{
-    extra:`${d?rsLignesHtml(d):''}<div class="dsbloc"><span>Fichier du devis (PDF, image…)</span><p>${d&&d.fichier?`<button class="btn sm" onclick="rsDevisVoir('${d.id}')">📎 ${esc(d.fichierNom||'Ouvrir')}</button> `:''}<input type="file" id="rsdf" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.docx,.msg,.eml"></p></div>
+    extra:`${d?rsLignesHtml(d):''}<div class="dsbloc" id="rsdfbloc"><span>Fichier du devis (PDF, Excel, image…)</span>${d&&d.fichier?`<p><button class="btn sm" onclick="rsDevisVoir('${d.id}')">📎 ${esc(d.fichierNom||'Ouvrir')}</button></p>`:''}
+      <div id="rsdfz" class="rsldrop rsdfz" ${d?'data-ex="1"':''} onclick="$('#rsdf').click()">📥 ${d&&d.fichier?'Remplacer le fichier : glisse':'Glisse'} ici le devis (PDF ou Excel) : <b>les champs vides se remplissent tout seuls</b> · <u>ou clique pour choisir</u></div>
+      <input type="file" id="rsdf" hidden accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.xlsm,.ods,.csv,.docx,.msg,.eml"><div id="rsdfn"></div><div id="rsdauto" class="hint rsauto"></div></div>
       ${d?`<div class="dsbloc"><span>Réserves couvertes (${G.length})</span>${G.length?`<ul class="rsdl">${G.map(r=>`<li><span class="rsn ${RS_CL[r.statut]}">${esc(r.statut)}</span> ${esc([r.domaine,r.ref&&'n° '+r.ref].filter(Boolean).join(' · '))} — ${esc(String(r.observation).slice(0,110))}</li>`).join('')}</ul>`:'<p class="hint">Aucune : coche des réserves dans le tableau puis « 📄 Lier à un devis ».</p>'}</div>`
        :ids.length?`<p class="hint">Le devis sera lié aux ${ids.length} réserve${ids.length>1?'s':''} sélectionnée${ids.length>1?'s':''}.</p>`:''}
       ${d?`<div class="made">Créé par ${esc(d.creePar||'?')} le ${fDT(d.creeLe)}${d.majPar?' · modifié par '+esc(d.majPar)+' le '+fDT(d.majLe):''}</div>`:''}`,
-    collect:()=>{window.__rsdf=$('#rsdf')&&$('#rsdf').files[0]||null},
+    after:()=>rsDevZone(ids),
+    collect:o=>{window.__rsdf=$('#rsdf')&&$('#rsdf').files[0]||null;if(window.__rsdf&&window.__rsdLig)o.lignes=window.__rsdLig},
     onSaved:async o=>{
       const f=window.__rsdf;window.__rsdf=null;
       try{
@@ -4919,6 +4924,93 @@ function rsDevisEdit(id,lier){
         if(!FBM)await loadAll(true);render();
       }catch(e){toast(e.message,1)}}});
 }
+/* Remplissage automatique (Gestion conformité) : à l'ajout d'un devis ou d'un rapport de levée, le fichier est lu dans le navigateur
+   (rien n'est envoyé ailleurs) et les champs vides de la fenêtre sont pré-remplis, surlignés en jaune, à vérifier avant d'enregistrer.
+   Devis : mêmes règles de lecture que le Benchmark (entreprise, n°, date, total HT, validité, lignes) + TVA, TTC, objet et rapport concerné. */
+async function rsPdfJs(){if(window.pdfjsLib)return;await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('Lecture PDF indisponible (pas de connexion ?)'));document.head.appendChild(s)});
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'}
+const rsConnus=()=>[...new Set([...bmConnus(),...[...(D.Reserves||[]).map(r=>r.entreprise),...(D.ResDevis||[]).map(d=>d.entreprise),...(D.Registre||[]).map(x=>x.entreprise)].flatMap(espList),...RS_ORG_PDF].filter(x=>x&&x.length>=3))];
+async function rsDevRows(f){const n=f.name.toLowerCase();
+  if(/\.pdf$/.test(n)){await rsPdfJs();const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+    try{return (await chpPdfLignes(pdf)).map(l=>l.split(' | '))}catch(e){return 'scan'}}
+  if(/\.(xlsx|xlsm|xls|ods|csv)$/.test(n)){await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{cellDates:false});let best=null;
+    wb.SheetNames.forEach(sn=>{const ws=wb.Sheets[sn];if(!ws||!ws['!ref'])return;const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}).slice(0,3000);
+      const a=bmAnalyse(rows,f.name,[],'');const sc=(a.src==='auto'?1000:0)+a.lignes.length;if(!best||sc>best.sc)best={rows,sc}});
+    return best?best.rows:null}
+  return null}
+const rsR2=v=>v==null||isNaN(v)?'':String(Math.round(v*100)/100);
+function rsDevAnalyse(rows,fname,ids){
+  const a=bmAnalyse(rows,fname,rsConnus(),'');
+  rows=(rows||[]).filter(r=>r&&r.some(c=>c!=null&&String(c).trim()!==''));
+  const txt=rows.map(r=>r.map(c=>c==null?'':typeof c==='number'?String(c).replace('.',','):String(c)).filter(Boolean).join(' | '));
+  // TTC et TVA : dernier montant des lignes de total (les totaux sont en fin de devis)
+  const T=[],V=[];rows.forEach((r,i)=>{const n=bmN(txt[i]).replace(/\bt\.\s?v\.\s?a\.?/g,'tva').replace(/\bt\.\s?t\.\s?c\.?/g,'ttc');
+    let nums=bmCells(r).nums.filter(x=>x>0);if(!nums.length&&rows[i+1]){const nx=bmCells(rows[i+1]);if(!nx.texte||nx.texte.length<4)nums=nx.nums.filter(x=>x>0)}
+    if(!nums.length)return;const v=nums[nums.length-1];
+    if(/\bttc\b|toutes taxes|net a payer|montant a payer|total a payer/.test(n)&&!/\bh\.? ?t\.?\b|hors tax/.test(n.replace(/ttc.*/,'')))T.push(v);
+    else if(/\btva\b/.test(n)&&!/\bttc\b|intra|identif|n[°o] ?(de )?tva|numero|\bfr ?\d{2}|non applicable|autoliquid/.test(n))V.push(v)});
+  let ht=a.total,ttc=T.length?T[T.length-1]:null,tva=null;
+  if(ht!=null&&ttc!=null){tva=V.find(v=>Math.abs(ht+v-ttc)<=0.05);if(tva==null&&ttc>=ht&&ttc-ht<=ht*0.25)tva=ttc-ht}
+  if(tva==null&&V.length){const v=V[V.length-1];if(ht==null||v<ht*0.3)tva=v}
+  if(ht!=null&&tva!=null&&ttc==null)ttc=ht+tva;
+  if(ht==null&&ttc!=null&&tva!=null&&tva<ttc)ht=ttc-tva;
+  if(ht!=null&&ttc!=null&&ttc<ht){ttc=null;tva=null} // incohérent : on ne propose rien plutôt qu'un chiffre faux
+  // objet
+  let objet='';const plat=txt.map(l=>l.replace(/\s*\|\s*/g,' ').trim());
+  const OBJ=/^(?:objet|affaire|chantier|intitul[ée]|nature des travaux|d[ée]signation des travaux|projet|r[ée]f[ée]rence (?:affaire|chantier))(?:\s+du devis)?\s*[:\-–]\s*(.*)$/i;
+  for(let i=0;i<Math.min(plat.length,150)&&!objet;i++){const m=plat[i].match(OBJ);if(!m)continue;let v=m[1].trim();if(v.length<4&&plat[i+1])v=plat[i+1];if(v.length>=4&&!/^\d+([.,]\d+)?\s*€?$/.test(v))objet=v.slice(0,200)}
+  // rapport concerné : celui des réserves liées, sinon le seul rapport ouvert de cette entreprise, sinon le seul de la famille reconnue dans le devis
+  let rapport='';const G=rsSynLignes(),ouv=g=>g.L.some(rsOuvert);
+  if(ids&&ids.length){const g=G.find(g=>g.L.some(r=>ids.includes(r.id)));if(g)rapport=g.lib}
+  if(!rapport&&a.entreprise){const e=bmN(a.entreprise),c=G.filter(g=>ouv(g)&&g.L.some(r=>rsOuvert(r)&&bmN(r.entreprise).includes(e)));if(c.length===1)rapport=c[0].lib}
+  if(!rapport){const all=txt.join('\n');let dom='',nd=0;RS_FAM_RE.forEach(([f,re])=>{const n=(all.match(re)||[]).length;if(n>nd){nd=n;dom=f}});
+    const c=dom?G.filter(g=>ouv(g)&&g.r.domaine===dom):[];if(c.length===1)rapport=c[0].lib}
+  let validite=a.validite;if(!validite)for(const l of plat){const n=bmN(l);if(!/valable|validite/.test(n))continue;const m=n.match(/(?:valable|validite)[^0-9]{0,40}?(\d+)\s*(jours?|mois|semaines?)/),d=bmDate(l);
+    if(m||d){validite=m?m[1]+' '+m[2]:d.split('-').reverse().join('/');break}}
+  return {numero:a.numero,entreprise:a.entreprise,date:a.date,validite,montant:rsR2(ht),tva:rsR2(tva),ttc:rsR2(ttc),objet,rapport,
+    lignes:a.lignes&&a.lignes.length?JSON.stringify(a.lignes.map(l=>({ref:'',d:l.d,q:l.q,pu:l.pu,t:l.t}))):'',src:a.src}}
+const RS_AUTO_LIB={numero:'n°',entreprise:'entreprise',date:'date',validite:'validité',montant:'montant HT',tva:'TVA',ttc:'TTC',objet:'objet',rapport:'rapport'};
+// remplit un champ s'il est vide (ou laissé à sa valeur par défaut) et que la personne ne l'a pas déjà modifié
+function rsAutoSet(id,v,defaut){const el=$('#'+id);if(!el||v==null||v===''||el.dataset.u)return false;
+  if(el.value!==''&&el.value!==defaut)return false;el.value=v;el.classList.add('fauto');return true}
+function rsAutoSuivi(sel){document.querySelectorAll(sel).forEach(el=>el.addEventListener('input',()=>{el.dataset.u=1;el.classList.remove('fauto')}))}
+async function rsDevFichier(f,ids){const out=$('#rsdauto');if(!f||!out)return;const nom=$('#rsdfn');if(nom)nom.innerHTML=`📎 <b>${esc(f.name)}</b> <small class="hint">sera joint au devis</small>`;
+  if(!/\.(pdf|xlsx|xlsm|xls|ods|csv)$/i.test(f.name)){out.innerHTML='Fichier joint. Lecture automatique possible seulement pour un PDF ou un Excel : complète les champs à la main.';return}
+  out.innerHTML='⏳ Lecture du devis…';
+  try{const rows=await rsDevRows(f);if(!$('#rsdauto'))return;
+    if(rows==='scan'){out.innerHTML='⚠️ PDF scanné (image) : rien à lire, complète les champs à la main.';return}
+    if(!rows||!rows.length){out.innerHTML='Rien de lisible dans ce fichier : complète les champs à la main.';return}
+    const r=rsDevAnalyse(rows,f.name,ids),ok=[];
+    Object.keys(RS_AUTO_LIB).forEach(k=>{if(rsAutoSet('f_'+k,r[k],k==='date'?today():''))ok.push(RS_AUTO_LIB[k])});
+    window.__rsdLig=r.lignes||'';
+    const nl=r.lignes?JSON.parse(r.lignes).length:0,manque=['numero','entreprise','montant'].filter(k=>!r[k]).map(k=>RS_AUTO_LIB[k]);
+    out.innerHTML=(ok.length?`✨ Rempli depuis le devis : <b>${esc(ok.join(', '))}</b>${nl?` · ${nl} ligne${nl>1?'s':''} de détail lue${nl>1?'s':''}`:''}. Vérifie les champs surlignés avant d'enregistrer.`:'Aucun champ vide à remplir (ou rien trouvé dans le devis).')
+      +(manque.length?`<br>⚠️ Non trouvé : ${esc(manque.join(', '))}.`:'')+(r.src==='calc'?'<br>⚠️ Pas de « Total HT » dans le devis : montant = somme des lignes lues.':'')}
+  catch(e){if($('#rsdauto'))out.innerHTML='⚠️ '+esc(e.message)}}
+function rsDevZone(ids){const inp=$('#rsdf'),z=$('#rsdfz');if(!inp||!z)return;window.__rsdLig='';
+  const pose=f=>{if(!f)return;try{const dt=new DataTransfer();dt.items.add(f);inp.files=dt.files}catch(e){}rsDevFichier(f,ids)};
+  inp.onchange=()=>pose(inp.files[0]);z.__pose=pose;
+  // zone en haut de la fenêtre pour un nouveau devis
+  const fm=$('#f_numero')&&$('#f_numero').closest('.form'),b=$('#rsdfbloc');if(fm&&b&&!z.dataset.ex)fm.parentNode.insertBefore(b,fm);
+  rsAutoSuivi('#f_numero,#f_entreprise,#f_date,#f_validite,#f_montant,#f_tva,#f_ttc,#f_objet,#f_rapport')}
+/* Rapport de levée : date de l'intervention et justificatif (type de document, organisme ou entreprise, n°, date) */
+async function rsLevLire(f){const out=$('#rslauto');if(!out||!/\.pdf$/i.test(f.name))return;out.innerHTML='⏳ Lecture du rapport…';
+  try{await rsPdfJs();const L=await rsPdfLignes(f);if(!$('#rslauto'))return;const m=rsPdfMeta(L),T=bmN(L.filter(r=>r.p<=2).map(r=>r.t).join(' '));
+    const typ=/contre[- ]?visite/.test(T)?'Rapport de contre-visite':/levee (des |de )?reserves?/.test(T)?'Rapport de levée de réserves':/bon d.intervention|fiche d.intervention|compte[- ]rendu d.intervention/.test(T)?'Bon d\'intervention'
+      :/attestation/.test(T)?'Attestation':/facture/.test(T)?'Facture':/proces[- ]verbal|\bpv\b/.test(T)?'Procès-verbal':'Rapport';
+    const qui=m.org||bmEntreprise(L.map(r=>r.t),f.name,rsConnus(),'')||'';
+    const just=[typ,qui,m.num&&'n° '+m.num,m.date&&'du '+rsD(m.date)].filter(Boolean).join(' '),ok=[];
+    if(m.date&&m.date<=today()&&rsAutoSet('rsldt',m.date,today()))ok.push('date de levée');
+    if(just!==typ&&rsAutoSet('rslj',just,''))ok.push('justificatif');
+    out.innerHTML=ok.length?`✨ Rempli depuis le rapport : <b>${esc(ok.join(', '))}</b>. Vérifie avant de joindre.`:(m.date||qui?'':'Rien trouvé à reprendre dans ce rapport : complète à la main si besoin.')}
+  catch(e){if($('#rslauto'))out.innerHTML='⚠️ '+esc(e.message)}}
+// fichier lâché n'importe où sur la fenêtre « Nouveau devis » ou « Joindre un rapport de levée » (sinon le navigateur ouvrirait le fichier à la place de l'appli)
+(()=>{const isF=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].some(t=>t==='Files'||t==='application/x-moz-file'),z=()=>$('#rsdfz')||$('#rsldrop');
+  window.addEventListener('dragover',e=>{if(!isF(e)||!z())return;e.preventDefault();e.dataTransfer.dropEffect='copy';z().classList.add('on')});
+  window.addEventListener('dragleave',e=>{if(z()&&!e.relatedTarget)z().classList.remove('on')});
+  window.addEventListener('drop',e=>{const d=$('#rsdfz'),l=$('#rsldrop');if(!(d||l)||!isF(e))return;e.preventDefault();e.stopPropagation();(d||l).classList.remove('on');
+    const F=[...e.dataTransfer.files];if(d&&d.__pose)d.__pose(F[0]);else if(l)rsLevAjout(F)},true);
+})();
 async function rsDevisVoir(id){const d=rsDev(id);if(!d||!d.fichier||!FB||!FB.lireFichierRes)return toast('Fichier indisponible',1);
   const w=window.open('','_blank');try{const blob=await FB.lireFichierRes(d.id,d.fichier),typ=/\.pdf$/i.test(d.fichierNom)?'application/pdf':blob.type,u=URL.createObjectURL(new Blob([blob],{type:typ}));
     if(w)w.location=u;else{const a=document.createElement('a');a.href=u;a.download=d.fichierNom||'devis';a.click()}}catch(e){if(w)w.close();toast(e.message,1)}}
