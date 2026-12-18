@@ -817,7 +817,7 @@ input,select,textarea{border-radius:2px}
 <nav id="bnav"></nav>
 <main id="view"><div class="loading">Chargement…</div></main>
 
-<datalist id="dl-halls"></datalist><datalist id="dl-familles"></datalist><datalist id="dl-presta"></datalist><datalist id="dl-avanc"></datalist><datalist id="dl-resp"></datalist><datalist id="dl-espaces"></datalist><datalist id="dl-codes"></datalist><datalist id="dl-drformats"></datalist><datalist id="dl-drgroupes"></datalist><datalist id="dl-clsoc"></datalist><datalist id="dl-clesp"></datalist>
+<datalist id="dl-halls"></datalist><datalist id="dl-familles"></datalist><datalist id="dl-presta"></datalist><datalist id="dl-avanc"></datalist><datalist id="dl-resp"></datalist><datalist id="dl-espaces"></datalist><datalist id="dl-codes"></datalist><datalist id="dl-drformats"></datalist><datalist id="dl-drgroupes"></datalist><datalist id="dl-clsoc"></datalist><datalist id="dl-clpresta"></datalist><datalist id="dl-clesp"></datalist>
 
 <script src="ebms-salons.js"></script>
 <script>
@@ -928,12 +928,12 @@ const FORMS = {
     {k:'heure',l:'Heure de début',t:'time'},
     {k:'dateFin',l:'Date de fin',t:'date',req:1},
     {k:'heureFin',l:'Heure de fin',t:'time'},
-    {k:'hall',l:'Hall',t:'hall',req:1},
     {k:'mouvement',l:'Mouvement',t:'select',o:['À sortir','À ranger','Déplacement','Autre'],def:'À sortir'},
     {k:'position',l:'Cloisons sur le plan',t:'text',full:1},
     {k:'cloison',l:'Repère / précision',t:'text'},
     {k:'salon',l:'Salon',t:'text'},
     {k:'responsable',l:'Responsable',t:'person'},
+    {k:'prestataire',l:'Prestataire',t:'dl',dl:'dl-clpresta'},
     {k:'statut',l:'Statut',t:'select',o:['Prévu','Fait','Annulé'],def:'Prévu'},
     {k:'consigne',l:'Consigne prestataire (figure sur l\'export prestataire)',t:'textarea'},
     {k:'note',l:'Note interne',t:'textarea'}],
@@ -947,6 +947,7 @@ const FORMS = {
     {k:'salon',l:'Salon / événement',t:'text'},
     {k:'cloison',l:'Configuration (rangs, places…)',t:'text'},
     {k:'responsable',l:'Responsable',t:'person'},
+    {k:'prestataire',l:'Prestataire',t:'dl',dl:'dl-clpresta'},
     {k:'statut',l:'Statut',t:'select',o:['Prévu','Fait','Annulé'],def:'Prévu'},
     {k:'consigne',l:'Consigne prestataire (figure sur l\'export prestataire)',t:'textarea'},
     {k:'note',l:'Note interne',t:'textarea'}],
@@ -2239,7 +2240,7 @@ function editReg(id){const e=D.Regisseurs.find(x=>x.id===id);if(e)openForm('Regi
 const AG={
   Cloisons:{titre:'Cloisons & tribune',nouveau:'+ Cloison',form:'Mouvement de cloison',next:{'Prévu':'Fait'},
     line:x=>objOf(x)==='Tribune'?`🏟️ <b>Tribune</b> · <b>${esc(x.mouvement||'')}</b>${x.cloison?' · '+esc(x.cloison):''}${x.hall?' — '+esc(x.hall):''}`:clLine(x),
-    sub:x=>[agPeriode(x),x.salon&&'🎪 '+x.salon,x.responsable&&'👤 '+x.responsable,x.consigne&&'📣 '+x.consigne,x.note&&'📝 '+x.note]},
+    sub:x=>[agPeriode(x),x.salon&&'🎪 '+x.salon,x.responsable&&'👤 '+x.responsable,x.prestataire&&'🏗️ '+x.prestataire,x.consigne&&'📣 '+x.consigne,x.note&&'📝 '+x.note]},
   EDL:{titre:'États des lieux salons',nouveau:'+ Nouvel état des lieux',form:'État des lieux',next:{'Planifié':'Fait'},
     line:x=>`<b>${esc(x.salon||'')}</b> · ${esc(x.type||'')}`,
     sub:x=>[x.confirmation&&(x.confirmation==='Confirmé'?'✅ Confirmé':'⏳ En attente de confirmation'),x.halls&&'📍 '+x.halls,x.responsable&&'👤 '+x.responsable,x.coordinateur&&'🎯 Coordinateur : '+x.coordinateur,x.presenceClient&&'🤝 Client présent : '+x.presenceClient.toLowerCase(),x.note&&'📝 '+x.note]}
@@ -2400,11 +2401,15 @@ function agList(sheet){
 }
 const edlCoordDl=sheet=>sheet!=='EDL'?'':`<datalist id="dl-edlcoord">${[...new Set(D.EDL.map(x=>(x.coordinateur||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
 const agForm=(sheet,objet)=>sheet==='Cloisons'&&objet==='Tribune'?{fields:FORMS.Tribune,title:'Mouvement de la tribune',validate:o=>agValidate(o)||(!DEMO&&SRV&&!SRV.has('Pavoisements')?"Le script du Google Sheet n'est pas à jour : la tribune serait enregistrée comme une cloison (Déployer › Gérer les déploiements › Nouvelle version)":'')}
+  :sheet==='Cloisons'?{fields:FORMS.Cloisons,title:AG.Cloisons.form,validate:clValidate,collect:clCollect}
   :{fields:FORMS[sheet],title:AG[sheet].form,validate:agValidate};
+/* Cloison : plus de choix du hall, il est déduit des cloisons choisies sur le plan (ancien hall gardé à défaut) */
+const clCollect=o=>{const h=clHalls(clParts({...o,hall:''}).P);if(h)o.hall=h};
+const clValidate=o=>agValidate(o)||(!o.position&&!o.cloison?'Choisis les cloisons sur le plan ou renseigne un repère':'');
 function newAg(sheet,d,objet){d=d||today();const F=agForm(sheet,objet);
-  openForm(sheet,{date:d,responsable:'',...(sheet==='Cloisons'?{dateFin:d,objet:objet||'Cloison'}:{})},F.title,{fields:F.fields,validate:F.validate,after:agAfter,extra:edlCoordDl(sheet)})}
+  openForm(sheet,{date:d,responsable:'',...(sheet==='Cloisons'?{dateFin:d,objet:objet||'Cloison'}:{})},F.title,{fields:F.fields,validate:F.validate,collect:F.collect,after:agAfter,extra:edlCoordDl(sheet)})}
 function editAg(sheet,id){const x=D[sheet].find(i=>i.id===id);if(!x)return;const F=agForm(sheet,x.objet);
-  openForm(sheet,sheet==='Cloisons'&&!x.dateFin?{...x,dateFin:x.date}:x,F.title,{fields:F.fields,validate:F.validate,after:agAfter,extra:edlCoordDl(sheet)+(x.majPar?`<div class="made">Dernière modification par ${esc(x.majPar)}</div>`:'')})}
+  openForm(sheet,sheet==='Cloisons'&&!x.dateFin?{...x,dateFin:x.date}:x,F.title,{fields:F.fields,validate:F.validate,collect:F.collect,after:agAfter,extra:edlCoordDl(sheet)+(x.majPar?`<div class="made">Dernière modification par ${esc(x.majPar)}</div>`:'')})}
 /* « Tout passer en Fait » : éléments de la liste affichée (recherche comprise) déjà commencés, encore au premier statut (Planifié / Prévu) */
 function agReste(sheet,L){const t=today(),A=AG[sheet];return L.filter(x=>x.date&&x.date<=t&&A.next[x.statut])}
 function agVisibles(sheet){const st=UI.ag[sheet];let L=D[sheet].slice();
@@ -2452,7 +2457,7 @@ const clxOpts=()=>{let o={};try{o=JSON.parse(lsGet('equipe.clExport')||'{}')||{}
 const clxSalonK=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim().replace(/s$/,'');
 function clxListe(o,sansSalon){
   const key=x=>(x.date||'')+(x.heure||'00:00')+(x.mouvement==='À ranger'?'0':'1');
-  return D.Cloisons.filter(x=>x.statut!=='Annulé'&&x.date&&x.date<=o.au&&agFin(x)>=o.du&&(o.trib||objOf(x)==='Cloison')&&(sansSalon||!o.salon||clxSalonK(x.salon)===o.salon))
+  return D.Cloisons.filter(x=>x.statut!=='Annulé'&&x.date&&x.date<=o.au&&agFin(x)>=o.du&&(o.trib||objOf(x)==='Cloison')&&(sansSalon||!o.salon||clxSalonK(x.salon)===o.salon)&&(sansSalon||!o.presta||clxSalonK(x.prestataire)===o.presta))
     .sort((a,b)=>key(a).localeCompare(key(b))).map((x,i)=>({x,n:i+1,trib:objOf(x)==='Tribune',m:objOf(x)==='Tribune'?{P:[]}:clMatch(x)}));
 }
 function clxExport(){
@@ -2465,6 +2470,7 @@ function clxExport(){
       <label class="fl"><span>Au (inclus)</span><input type="date" id="cx_au" value="${R.j30[1]}"></label>
       <div class="fl full"><div class="seg-ctl" style="align-self:flex-start">${[['j30','30 jours'],['mois','Ce mois'],['suiv','Mois prochain']].map(([k,l])=>`<button type="button" data-cx="${k}">${l}</button>`).join('')}</div></div>
       <label class="fl full"><span>Salon</span><select id="cx_salon"><option value="">Tous les salons</option></select></label>
+      <label class="fl full"><span>Prestataire</span><select id="cx_presta"><option value="">Tous les prestataires</option></select></label>
       <label class="fl"><span>Destinataire (prestataire)</span><input type="text" id="cx_dest" value="${esc(p.dest||'')}" placeholder="ex. MSI"></label>
       <label class="fl"><span>Contact Eurexpo</span><input type="text" id="cx_contact" value="${esc(p.contact||me||'')}" placeholder="Nom · téléphone"></label>
       <div class="fl full" style="display:flex;flex-direction:column;gap:6px">
@@ -2475,20 +2481,27 @@ function clxExport(){
     </div>
     <div class="err" id="cx_info" style="color:var(--muted)"></div>
     <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Annuler</button><button class="btn pri" id="cx_go">📤 Générer le bon</button></div>`);
-  const lire=()=>({du:$('#cx_du').value,au:$('#cx_au').value,salon:$('#cx_salon').value,salonNom:$('#cx_salon').value?$('#cx_salon').selectedOptions[0].dataset.nom:'',dest:$('#cx_dest').value.trim(),contact:$('#cx_contact').value.trim(),plans:$('#cx_plans').checked,trib:$('#cx_trib').checked,notes:$('#cx_notes').checked});
+  const lire=()=>({du:$('#cx_du').value,au:$('#cx_au').value,salon:$('#cx_salon').value,salonNom:$('#cx_salon').value?$('#cx_salon').selectedOptions[0].dataset.nom:'',presta:$('#cx_presta').value,prestaNom:$('#cx_presta').value?$('#cx_presta').selectedOptions[0].dataset.nom:'',dest:$('#cx_dest').value.trim(),contact:$('#cx_contact').value.trim(),plans:$('#cx_plans').checked,trib:$('#cx_trib').checked,notes:$('#cx_notes').checked});
   /* Liste des salons ayant des mouvements sur la période (orthographe la plus fréquente), sélection conservée si possible */
   const salons=()=>{const o=lire(),sel=$('#cx_salon'),cur=sel.value,S={};
     if(o.du&&o.au&&o.au>=o.du)clxListe(o,1).forEach(m=>{const k=clxSalonK(m.x.salon);if(!k)return;const e=S[k]=S[k]||{n:0,v:{}};e.n++;const v=String(m.x.salon).trim();e.v[v]=(e.v[v]||0)+1});
     const K=Object.keys(S).map(k=>({k,nom:Object.entries(S[k].v).sort((a,b)=>b[1]-a[1])[0][0],n:S[k].n})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
     sel.innerHTML='<option value="">Tous les salons</option>'+K.map(s=>`<option value="${esc(s.k)}" data-nom="${esc(s.nom)}">${esc(s.nom)} (${s.n})</option>`).join('');
-    sel.value=K.some(s=>s.k===cur)?cur:''};
+    sel.value=K.some(s=>s.k===cur)?cur:'';
+    /* Prestataires des mouvements de la période (même tolérance de saisie que les salons) */
+    const sp=$('#cx_presta'),cp=sp.value,P={};
+    if(o.du&&o.au&&o.au>=o.du)clxListe(o,1).forEach(m=>{const k=clxSalonK(m.x.prestataire);if(!k)return;const e=P[k]=P[k]||{n:0,v:{}};e.n++;const v=String(m.x.prestataire).trim();e.v[v]=(e.v[v]||0)+1});
+    const KP=Object.keys(P).map(k=>({k,nom:Object.entries(P[k].v).sort((a,b)=>b[1]-a[1])[0][0],n:P[k].n})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
+    sp.innerHTML='<option value="">Tous les prestataires</option>'+KP.map(s=>`<option value="${esc(s.k)}" data-nom="${esc(s.nom)}">${esc(s.nom)} (${s.n})</option>`).join('');
+    sp.value=KP.some(s=>s.k===cp)?cp:''};
   const maj=()=>{salons();const o=lire(),i=$('#cx_info'),b=$('#cx_go');
     if(!o.du||!o.au||o.au<o.du){i.textContent='Période à corriger : la date de fin est avant la date de début.';b.disabled=true;return}
     const L=clxListe(o),nc=L.filter(m=>!m.trib).length,nt=L.length-nc,nl=L.filter(m=>!m.trib&&!m.m.P.length).length;
-    i.textContent=L.length?`${nc} mouvement${nc>1?'s':''} de cloison${nc>1?'s':''}${nt?' et '+nt+' de tribune':''} sur la période`+(o.salon?` pour « ${o.salonNom} »`:'')+(nl&&o.plans?` · ${nl} sans cloison reconnue sur le plan (listé${nl>1?'s':''} sans tracé)`:''):'Aucun mouvement sur cette période.';
+    i.textContent=L.length?`${nc} mouvement${nc>1?'s':''} de cloison${nc>1?'s':''}${nt?' et '+nt+' de tribune':''} sur la période`+(o.salon?` pour « ${o.salonNom} »`:'')+(o.presta?` · prestataire ${o.prestaNom}`:'')+(nl&&o.plans?` · ${nl} sans cloison reconnue sur le plan (listé${nl>1?'s':''} sans tracé)`:''):'Aucun mouvement sur cette période.';
     b.disabled=!L.length};
   document.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{const r=R[b.dataset.cx];$('#cx_du').value=r[0];$('#cx_au').value=r[1];maj()});
   ['cx_du','cx_au','cx_salon','cx_plans','cx_trib','cx_notes'].forEach(k=>$('#'+k).onchange=maj);
+  $('#cx_presta').onchange=()=>{const o=lire();if(o.presta)$('#cx_dest').value=o.prestaNom;maj()};
   maj();
   $('#cx_go').onclick=async()=>{
     const o=lire(); lsSet('equipe.clExport',JSON.stringify({dest:o.dest,contact:o.contact,plans:o.plans,trib:o.trib,notes:o.notes}));
@@ -3299,6 +3312,7 @@ function budgetDatalists(){
   set('dl-resp',D.Inventaire.map(i=>i.responsable));
   const e=$('#dl-espaces'); if(e) e.innerHTML=ESPACES().map(v=>`<option value="${esc(v)}">`).join('');
   set('dl-drformats',drFormats()); set('dl-drgroupes',drGroupes());
+  set('dl-clpresta',[...D.Cloisons.map(x=>(x.prestataire||'').trim()),clxOpts().dest,...D.SAP.map(s=>s.societe)]);
   set('dl-codes',D.BudgetLignes.map(l=>[l.code,l.intitule].filter(Boolean).join(' – ')));
 }
 async function bExport(){
