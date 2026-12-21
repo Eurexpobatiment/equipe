@@ -5125,8 +5125,8 @@ async function rsPdfLignes(f){
   if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('Lecture PDF indisponible (pas de connexion ?)'));document.head.appendChild(s)});
     pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'}
   const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,L=[];
-  for(let p=1;p<=Math.min(pdf.numPages,150);p++){const tc=await (await pdf.getPage(p)).getTextContent(),Y=[];
-    tc.items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=it.transform[5],x=it.transform[4],h=Math.abs(it.transform[3])||8;let row=Y.find(r=>Math.abs(r.y-y)<Math.max(r.h,h)*0.5);if(!row){row={p,y,h,it:[]};Y.push(row)}row.it.push({x,w:it.width||0,s:it.str})});
+  for(let p=1;p<=Math.min(pdf.numPages,150);p++){const pg=await pdf.getPage(p),W=pg.getViewport({scale:1}).width,tc=await pg.getTextContent(),Y=[];
+    tc.items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=it.transform[5],x=it.transform[4],h=Math.abs(it.transform[3])||8;let row=Y.find(r=>Math.abs(r.y-y)<Math.max(r.h,h)*0.5);if(!row){row={p,y,h,W,it:[]};Y.push(row)}row.it.push({x,w:it.width||0,s:it.str})});
     Y.sort((a,b)=>b.y-a.y).forEach(r=>{r.it.sort((a,b)=>a.x-b.x);
       // cellules = morceaux de texte séparés par un vrai blanc
       const C=[];r.it.forEach(t=>{const c=C[C.length-1];if(c&&t.x-c.e<=r.h*1.2){c.s+=(t.x-c.e>r.h*0.15?' ':'')+t.s;c.e=t.x+t.w}else C.push({x:t.x,e:t.x+t.w,s:t.s})});
@@ -5145,7 +5145,8 @@ function rsPdfMeta(L){const T=L.map(r=>r.t).join('\n'),T1=L.filter(r=>r.p<=3).ma
   return {org,dom,num:mn?(mn[1]||mn[0]):'',date:md?rsIso(md[1]):''}}
 // tableau : ligne de titres (Observation / Réserve / Anomalie + au moins une autre colonne reconnue), colonnes d'après la position des titres
 function rsPdfTableau(L){
-  const essai=C=>{const map={};C.forEach((c,k)=>{const h=c.s.toLowerCase();if(h.length>60)return;const f=RS_MAP.find(([kk,re])=>!(kk in map)&&re.test(h));if(f)map[f[0]]=k});return 'observation' in map&&Object.keys(map).length>=2?map:null};
+  // (pas les tableaux de synthèse : « Nombre d'observations », « Avis satisfaisant »…)
+  const essai=C=>{const map={};C.forEach((c,k)=>{const h=c.s.toLowerCase();if(h.length>60||/nombre|\bnb\b|avis|satisfaisant/.test(h))return;const f=RS_MAP.find(([kk,re])=>!(kk in map)&&re.test(h));if(f)map[f[0]]=k});return 'observation' in map&&Object.keys(map).length>=2?map:null};
   let hi=-1,HC=null,map=null;
   for(let i=0;i<L.length&&hi<0;i++){if(L[i].c.length<2)continue;
     let m=essai(L[i].c);if(m){hi=i;HC=L[i].c;map=m;break}
@@ -5169,6 +5170,39 @@ function rsPdfTableau(L){
     cells.forEach((v,k)=>{if(v)cur[k]=cur[k]?cur[k]+' '+v:v});if(ref)aRef=true;
     if(saut&&!cells[map.observation])vides++;else if(cells[map.observation])vides=0});
   return rows.length>1?rows:null}
+/* Rapport SOCOTEC (chapitre « Observations sur les éléments vérifiés ») : tableau Localisation | Zone | Élément(s) vérifié(s) | N°,
+   puis sous chaque ligne « jj/mm/aaaa - Déjà signalé : Oui/Non », le texte de l'observation et, en dernier paragraphe, la préconisation */
+function rsPdfSocotec(L){
+  if(!L.some(r=>/d[ée]j[àa] signal[ée]\s*:/i.test(r.t)))return null;
+  const estTitres=r=>r.c.some(c=>/^localisation$/i.test(c.s))&&r.c.some(c=>/^n°$/i.test(c.s));
+  const h0=L.findIndex(estTitres);if(h0<0)return null;
+  let HC=L[h0].c;const bornes=()=>{const nX=HC[HC.length-1].x,zX=(HC.find(c=>/^zone$/i.test(c.s))||{}).x,eX=(HC.find(c=>/[ée]l[ée]ment/i.test(c.s))||{}).x;return {nX,zX,eX}};
+  let B=bornes();const out=[['N°','Localisation','Observation','Action','Commentaire']];let cur=null;
+  const colDe=x=>x>=B.nX-20?'n':B.eX!=null&&x>=Math.min(B.eX,(B.zX||0)+60)-60?'e':B.zX!=null&&x>=B.zX-20?'z':'l';
+  const fin=()=>{if(!cur)return;
+    // paragraphes : une ligne qui s'arrête alors que le premier mot de la suivante y tenait = fin de paragraphe
+    const P=[];cur.corps.forEach((r,i)=>{const q=cur.corps[i-1];let nv=!q;
+      if(q){const e=Math.max(...q.c.map(c=>c.e)),lim=(q.W||595)-q.c[0].x,m1=(r.t.split(' ')[0]||''),w1=(r.c[0].e-r.c[0].x)*(m1.length+1)/Math.max(r.c[0].s.length,1);nv=e+w1<lim-2}
+      if(nv||!P.length)P.push([r.t]);else P[P.length-1].push(r.t)});
+    const txt=a=>a.map(x=>x.join(' ')).join(' ').replace(/\s+/g,' ').trim();
+    const obs=P.length>1?txt(P.slice(0,-1)):txt(P),act=P.length>1?txt(P.slice(-1)):'';
+    const el=cur.e.join(' ').replace(/^objet de la v[ée]rification\s*\/\s*/i,'').trim();
+    const loc=[cur.l.join(' ').replace(/\s*\/\s*$/,'').replace(/\s+\/\s*/g,' / '),cur.z.join(' '),el].map(x=>x.trim()).filter(Boolean).join(' – ');
+    if(obs)out.push([cur.n,loc,obs,act,cur.deja?'Déjà signalé'+(cur.dateDeja?' ('+cur.dateDeja+')':''):'']);cur=null};
+  for(const r of L.slice(h0)){
+    if(estTitres(r)){HC=r.c;B=bornes();continue}
+    if(r.rep||/^observation$/i.test(r.t))continue;
+    if(/^\d+(\.\d+)*\.?\s+[A-ZÀ-Ý][^a-z]{5,}$/.test(r.t)){fin();break}           // chapitre suivant (« 4. NATURE DES… »)
+    const last=r.c[r.c.length-1];
+    if(r.c.length>=2&&/^\d{1,4}$/.test(last.s)&&last.x>=B.nX-20){fin();cur={n:last.s,l:[],z:[],e:[],corps:[],ent:true};
+      r.c.slice(0,-1).forEach(c=>cur[colDe(c.x)].push(c.s));continue}
+    if(!cur)continue;
+    const d=r.t.match(/^(\d{1,2}\/\d{1,2}\/\d{2,4})\s*-\s*d[ée]j[àa] signal[ée]\s*:\s*(\w+)/i);
+    if(d){cur.ent=false;cur.deja=/^oui/i.test(d[2]);cur.dateDeja=d[1];continue}
+    if(cur.ent){if(!/[a-z]/.test(r.t)||r.c.length>1){r.c.forEach(c=>cur[colDe(c.x)].push(c.s));continue}cur.ent=false}
+    if(!/[a-z]/.test(r.t)&&r.h>8.5&&r.c.length===1&&cur.corps.length){fin();continue}   // sous-titre d'installation
+    cur.corps.push(r)}
+  fin();return out.length>1?out:null}
 // liste : « 1 - … », « 2.3 : … », « Observation n° 4 : … » ; de préférence après un titre « observations / anomalies / réserves »
 function rsPdfListe(L){
   const dep=L.findIndex(r=>/(liste|r[ée]capitulati|synth[èe]se|relev[ée]|d[ée]tail).{0,40}(observations|anomalies|r[ée]serves|non.?conformit)/i.test(r.t)&&r.t.length<120);
@@ -5177,12 +5211,15 @@ function rsPdfListe(L){
   for(const r of L.slice(dep<0?0:dep+1)){if(r.rep)continue;
     if(/^(conclusion|signature|fin du rapport|l.inspecteur|le v[ée]rificateur)/i.test(r.t)&&rows.length>1)break;
     const m=r.t.match(re);
-    if(m&&!/^\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}/.test(r.t)){cur=[m[1],m[2]];rows.push(cur)}
+    // titres de chapitre (sommaire, « 3. OBSERVATIONS SUR… ») : tout en majuscules, pas des observations
+    const titre=m&&!/[a-zà-ÿ]/.test(m[2])&&m[2].length<100;
+    if(m&&!titre&&!/^\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}/.test(r.t)){cur=[m[1],m[2]];rows.push(cur)}
+    else if(titre)cur=null
     else if(cur&&prev&&prev.p===r.p&&prev.y-r.y<Math.max(prev.h,r.h)*1.6&&r.t.length>3)cur[1]+=' '+r.t;
     else cur=null;prev=r}
   return rows.length>1?rows:null}
 async function rsLirePdf(f){const L=await rsPdfLignes(f),M=rsPdfMeta(L),sn=f.name.replace(/\.pdf$/i,'');
-  const rows=rsPdfTableau(L)||rsPdfListe(L);if(!rows)return [];
+  const rows=rsPdfSocotec(L)||rsPdfTableau(L)||rsPdfListe(L);if(!rows)return [];
   const t=rsLireTableau(rows,sn,{org:M.org,num:M.num,date:M.date});if(!t)return [];
   t.items.forEach(x=>{if(x.organisme===sn)x.organisme=M.org||''});t.org=M.org||t.org;if(t.org===sn)t.org='';
   if(!t.dom)t.dom=M.dom;t.pdf=1;return [t]}
