@@ -4614,7 +4614,7 @@ async function despExport(){
 
 /* ================== CONFORMITÉ › RÉSERVES ================== */
 // Une ligne par observation des rapports de vérification (SOCOTEC, EQUANS, ORTINO…), façon tableau Excel : tout reste visible, levées comprises
-const RS_ST=['À faire','Devis / demande en attente','En cours','À arbitrer','Levée','Sans action','Sans suite'];
+const RS_ST=['À faire','Devis / demande en attente','En cours','À arbitrer','Levée','Sans action'];
 const RS_CL={'À faire':'rs-at','Devis / demande en attente':'rs-dv','En cours':'rs-ec','À arbitrer':'rs-ar','Levée':'rs-lv','Sans action':'rs-sa','Sans suite':'rs-ss','À traiter':'rs-at'};
 const RS_COURT={'Devis / demande en attente':'Devis / demande'};
 const RS_PRIO=['','Haute','Moyenne','Basse'];
@@ -5074,8 +5074,7 @@ function rsIso(v){if(v==null||v==='')return '';if(v instanceof Date&&!isNaN(v))r
   const n=String(v).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);return n?n[0]:''}
 function rsStatutDe(v,lev){const s=rsNorm(v).toLowerCase();
   const ex=RS_ST.find(x=>x.toLowerCase()===s);if(ex)return ex;if(s==='à traiter')return 'À faire';
-  if(/sans\s*suite|non\s*applicable|^na$|^n\/a$|abandon/.test(s))return 'Sans suite';
-  if(/sans\s*action/.test(s))return 'Sans action';
+  if(/sans\s*action|sans\s*suite|non\s*applicable|^na$|^n\/a$|abandon/.test(s))return 'Sans action';
   if(/arbitr|trancher/.test(s))return 'À arbitrer';
   if(/devis|demande|attente/.test(s))return 'Devis / demande en attente';
   if(/en\s*cours|planifi|command|partiel/.test(s))return 'En cours';

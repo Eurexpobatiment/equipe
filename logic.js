@@ -53,7 +53,7 @@ export const SCHEMA = {
                  'resultat', 'observations', 'accueilPar', 'consignes', 'signataire', 'signature', 'signeLe', 'creePar', 'creeLe', 'majLe', 'majPar']
 };
 export const REG_RESULTATS = ['Réserves levées', 'Levée partielle', 'Intervention sans levée', 'Diagnostic / devis'];
-export const RES_STATUTS = ['À faire', 'Devis / demande en attente', 'En cours', 'À arbitrer', 'Levée', 'Sans action', 'Sans suite'];
+export const RES_STATUTS = ['À faire', 'Devis / demande en attente', 'En cours', 'À arbitrer', 'Levée', 'Sans action'];
 export const DESP_OPS = ['Mise en service', 'Vérification initiale', 'Inspection périodique', 'Requalification périodique', 'REX USNEF',
   'Attestation avant contrôle', 'Plan d\'inspection', 'Réparation / intervention', 'Autre'];
 export const DESP_STATUTS = ['Suivi CTP', 'À compléter', 'Hors suivi'];
