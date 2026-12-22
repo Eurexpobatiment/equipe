@@ -6,7 +6,7 @@ export const SCHEMA = {
   Equipe:       ['id', 'nom', 'role', 'actif', 'email'],
   Taches:       ['id', 'titre', 'description', 'assigne', 'priorite', 'statut', 'echeance', 'lieu', 'creePar', 'creeLe', 'majLe', 'majPar', 'faitPar', 'prive'],
   Commentaires: ['id', 'tacheId', 'auteur', 'date', 'texte', 'prive', 'proprio'],
-  Nacelle:      ['id', 'nom', 'debut', 'fin', 'lieu', 'motif', 'creeLe', 'majPar'],
+  Nacelle:      ['id', 'nom', 'debut', 'fin', 'lieu', 'motif', 'creeLe', 'majPar', 'mvtId'],
   Regisseurs:   ['id', 'regisseur', 'dateDebut', 'dateFin', 'statut', 'salon', 'note', 'majPar'],
   Cloisons:     ['id', 'date', 'heure', 'hall', 'mouvement', 'cloison', 'salon', 'responsable', 'statut', 'note', 'majPar', 'dateFin', 'heureFin', 'objet', 'position', 'consigne', 'prestataire'],
   EDL:          ['id', 'date', 'heure', 'salon', 'type', 'halls', 'responsable', 'coordinateur', 'confirmation', 'presenceClient', 'statut', 'note', 'majPar'],

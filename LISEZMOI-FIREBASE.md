@@ -20,6 +20,7 @@ L'ancienne version (Google Sheet) est en lecture seule depuis la bascule : le Sh
 - **Équipe** : seuls les **Responsables** (et le propriétaire) ajoutent, retirent ou modifient les membres et leurs adresses.
 - **Tâches perso** : vraiment privées. Firebase ne les envoie qu'à leur auteur connecté.
 - **Nacelle** : le chevauchement est contrôlé sur les données du serveur au moment de la réservation (connexion internet nécessaire pour réserver).
+- **Nacelle depuis un mouvement** (Cloisons & tribune) : le choix « Nacelle : oui » crée la réservation sur les dates et heures du mouvement (`Nacelle.mvtId` = id du mouvement). Elle suit ses changements et disparaît si on repasse à « non », si le mouvement est annulé ou supprimé.
 - **Hors connexion** : l'appli montre la dernière version gardée et enregistre les saisies, envoyées dès le retour du réseau.
 - **Mails d'attribution** : envoyés par le script Google (action `notify`), qui vérifie la connexion de la personne et relit la tâche dans Firebase.
 - **Agenda GL events** : toujours lu par le script Google.

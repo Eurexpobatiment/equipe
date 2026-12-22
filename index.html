@@ -929,6 +929,7 @@ const FORMS = {
     {k:'dateFin',l:'Date de fin',t:'date',req:1},
     {k:'heureFin',l:'Heure de fin',t:'time'},
     {k:'mouvement',l:'Mouvement',t:'select',o:['À sortir','À ranger','Déplacement','Autre'],def:'À sortir'},
+    {k:'nacelle',l:'Nacelle',t:'select',o:['non','oui'],def:'non'},
     {k:'position',l:'Cloisons sur le plan',t:'text',full:1},
     {k:'cloison',l:'Repère / précision',t:'text'},
     {k:'salon',l:'Salon',t:'text'},
@@ -949,6 +950,7 @@ const FORMS = {
     {k:'responsable',l:'Responsable',t:'person'},
     {k:'prestataire',l:'Prestataire',t:'dl',dl:'dl-clpresta'},
     {k:'statut',l:'Statut',t:'select',o:['Prévu','Fait','Annulé'],def:'Prévu'},
+    {k:'nacelle',l:'Nacelle',t:'select',o:['non','oui'],def:'non'},
     {k:'consigne',l:'Consigne prestataire (figure sur l\'export prestataire)',t:'textarea'},
     {k:'note',l:'Note interne',t:'textarea'}],
   Drapeaux: [
@@ -1147,7 +1149,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '62'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '63'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[],Registre:[]};
@@ -1233,6 +1235,7 @@ async function saveItem(sheet,item){
 async function delItem(sheet,id){
   await api('delete',{sheet,id});
   D[sheet]=D[sheet].filter(x=>x.id!==id);
+  if(sheet==='Cloisons'){const n=mvNac(id);if(n)try{await delItem('Nacelle',n.id)}catch(e){toast('Mouvement supprimé, mais pas la réservation nacelle : '+(e.message||e),1)}}
   if(sheet==='Taches') D.Commentaires=D.Commentaires.filter(c=>c.tacheId!==id);
   if(sheet==='BudgetLignes') D.BudgetMvts=D.BudgetMvts.filter(m=>m.ligneId!==id);
   if(sheet==='Projets') D.ProjetMvts=D.ProjetMvts.filter(m=>m.projetId!==id);
@@ -2208,7 +2211,7 @@ function newNac(d){
   openForm('Nacelle',{nom:me,debut:deb,fin},'Réserver la nacelle',{validate:nacConflict});
 }
 function editNac(id){const b=D.Nacelle.find(x=>x.id===id);if(b)openForm('Nacelle',b,'Réservation nacelle',{validate:nacConflict,
-  extra:b.majPar?`<div class="made">Dernière modification par ${esc(b.majPar)}</div>`:''})}
+  extra:(b.mvtId&&D.Cloisons.some(x=>x.id===b.mvtId)?`<p class="hint">🧱 Réservée depuis un mouvement de Cloisons & tribune : <a href="#" onclick="editAg('Cloisons','${b.mvtId}');return false">ouvrir le mouvement</a></p>`:'')+(b.majPar?`<div class="made">Dernière modification par ${esc(b.majPar)}</div>`:'')})}
 
 /* ================== RÉGISSEURS ================== */
 function vReg(el){
@@ -2240,7 +2243,7 @@ function editReg(id){const e=D.Regisseurs.find(x=>x.id===id);if(e)openForm('Regi
 const AG={
   Cloisons:{titre:'Cloisons & tribune',nouveau:'+ Cloison',form:'Mouvement de cloison',next:{'Prévu':'Fait'},
     line:x=>objOf(x)==='Tribune'?`🏟️ <b>Tribune</b> · <b>${esc(x.mouvement||'')}</b>${x.cloison?' · '+esc(x.cloison):''}${x.hall?' — '+esc(x.hall):''}`:clLine(x),
-    sub:x=>[agPeriode(x),x.salon&&'🎪 '+x.salon,x.responsable&&'👤 '+x.responsable,x.prestataire&&'🏗️ '+x.prestataire,x.consigne&&'📣 '+x.consigne,x.note&&'📝 '+x.note]},
+    sub:x=>[agPeriode(x),x.salon&&'🎪 '+x.salon,x.responsable&&'👤 '+x.responsable,x.prestataire&&'🏗️ '+x.prestataire,mvNac(x.id)&&'🏗️ Nacelle réservée',x.consigne&&'📣 '+x.consigne,x.note&&'📝 '+x.note]},
   EDL:{titre:'États des lieux salons',nouveau:'+ Nouvel état des lieux',form:'État des lieux',next:{'Planifié':'Fait'},
     line:x=>`<b>${esc(x.salon||'')}</b> · ${esc(x.type||'')}`,
     sub:x=>[x.confirmation&&(x.confirmation==='Confirmé'?'✅ Confirmé':'⏳ En attente de confirmation'),x.halls&&'📍 '+x.halls,x.responsable&&'👤 '+x.responsable,x.coordinateur&&'🎯 Coordinateur : '+x.coordinateur,x.presenceClient&&'🤝 Client présent : '+x.presenceClient.toLowerCase(),x.note&&'📝 '+x.note]}
@@ -2407,9 +2410,43 @@ const agForm=(sheet,objet)=>sheet==='Cloisons'&&objet==='Tribune'?{fields:FORMS.
 const clCollect=o=>{const h=clHalls(clParts({...o,hall:''}).P);if(h)o.hall=h};
 const clValidate=o=>agValidate(o)||(!o.position&&!o.cloison?'Choisis les cloisons sur le plan ou renseigne un repère':'');
 function newAg(sheet,d,objet){d=d||today();const F=agForm(sheet,objet);
-  openForm(sheet,{date:d,responsable:'',...(sheet==='Cloisons'?{dateFin:d,objet:objet||'Cloison'}:{})},F.title,{fields:F.fields,validate:F.validate,collect:F.collect,after:agAfter,extra:edlCoordDl(sheet)})}
+  openForm(sheet,{date:d,responsable:'',...(sheet==='Cloisons'?{dateFin:d,objet:objet||'Cloison'}:{})},F.title,{fields:F.fields,validate:F.validate,collect:F.collect,after:agAfter,extra:edlCoordDl(sheet),...(sheet==='Cloisons'?mvNacOpt(F,null):{})})}
 function editAg(sheet,id){const x=D[sheet].find(i=>i.id===id);if(!x)return;const F=agForm(sheet,x.objet);
-  openForm(sheet,sheet==='Cloisons'&&!x.dateFin?{...x,dateFin:x.date}:x,F.title,{fields:F.fields,validate:F.validate,collect:F.collect,after:agAfter,extra:edlCoordDl(sheet)+(x.majPar?`<div class="made">Dernière modification par ${esc(x.majPar)}</div>`:'')})}
+  openForm(sheet,sheet==='Cloisons'?{...x,dateFin:x.dateFin||x.date,nacelle:mvNac(id)?'oui':'non'}:x,F.title,{fields:F.fields,validate:F.validate,collect:F.collect,after:agAfter,extra:edlCoordDl(sheet)+(x.majPar?`<div class="made">Dernière modification par ${esc(x.majPar)}</div>`:''),...(sheet==='Cloisons'?mvNacOpt(F,{...x}):{})})}
+/* Nacelle d'un mouvement (cloison ou tribune) : « oui » = une réservation du planning nacelle liée au mouvement (Nacelle.mvtId).
+   La réservation fait foi : rien n'est gardé sur le mouvement. Elle suit ses dates, et disparaît si on repasse à « non », s'il est annulé ou supprimé. */
+function mvNac(id){return id?D.Nacelle.find(b=>b.mvtId===id):undefined}
+function mvNacRes(o){const p=objOf(o)==='Tribune'?{nom:o.cloison||'',hall:o.hall||''}:clParts(o);
+  return {nom:o.responsable||me,debut:o.date&&o.heure?o.date+'T'+o.heure:'',fin:o.heureFin&&(o.dateFin||o.date)?(o.dateFin||o.date)+'T'+o.heureFin:'',
+    lieu:p.hall.replace(/^Halls (.*)$/,(m,l)=>l.split(' / ').map(h=>'Hall '+h).join(', ')),
+    motif:[objOf(o)==='Tribune'?'Tribune':'Cloison',o.mouvement,p.nom,o.salon].filter(Boolean).join(' · ')}}
+/* Réservation à enregistrer ; réservation existante : seuls les champs changés dans le mouvement sont repris (un ajustement fait dans l'onglet Nacelle est gardé). null = rien à faire */
+function mvNacCible(o,avant){const n=mvNacRes(o),b=avant&&mvNac(avant.id);if(!b)return n;
+  const v=mvNacRes(avant),ch=Object.keys(n).filter(k=>n[k]!==v[k]);
+  return ch.length?{...b,...Object.fromEntries(ch.map(k=>[k,n[k]]))}:null}
+function mvNacErr(o,avant){const c=mvNacCible(o,avant);if(!c)return '';
+  if(!c.debut||!c.fin)return "Nacelle : renseigne l'heure de début et l'heure de fin pour la réserver";
+  return nacConflict(c)}
+function mvNacOpt(F,avant){let veut=false;return {
+  validate:o=>{veut=o.nacelle==='oui'&&o.statut!=='Annulé';delete o.nacelle;return F.validate(o)||(veut?mvNacErr(o,avant):'')},
+  after:()=>{agAfter();mvNacInfo(avant)},
+  onSaved:r=>mvNacSync(r,avant,veut)}}
+async function mvNacSync(r,avant,veut){const b=mvNac(r.id);
+  try{
+    if(!veut){if(b){await delItem('Nacelle',b.id);toast('Réservation nacelle retirée')}return}
+    const c=mvNacCible(r,avant);if(!c)return;
+    await saveItem('Nacelle',{...c,mvtId:r.id});toast(b?'Réservation nacelle mise à jour ✓':'Nacelle réservée ✓');
+  }catch(e){modal(`<h3>⚠️ Nacelle non mise à jour</h3><p>Le mouvement est enregistré, mais pas la nacelle : ${esc(e.message||e)}</p><div class="acts"><span class="sp"></span><button class="btn pri" onclick="closeModal()">Compris</button></div>`)}}
+/* Sous le choix oui / non : créneau qui sera réservé, ou conflit, mis à jour pendant la saisie */
+function mvNacInfo(avant){const s=$('#f_nacelle');if(!s)return;
+  s.closest('.fl').insertAdjacentHTML('beforeend','<small id="mvNacI" class="hint" style="display:block;margin:4px 0 0"></small>');
+  const maj=()=>{const i=$('#mvNacI');if(!i)return;const g=k=>($('#f_'+k)||{}).value||'';
+    if(s.value!=='oui'){i.textContent=avant&&mvNac(avant.id)?'La réservation nacelle sera retirée':'';i.style.color='';return}
+    if(g('statut')==='Annulé'){i.textContent='Mouvement annulé : pas de réservation nacelle';i.style.color='';return}
+    const o={...(avant||{}),...Object.fromEntries(['date','heure','dateFin','heureFin','responsable'].map(k=>[k,g(k).slice(0,k.startsWith('heure')?5:99)]))};
+    const c=mvNacCible(o,avant)||mvNac(avant.id),m=mvNacErr(o,avant);
+    i.textContent=m||`Planning nacelle : du ${fDT(c.debut)} au ${fDT(c.fin)}`;i.style.color=m?'#b42318':''};
+  ['nacelle','date','heure','dateFin','heureFin','statut','responsable'].forEach(k=>{const e=$('#f_'+k);if(e){e.addEventListener('change',maj);e.addEventListener('input',maj)}});maj()}
 /* « Tout passer en Fait » : éléments de la liste affichée (recherche comprise) déjà commencés, encore au premier statut (Planifié / Prévu) */
 function agReste(sheet,L){const t=today(),A=AG[sheet];return L.filter(x=>x.date&&x.date<=t&&A.next[x.statut])}
 function agVisibles(sheet){const st=UI.ag[sheet];let L=D[sheet].slice();
