@@ -705,6 +705,19 @@ h3+.sv-r{border-top:0}
 .sv-mj span{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 8px}.sv-mj span+span{border-left:1px solid var(--line)}
 .sv-mj svg{width:46px!important;height:44px!important;flex:none}.sv-mj i{font-style:normal;font-size:13px;line-height:1.35;color:var(--muted);min-width:0}.sv-mj i b{color:var(--txt);display:block;font-size:14px}
 @media(max-width:1050px){.sv-mt{grid-template-columns:minmax(0,1fr)}}@media(max-width:640px){.sv-mt>.sv-mj{grid-template-columns:repeat(2,minmax(0,1fr))}.sv-mj span:nth-child(3){border-left:0}}
+/* Liste « Ce que l'appli surveille » */
+.supi{margin:0 0 12px;font-size:14px;color:var(--muted)}
+.sv-mos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.sv-mo{border:1px solid transparent;border-radius:2px;background:#CFE8E2;color:#004B46;padding:10px 12px;font:inherit;text-align:left;cursor:pointer}.sv-mo b{display:block;font-size:15px;font-weight:600}.sv-mo small{font-size:13px}
+.sv-mo.n2{background:#FCE8BF;color:#5C3A00}.sv-mo.n3{background:#F8D3D7;color:#7A1420}.sv-mo.on{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.sv-l{display:grid;gap:18px;margin-top:12px}.sv-l>*{min-width:0}
+.sv-i{background:#fff;border:1px solid var(--line);margin-bottom:6px}.sv-i:last-child{margin-bottom:0}
+.sv-ib{display:grid;grid-template-columns:104px minmax(0,1fr) 14px;gap:0 12px;align-items:center;width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:10px 14px 10px 12px;cursor:pointer}.sv-ib:hover{background:#F7F8F8}
+.sv-ib b{display:block;font-weight:600;font-size:14.5px}.sv-ib small{color:var(--muted);font-size:13px;line-height:1.35}
+.sv-ib>i{width:8px;height:8px;border-right:2px solid var(--grey);border-bottom:2px solid var(--grey);transform:rotate(45deg)}.sv-i.on .sv-ib>i{transform:rotate(-135deg)}
+.sv-id{padding:4px 12px 12px;border-top:1px solid var(--line)}.sv-id dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:8px 0 10px;font-size:13.5px}.sv-id dt{color:var(--muted)}.sv-id dd{margin:0}.sv-id>.btn{margin-top:8px}
+.sv-nb{columns:2;column-gap:28px;margin:4px 0 8px;padding-left:18px;font-size:13.5px;line-height:1.5}
+@media(max-width:700px){.sv-nb{columns:1}.sv-ib{grid-template-columns:minmax(0,1fr) 14px}.sv-ib>span:first-child{grid-column:1/-1;margin-bottom:4px}}
 .sv-cam{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 18px;align-items:center}
 .sv-cam svg{display:block;width:100%;height:auto}.sv-cam circle{fill:none;stroke-width:20}
 .sv-cam text{text-anchor:middle;fill:var(--txt);font-size:27px;font-weight:600}.sv-cam text+text{font-size:12px;font-weight:400;fill:var(--muted)}
@@ -1087,7 +1100,7 @@ const FORMS_MEMO = {
 };
 
 const TABS = [
-  {id:'Dash',l:'🚦 Supervision',g:'Au quotidien'}, // supervision Eurexpo (62 indicateurs du cahier des charges) : dans le menu des seules personnes qui y ont accès (alVu)
+  {id:'Dash',l:'🚦 Supervision',g:'Au quotidien'}, // supervision Eurexpo (points reliés à une donnée : RELIES dans supervision-indicateurs.js) : dans le menu des seules personnes qui y ont accès (alVu)
   {id:'Memo',l:'⚠️ Mémo vigilance',g:'Au quotidien'},
   {id:'Planning',l:'📆 Planning global',g:'Au quotidien'},
   {id:'Taches',l:'✅ Tâches',g:'Au quotidien'},
@@ -1145,7 +1158,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '65'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '66'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[],Registre:[]};
@@ -1854,15 +1867,16 @@ function alAller(i){
     Object.assign(st,{q:'',dom:'',org:'',typ:'',rap:'',s:'',pr:'',dv:'',arch:false,vue:'tab'},v||{});return goTab('Conformite')}
   if(k==='recharger')return alCharger(true);
 }
-/* ================== SUPERVISION EUREXPO : les 62 indicateurs du cahier des charges ==================
+/* ================== SUPERVISION EUREXPO : ce que l'appli surveille ==================
    Paramétrage : supervision-indicateurs.js (recopié du Sheet). Calculs : supervision.js. Ici : l'écran.
    Un indicateur n'est vert que si sa source est reliée et contrôlée ; sinon il reste gris « non vérifiable ». */
 const SUP_SHEET='https://claude.ai/artifact/9XiyderkiVro763ztdwcP1';
-const SUP_ETAT={rouge:['Critique','#D62839'],orange:['À surveiller','#9A5B00'],vert:['OK','#1F8A6E'],gris:['Non vérifiable','#6B7878']};
+const SUP_ETAT={rouge:['Critique','#D62839'],orange:['À surveiller','#9A5B00'],vert:['OK','#1F8A6E'],gris:['À compléter','#6B7878'],info:['Info','#3A7BC8']};
 function supEnv(){
   let salons=[];try{salons=svSalons().map(s=>({nom:s.nom,halls:s.halls,ph:s.ph,debut:s.debut,fin:s.fin,trav:s.trav}))}catch(e){}
   const B=D.Memos.filter(m=>m.type===SV_TYPE&&memoActif(m)),syn=D.Memos.filter(m=>m.type===SV_TYPE&&svSynth(m)).map(m=>m.dateBulletin||String(m.creeLe||'').slice(0,10)).sort().pop()||'';
-  return {salons,bulletins:B,syntheseLe:syn,resErr:globalThis.RES_ERR||''};
+  let meteo=null;try{if(MTO.mod&&MTO.d)meteo=MTO.mod.resume(MTO.d,Date.now())}catch(e){}
+  return {salons,meteo,bulletins:B,syntheseLe:syn,resErr:globalThis.RES_ERR||''};
 }
 function supCalc(){
   const t=today(),lim=addDays(t,ALM.seuils(AL.regl).pavJours);
@@ -1872,43 +1886,37 @@ function supCalc(){
 const supPill=e=>`<span class="supp" style="background:${SUP_ETAT[e][1]}">${SUP_ETAT[e][0]}</span>`;
 function supHtml(){
   let R;try{R=supCalc()}catch(e){console.warn('Supervision :',e);return `<section class="alb"><div class="albh"><h2>Supervision</h2></div><p class="empty">Calcul impossible : ${esc(e.message)}</p></section>`}
-  const T=R.total,f=AL.fe||'',m=AL.m||'';
+  const T=R.total,f=AL.fe||'',m=SUPM.MODULES.some(x=>x.id===AL.m)?AL.m:'',NB=R.nonBranches;
   const lu=AL.charge?'lecture des autres applis…':AL.ext?'autres applis lues '+(ymd(new Date(AL.ext.at))===today()?'à ':'le '+fD(ymd(new Date(AL.ext.at)),{day:'numeric',month:'short'})+' à ')+new Date(AL.ext.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):AL.err?'autres applis non lues':'';
-  const LIB={rouge:['critique','critiques'],orange:['à surveiller','à surveiller'],vert:['OK','OK'],gris:['non vérifiable','non vérifiables']};
-  const res=['rouge','orange','vert','gris'].map(e=>T[e]?`<b style="color:${SUP_ETAT[e][1]}">${T[e]} ${LIB[e][T[e]>1?1:0]}</b>`:'').filter(Boolean).join(' · ');
-  const tete=`<div class="albh"><button class="btn sm" onclick="AL.vue='';AL.m='';AL.fe='';alPeindre()" title="Revenir à la supervision">← Supervision</button><h2>Les ${T.n} indicateurs</h2><span class="albs">${T.n} indicateurs : ${res}</span><span class="sp"></span><small>${esc(lu)}</small>
-      <button class="btn sm" onclick="alCharger(true)" ${AL.charge?'disabled':''} title="Relire les consommations, compteurs, températures, tickets, demandes et réserves">↻ Actualiser</button>
-      <a class="btn sm" href="${SUP_SHEET}" target="_blank" rel="noopener" title="Le cahier des charges des indicateurs (seuils, porteurs, références)">📑 Cahier des charges</a>
-      ${alAdmin()?'<button class="btn sm" onclick="alReglages()" title="Qui voit la supervision, et à partir de quels seuils">⚙️ Réglages</button>':''}</div>`;
-  const penR=R.indicateurs.filter(i=>i.penal&&i.etat==='rouge');
-  const bandeau=penR.length?`<div class="supban">⚖️ <b>${penR.length} indicateur${penR.length>1?'s':''} en rouge engage${penR.length>1?'nt':''} ta responsabilité pénale ou celle de l'exploitant :</b> ${penR.map(i=>`<a href="#" onclick="event.preventDefault();supPreuve(${i.n})">n° ${i.n} ${esc(i.lib)}</a>`).join(' · ')}</div>`:'';
-  const tuiles=SUPM.MODULES.map(x=>{const c=R.compte[x.id],niv=c.rouge?3:c.orange?2:c.vert?1:0;
-    return `<button class="alt n${niv===1?0:niv} ${m===x.id?'on':''}" onclick="AL.m=AL.m==='${x.id}'?'':'${x.id}';alPeindre()" title="${m===x.id?'Revoir tous les modules':'Ne voir que : '+x.l}"><span>${x.i} ${x.l}</span>
-      <div class="supd">${['rouge','orange','vert','gris'].map(e=>c[e]?`<i style="background:${SUP_ETAT[e][1]}" title="${c[e]} ${SUP_ETAT[e][0].toLowerCase()}">${c[e]}</i>`:'').join('')}</div></button>`}).join('');
-  const chips=`<div class="seg-ctl supf">${[['','Tous'],['alerte','En alerte'],['penal','⚖️ Responsabilité pénale'],['gris','Non vérifiables'],['socle','Socle seulement']].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="AL.fe='${k}';alPeindre()">${l}</button>`).join('')}</div>`;
-  const garde=i=>(!m||i.mod===m)&&(!f||(f==='alerte'&&(i.etat==='rouge'||i.etat==='orange'))||(f==='penal'&&i.penal)||(f==='gris'&&i.etat==='gris')||(f==='socle'&&i.prio==='Socle'));
+  const LIB={rouge:'critique'+(T.rouge>1?'s':''),orange:'à surveiller',vert:'sans alerte',gris:'à compléter'};
+  const res=['rouge','orange','vert','gris'].map(e=>T[e]?`<b style="color:${SUP_ETAT[e][1]}">${T[e]} ${LIB[e]}</b>`:'').filter(Boolean).join(' · ');
+  const tete=`<div class="albh"><button class="btn sm" onclick="AL.vue='';AL.m='';AL.fe='';alPeindre()" title="Revenir à la supervision">← Supervision</button><h2>Ce que l’appli surveille</h2><span class="sp"></span><small>${esc(lu)}</small>
+      <button class="btn sm" onclick="alCharger(true)" ${AL.charge?'disabled':''} title="Relire les autres applis">Actualiser</button>
+      ${alAdmin()?'<button class="btn sm" onclick="alReglages()" title="Qui voit la supervision, et à partir de quels seuils">Réglages</button>':''}</div>
+    <p class="supi">${T.n} points, tous reliés à une donnée de tes applis : ${res}. Touche une ligne pour voir le détail.</p>`;
+  const tuiles=SUPM.MODULES.map(x=>{const c=R.compte[x.id],al=c.rouge+c.orange,niv=c.rouge?3:c.orange?2:0;
+    return `<button class="sv-mo n${niv} ${m===x.id?'on':''}" onclick="AL.m=AL.m==='${x.id}'?'':'${x.id}';alPeindre()" title="${m===x.id?'Revoir toutes les rubriques':'Ne voir que : '+x.l}"><b>${x.l}</b><small>${al?al+' sur '+c.n+' à regarder':c.vert?'rien à signaler':'à compléter'}</small></button>`}).join('');
+  const chips=`<div class="seg-ctl supf">${[['','Tout'],['alerte','À regarder'],['gris','À compléter']].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="AL.fe='${k}';alPeindre()">${l}</button>`).join('')}</div>`;
+  const garde=i=>(!m||i.mod===m)&&(!f||(f==='alerte'&&(i.etat==='rouge'||i.etat==='orange'))||(f==='gris'&&i.etat==='gris'));
   AL.L=[];AL.ouv=AL.ouv||{};
   const ligneAl=(a,masquer)=>{const i=AL.L.push(a)-1;return `<div class="alr n${a.niv}" onclick="alAller(${i})"><span class="aln">${ALM.NIVEAUX[a.niv]}</span>
-      <div class="alx"><b>${esc(a.titre)}</b><small>${a.cat?'<i>'+esc(a.cat)+'</i>':''}${a.detail?' — '+esc(a.detail):''}</small></div>
-      ${a.val?`<span class="alv">${esc(a.val)}</span>`:''}<button class="btn sm alvf" onclick="event.stopPropagation();alPreuve(${i})" title="Voir d'où vient ce point et ouvrir la fiche d'origine">🔎 Vérifier</button>${masquer?`<button class="link" onclick="event.stopPropagation();alMasquer(${i})" title="Ne plus afficher ce point pendant 7 jours (sur cet appareil)">Masquer</button>`:''}</div>`};
+      <div class="alx"><b>${esc(a.titre)}</b><small>${a.detail?esc(a.detail):''}</small></div>
+      ${a.val?`<span class="alv">${esc(a.val)}</span>`:''}<button class="btn sm alvf" onclick="event.stopPropagation();alPreuve(${i})" title="Voir d'où vient ce point et ouvrir la fiche d'origine">Vérifier</button>${masquer?`<button class="link" onclick="event.stopPropagation();alMasquer(${i})" title="Ne plus afficher ce point pendant 7 jours (sur cet appareil)">Masquer</button>`:''}</div>`};
   const sections=SUPM.MODULES.filter(x=>!m||x.id===m).map(x=>{
     const I=R.indicateurs.filter(i=>i.mod===x.id&&garde(i));if(!I.length)return '';
     const rows=I.map(i=>{const o=!!AL.ouv[i.n];
-      return `<tr class="supr e-${i.etat}" onclick="AL.ouv[${i.n}]=!AL.ouv[${i.n}];alPeindre()"><td class="supn">${i.n}</td><td>${supPill(i.etat)}</td>
-        <td><b>${esc(i.lib)}</b>${i.penal?' <span class="suppen" title="Engage la responsabilité pénale (cahier des charges)">⚖️</span>':''}${i.prio==='Phase 2'?' <small class="hint">Phase 2</small>':''}<br><small>Seuil : ${esc(i.seuil||'—')}</small></td>
-        <td>${esc(i.valeur)}${i.alertes.length?` <small class="hint">${o?'▴':'▾'}</small>`:''}</td><td><small>${esc(i.porteur)}</small></td>
-        <td><button class="btn sm" onclick="event.stopPropagation();supPreuve(${i.n})">🔎 Vérifier</button></td></tr>
-        ${o&&i.alertes.length?`<tr class="supdet"><td></td><td colspan="5">${i.alertes.map(a=>ligneAl(a)).join('')}</td></tr>`:''}`}).join('');
-    return `<section class="supm"><h3>${x.i} ${esc(x.l)}</h3><table class="supt"><tr><th>N°</th><th>État</th><th>Indicateur</th><th>Constat</th><th>Qui porte</th><th></th></tr>${rows}</table>
-      ${x.id==='edl'&&(!f||f==='alerte')?edlPanneau():''}</section>`}).join('');
+      return `<div class="sv-i ${o?'on':''}"><button class="sv-ib" aria-expanded="${o}" onclick="AL.ouv[${i.n}]=!AL.ouv[${i.n}];alPeindre()"><span>${supPill(i.info?'info':i.etat)}</span>
+          <span><b>${esc(i.lib)}</b><small>${esc(i.etat==='gris'?i.raison:i.valeur)}</small></span><i></i></button>
+        ${o?`<div class="sv-id"><dl><dt>D’où ça vient</dt><dd>${esc(i.vient)}</dd><dt>Signalé si</dt><dd>${esc(i.seuil)}</dd></dl>${i.alertes.map(a=>ligneAl(a)).join('')}<button class="btn sm" onclick="goTab('${i.tab}')">Ouvrir la source</button></div>`:''}</div>`}).join('');
+    return `<section class="sv-p"><h3>${esc(x.l)}</h3>${rows}${x.id==='edl'&&m==='edl'?edlPanneau():''}</section>`}).join('');
   const mq=alMasques(),HG=R.horsGrille.filter(a=>!mq[a.id]);
-  const hors=!m&&!f&&HG.length?`<section class="supm"><h3>📎 Autres points remontés par l'appli (hors cahier des charges)</h3>
-      <p class="hint">Points que l'appli détecte mais qui ne correspondent à aucun des indicateurs : à rattacher dans le cahier des charges si besoin.</p>
-      ${HG.map(a=>ligneAl(a,true)).join('')}</section>`:'';
-  return `<section class="alb">${tete}${bandeau}<div class="albt">${tuiles}</div>${chips}
+  const plie=(k,t,s,h)=>`<section class="sv-p sv-m"><h3>${t} <small>${s}</small><button class="link" onclick="AL['${k}']=!AL['${k}'];alPeindre()">${AL[k]?'Replier':'Voir la liste'}</button></h3>${AL[k]?h():''}</section>`;
+  const hors=!m&&f!=='gris'&&HG.length?plie('ouvHG','Équipe et chantiers',HG.length+' point'+(HG.length>1?'s':'')+' : mémos, tâches et chantiers en retard',()=>HG.map(a=>ligneAl(a,true)).join('')):'';
+  const nus=!m&&!f&&NB.length?plie('ouvNB','Pas encore branché',NB.length+' points du cahier des charges sans donnée reliée : l’appli n’en sait rien',()=>`<ul class="sv-nb">${NB.map(i=>`<li>${esc(i.lib)}</li>`).join('')}</ul><p class="hint">Si un ticket ou une demande de travaux en parle, il apparaît dans « Tickets et demandes ». <a href="${SUP_SHEET}" target="_blank" rel="noopener">Cahier des charges</a></p>`):'';
+  return `<section class="alb sv">${tete}<div class="sv-mos">${tuiles}</div>${chips}
     ${AL.err?`<p class="hint negt">Lecture des autres applis impossible : ${esc(AL.err)}</p>`:''}
-    ${sections||'<p class="alok">Aucun indicateur pour ce filtre.</p>'}${hors}
-    <p class="hint">Vert : source reliée et contrôlée, rien à signaler. Gris : non vérifiable (source pas reliée ou données non lues), jamais compté comme « OK ». Ce tableau aide à piloter : il ne remplace ni le registre de sécurité ni la main courante, qui font foi.</p></section>`;
+    <div class="sv-l">${sections||'<p class="alok">Rien à afficher pour ce choix.</p>'}${hors}${nus}</div>
+    <p class="hint">Ce tableau aide à piloter : il ne remplace ni le registre de sécurité ni la main courante, qui font foi.</p></section>`;
 }
 /* ================== SUPERVISION : l'écran ==================
    Ordre de lecture : 4 chiffres, puis ce qui est critique (texte complet), puis les points à surveiller regroupés par sujet
@@ -1987,7 +1995,7 @@ function supMurHtml(){
   const k=(cl,n,l,s,clic,ti)=>`<button class="sv-k ${cl}" onclick="${clic}" title="${ti}"><b>${n}</b><span>${l}</span><small>${s}</small></button>`;
   const kpi=k(crit.length?'k3':'k0',crit.length,crit.length>1?'Points critiques':'Point critique',crit.length?'à traiter maintenant':'rien d’urgent',"svVoir('sv-crit')",'Aller aux points critiques')
     +k(surv.length?'k2':'k0',surv.length,'À surveiller',surv.length?'regroupés en '+pl(groupes.length,'sujet','sujets'):'rien à signaler',"svVoir('sv-surv')",'Aller aux points à surveiller')
-    +k(Y.devisLu&&secu?'k2':Y.devisLu?'k0':'',Y.devisLu?secu:'—','Réserves sécurité',Y.devisLu?'sur '+pl(resOuv,'réserve ouverte','réserves ouvertes')+' après salon':'Devis EDL pas encore lu','supPreuve(58)','Voir le détail des réserves')
+    +k(Y.devisLu&&secu?'k2':Y.devisLu?'k0':'',Y.devisLu?secu:'—','Réserves sécurité',Y.devisLu?'sur '+pl(resOuv,'réserve ouverte','réserves ouvertes')+(Y.hors.ouvertes?', dont '+Y.hors.ouvertes+' hors salon':''):'Devis EDL pas encore lu','supPreuve(58)','Voir le détail des réserves')
     +k('',surSite.length,surSite.length>1?'Salons sur le parc':'Salon sur le parc',pub?'dont '+pub+' ouvert'+(pub>1?'s':'')+' au public':'aucun ouvert au public','supPreuve(36)','Voir les salons');
   // --- à surveiller, par sujet
   const mods=[...new Set(groupes.map(g=>g.mod))].map(id=>({id,n:surv.filter(a=>a._mod===id).length})).sort((a,b)=>b.n-a.n);
@@ -2005,12 +2013,12 @@ function supMurHtml(){
   // --- fiabilité : domaines sans rien à signaler et indicateurs pas encore vérifiables
   const MO=SUPM.MODULES.map(m=>{const L=I.filter(i=>i.mod===m.id),c=e=>L.filter(i=>i.etat===e).length;return {m,L,e:murEtat(L),al:c('rouge')+c('orange'),ok:c('vert'),g:c('gris')}});
   const oks=MO.filter(x=>x.e==='vert').map(x=>esc(x.m.l));
-  const nus=MO.filter(x=>x.e==='gris'),gris=I.filter(i=>i.etat==='gris').length;
+  const gris=I.filter(i=>i.etat==='gris').length;
   const lu=AL.charge?'lecture des autres applis…':AL.ext?'autres applis lues '+(ymd(new Date(AL.ext.at))===t?'':'le '+murDate(ymd(new Date(AL.ext.at)))+' ')+'à '+new Date(AL.ext.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'autres applis pas encore lues';
   return `<section class="sv" id="sv-wall">
     <div class="bar"><h2>Supervision</h2><span class="sv-date"><span id="mur-clock">${esc(murHeure())}</span> · ${esc(lu)}</span><div class="sv-b">
       <button class="btn sm" onclick="alCharger(true)" ${AL.charge?'disabled':''} title="Relire les autres applis">Actualiser</button>
-      <button class="btn sm" onclick="AL.vue='liste';AL.m='';AL.fe='';alPeindre()" title="Le détail des ${I.length} indicateurs, avec leur preuve">Les ${I.length} indicateurs</button>
+      <button class="btn sm" onclick="AL.vue='liste';AL.m='';AL.fe='';alPeindre()" title="La liste des points surveillés, et d'où vient chaque donnée">Ce que l’appli surveille</button>
       <button class="btn sm" onclick="murPleinEcran()">Plein écran</button>
       ${alAdmin()?'<button class="btn sm" onclick="alReglages()" title="Qui voit la supervision, et à partir de quels seuils">Réglages</button>':''}</div></div>
     ${AL.err?`<p class="hint negt">Lecture des autres applis impossible : ${esc(AL.err)}</p>`:''}
@@ -2026,7 +2034,7 @@ function supMurHtml(){
       <section class="sv-p"><h3>Veille sûreté</h3>${veille||'<p class="empty">Aucun bulletin en cours.</p>'}</section>
     </div></div>
     <section class="sv-p sv-m"><h3>Ce que l’appli contrôle</h3>${oks.length?`<p class="sv-okl">Rien à signaler : ${oks.join(', ')}</p>`:''}
-      ${gris?`<p class="hint" style="margin:6px 0 0">${pl(gris,'indicateur','indicateurs')} sur ${I.length} ne ${gris>1?'peuvent':'peut'} pas encore être ${gris>1?'vérifiés':'vérifié'} (source pas reliée ou données absentes)${nus.length?', dont tout ce qui concerne : '+nus.map(x=>esc(x.m.l.replace(/^./,c=>c.toLowerCase()))).join(', ').replace('réseau iT','réseau IT'):''}. <button class="link" style="padding:0" onclick="AL.vue='liste';AL.m='';AL.fe='gris';alPeindre()">Voir la liste</button></p>`:''}</section>
+      ${gris?`<p class="hint" style="margin:6px 0 0">${pl(gris,'point','points')} à compléter (donnée absente ou pas encore lue). <button class="link" style="padding:0" onclick="AL.vue='liste';AL.m='';AL.fe='gris';alPeindre()">Voir la liste</button></p>`:''}</section>
   </section>`;
 }
 function svPlier(j){const c=(AL.gCle||[])[j];if(!c)return;AL.gOuv[c]=!AL.gOuv[c];alPeindre()}
@@ -2044,13 +2052,12 @@ function supPreuve(n){
   AL.L=i.alertes.slice();
   const al=i.alertes.map((a,k)=>`<div class="alr n${a.niv}"><span class="aln">${ALM.NIVEAUX[a.niv]}</span><div class="alx"><b>${esc(a.titre)}</b><small>${esc(a.detail||'')}</small></div>
       <button class="btn sm" onclick="closeModal(true);alPreuve(${k})">🔎 Détail</button></div>`).join('');
-  modal(`<h2>🔎 Vérifier · indicateur n° ${i.n}</h2><p><b>${esc(i.lib)}</b> ${supPill(i.etat)}<br><small>${esc(md.i+' '+md.l)} · ${esc(i.prio)}${i.penal?' · ⚖️ engage la responsabilité pénale':''}</small></p>
-    <table class="alpv">${tr('Seuil d\'alerte',i.seuil)}${tr('Qui porte l\'action',i.porteur)}${tr('Fréquence',i.freq)}${tr('Source attendue',i.source)}${tr('Preuve attendue',i.preuve)}
+  modal(`<h2>Vérifier</h2><p><b>${esc(i.lib)}</b> ${supPill(i.etat)}<br><small>${esc(md.l)}</small></p>
+    <table class="alpv">${tr('D\'où ça vient',i.vient)}${tr('Signalé si',i.seuil)}
       ${i.controle?tr('Contrôlé dans',i.controle.src)+tr('Ce qui a été contrôlé',i.controle.examine)+tr('Données lues',i.controle.lu==='en direct'?'en direct (données de l\'appli)':new Date(i.controle.lu).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''}
-      ${i.raison?tr('Pourquoi ce n\'est pas vert',i.raison):''}</table>
+      ${i.raison?tr('À compléter',i.raison):''}</table>
     ${al?`<h3>Points remontés (${i.alertes.length})</h3>${al}`:''}
-    <p class="hint">Définition et seuils : cahier des charges, ligne n° ${i.n}.</p>
-    <div class="acts"><a class="btn" href="${SUP_SHEET}" target="_blank" rel="noopener">📑 Cahier des charges</a><span class="sp"></span><button class="btn" onclick="closeModal()">Fermer</button>
+    <div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Fermer</button>
       <button class="btn pri" onclick="closeModal(true);goTab('${i.tab}')">Ouvrir la source</button></div>`);
   try{FB.alTrace&&FB.alTrace('sup-'+i.n+'-'+i.etat)}catch(e){}
 }
@@ -2102,8 +2109,8 @@ function edlPanneau(){
 function edlVerif(t,i){
   const Y=AL.Y;if(!Y)return;const R=((AL.ext&&AL.ext.devis&&AL.ext.devis.reserves)||[]),n=x=>String(x||'').toLowerCase().trim();
   let a;
-  if(t==='salon'){const s=Y.salons[i],F=D.EDL.filter(x=>s.ids.includes(x.id)),L=R.filter(r=>n(r.ev)===n(s.salon));
-    a={titre:s.salon+' : '+s.etat,niv:1,dom:'edl',cat:'Par salon',go:s.ids.length?['salon',s.salon]:['devis'],preuve:{src:'Régie évènementielle › États des lieux + Devis EDL',
+  if(t==='salon'){const s=Y.salons[i],F=D.EDL.filter(x=>s.ids.includes(x.id)),L=R.filter(r=>s.noms.some(x=>n(x)===n(r.ev)));
+    a={titre:s.salon+' : '+s.etat,niv:1,dom:'edl',cat:'Par salon',go:s.ids.length?['salon',s.salonRegie]:['devis'],preuve:{src:'Régie évènementielle › États des lieux + Devis EDL',
       regle:'État : À venir → En cours → Sortie à faire → Réserves en cours → Clôturé (sortie sans réserve, ou réserves levées ou refacturées).',
       champs:[...F.map(x=>[x.type||'EDL',[fD(x.date),x.heure,x.halls,x.statut,x.confirmation,x.responsable&&'fait par '+x.responsable].filter(Boolean).join(' · ')]),...ALM.preuveRes(L).champs,['Devis',s.devis||'aucun']]}}}
   if(t==='hall'){const h=Y.halls[i],F=D.EDL.filter(x=>x.statut!=='Annulé'&&ALM.hallsDe(x.halls).includes(h.hall)).sort((a,b)=>(b.date+(b.heure||'')).localeCompare(a.date+(a.heure||''))).slice(0,12);
@@ -2114,7 +2121,7 @@ function edlVerif(t,i){
   modal(alPreuveHtml(a)+`<div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">Fermer</button><button class="btn pri" onclick="closeModal(true);edlOuvrir()">Ouvrir la fiche d'origine</button></div>`);
   try{FB.alTrace&&FB.alTrace('edl-'+t+'-'+a.titre)}catch(e){}
 }
-function edlSalon(i){const s=AL.Y&&AL.Y.salons[i];if(!s)return;return s.ids.length?salEdl(s.salon):goTab('Devis')}
+function edlSalon(i){const s=AL.Y&&AL.Y.salons[i];if(!s)return;return s.ids.length?salEdl(s.salon,s.ids):goTab('Devis')}
 function edlOuvrir(){const [k,v]=(AL.V&&AL.V.go)||[];if(k==='salon')return salEdl(v);if(k==='devis')return goTab('Devis');if(k==='tab')return goTab(v)}
 function alReglages(){
   if(!alAdmin())return;
@@ -2791,8 +2798,8 @@ function salons(){ // salons déduits des états des lieux (entrée → sortie)
     if(x.date<s.d0)s.d0=x.date;if(x.date>s.d1)s.d1=x.date;(x.halls||'').split(/[,;]/).map(h=>h.trim()).filter(Boolean).forEach(h=>s.halls.add(h))});
   return Object.values(m).map(s=>({...s,halls:[...s.halls].join(', ')})).sort((a,b)=>a.d0.localeCompare(b.d0));
 }
-function salEdl(nom){ // un salon du planning vient des états des lieux : on les ouvre pour modifier / supprimer
-  const L=D.EDL.filter(x=>(x.salon||'').trim()===nom).sort((a,b)=>(a.date+(a.heure||'')).localeCompare(b.date+(b.heure||'')));
+function salEdl(nom,ids){ // un salon du planning vient des états des lieux : on les ouvre pour modifier / supprimer
+  const L=D.EDL.filter(x=>ids?ids.includes(x.id):(x.salon||'').trim()===nom).sort((a,b)=>(a.date+(a.heure||'')).localeCompare(b.date+(b.heure||'')));
   if(L.length===1) return editAg('EDL',L[0].id);
   modal(`<h2>🎪 ${esc(nom)}</h2><p class="hint">Ce salon n'est pas un chantier : il apparaît dans le planning d'après ses états des lieux. Touche un état des lieux pour le modifier ou le supprimer.</p>
     <div class="eqlist">${L.map(x=>`<div class="eqrow" style="cursor:pointer" onclick="closeModal(true);editAg('EDL','${x.id}')"><span><b>${esc(x.type||'État des lieux')}</b> · ${fD(x.date)}${x.heure?' '+esc(x.heure):''}<small> ${esc([x.halls,x.statut].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div>

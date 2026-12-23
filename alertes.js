@@ -448,10 +448,11 @@ export function reduire(brut, auj, editionPrecedente) {
  *       coordinateur, confirmation, presenceClient, statut (Planifié / Fait / Fait avec réserves / Annulé), note, majPar.
  * Réserves : ext.devis.reserves (appli Devis EDL, import BatiScript) : num, ev (salon), lot, int, obs, cre, etat, plan, emp.
  * Devis : ext.devis.registre : salon, num, statut (Brouillon / Envoyé), envoyeLe.
- * Hypothèse à confirmer : une réserve est « ouverte » tant que son état BatiScript n'est pas levé / clôturé / réalisé / abandonné. */
+ * Une réserve est « ouverte » tant qu'elle n'est ni corrigée, ni validée, ni abandonnée : mêmes règles que les camemberts de la
+ * Supervision et que le Dashboard de l'appli Devis EDL (états BatiScript : À corriger, En attente, Corrigée, Validée, Abandonnée). */
 const nrm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 const edlFait = s => s === 'Fait' || s === 'Fait avec réserves';
-const resOuverte = r => !/^(lev|clotur|realis|termin|abandon|sold|repar|trait)/.test(nrm(r.etat));
+const resOuverte = r => !/^(corrig|valid|lev|clotur|realis|termin|abandon|sold|repar|trait)/.test(nrm(r.etat));
 const resAbandon = r => nrm(r.etat).indexOf('abandon') === 0;
 // Réserve qui touche la sécurité incendie ou l'évacuation : responsabilité de l'exploitant tant qu'elle n'est pas levée
 const SECU = /issue|degagement|extincteur|\bdas\b|coupe[- ]?feu|baes|eclairage de secu|\bria\b|desenfum|sprinkl|detecteur|detection|anti[- ]?panique|porte de secours|evacuation|signaletique de secu|cmsi|declencheur/;
@@ -479,32 +480,57 @@ export function preuveRes(L, salon) {
 const parLot = L => { const o = {}; L.forEach(r => { const k = r.lot || 'Sans lot'; o[k] = (o[k] || 0) + 1; }); return o; };
 const lotsTxt = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => k + ' ' + o[k]).join(', ');
 
+/* Un même salon est écrit différemment dans la Régie et dans BatiScript (« Eurepean Rotors », « European Rotors 2026 »…).
+   Deux noms sont réunis s'ils se ressemblent ET si leurs dates sont à moins de 45 jours. Les visites hors salon sont mises à part. */
+export const horsSalon = nom => /^(regie|maintenance( batiment)?)$/.test(nrm(nom));
+const nomCourt = s => nrm(s).replace(/\b20\d\d\b/g, ' ').replace(/\bhalls? *[\d. ]+[a-c]?\b/g, ' ').replace(/^\s*salon (de l.|du |des |de la |de )?/, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(m => m.length > 4 ? m.replace(/s$/, '') : m).join(' ');
+function distance(a, b) { // nombre de lettres à changer
+  let p = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) { const l = [i]; for (let j = 1; j <= b.length; j++) l[j] = Math.min(p[j] + 1, l[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = l; }
+  return p[b.length];
+}
+export function memeSalon(a, b) {
+  const an = s => (String(s).match(/\b20\d\d\b/) || [])[0], x = nomCourt(a), y = nomCourt(b);
+  if (!x || !y || (an(a) && an(b) && an(a) !== an(b))) return false;
+  const u = x.replace(/ /g, ''), v = y.replace(/ /g, ''), n = Math.min(u.length, v.length);
+  return u === v || (n >= 8 && distance(u, v) <= 1) || (n >= 5 && (x.startsWith(y + ' ') || y.startsWith(x + ' ')));
+}
+
 /* Synthèse : par salon, par hall, par lot (lue aussi par l'écran du Dashboard) */
 export function edlSynthese(D, ext, auj, maintenant) {
   const now = maintenantLoc(maintenant || Date.now()), E = (D.EDL || []).filter(x => x.date && x.statut !== 'Annulé');
   const R = ((ext && ext.devis && ext.devis.reserves) || []).filter(r => !resAbandon(r)), REG = (ext && ext.devis && ext.devis.registre) || [];
-  const devisDe = nom => REG.find(r => nrm(r.salon) === nrm(nom));
+  // noms du même salon réunis : cle[nom] = nom retenu
+  const noms = {}, cle = {}, vu = (nom, d) => { const k = nrm(nom); if (!k) return; const o = noms[k] || (noms[k] = { k, nom: String(nom).trim(), a: '', z: '' }); if (d) { if (!o.a || d < o.a) o.a = d; if (d > o.z) o.z = d; } };
+  E.forEach(x => vu(x.salon, x.date)); R.forEach(r => { if (!horsSalon(r.ev)) vu(r.ev, dateRes(r.cre)); });
+  const groupes = [];
+  Object.values(noms).sort((a, b) => String(a.a).localeCompare(String(b.a))).forEach(o => {
+    const g = groupes.find(g => g.L.some(m => memeSalon(m.nom, o.nom)) && (!g.z || !o.a || (ecartJ(o.a, g.z) <= 45 && ecartJ(g.a, o.z) <= 45)));
+    if (g) { g.L.push(o); if (o.z > g.z) g.z = o.z; if (o.a && o.a < g.a) g.a = o.a; cle[o.k] = g.k; } else { groupes.push({ k: o.k, L: [o], a: o.a, z: o.z }); cle[o.k] = o.k; } });
+  const kDe = nom => cle[nrm(nom)] || nrm(nom);
   const S = {};
-  E.forEach(x => { const k = nrm(x.salon); if (!k) return; const s = S[k] || (S[k] = { salon: x.salon.trim(), edl: [], halls: [] });
+  E.forEach(x => { const k = kDe(x.salon); if (!k) return; const s = S[k] || (S[k] = { salon: x.salon.trim(), edl: [], halls: [] });
     s.edl.push(x); hallsDe(x.halls).forEach(h => { if (s.halls.indexOf(h) < 0) s.halls.push(h); }); });
-  R.forEach(r => { const k = nrm(r.ev); if (!k) return; (S[k] || (S[k] = { salon: r.ev, edl: [], halls: [] })); });
+  R.forEach(r => { const k = kDe(r.ev); if (!k || horsSalon(r.ev)) return; (S[k] || (S[k] = { salon: r.ev, edl: [], halls: [] })); });
+  // nom affiché : celui avec l'année s'il existe (BatiScript), sinon celui de la Régie
+  groupes.forEach(g => { if (!S[g.k]) return; S[g.k].noms = g.L.map(o => o.nom); const a = g.L.find(o => /\b20\d\d\b/.test(o.nom)); if (a) S[g.k].salon = a.nom; S[g.k].k = g.k; });
   const salons = Object.values(S).map(s => {
     s.edl.sort((a, b) => quandEdl(a).localeCompare(quandEdl(b)));
     const ent = s.edl.filter(x => x.type === 'Entrée')[0], sor = s.edl.filter(x => x.type === 'Sortie').slice(-1)[0];
-    const res = R.filter(r => nrm(r.ev) === nrm(s.salon)), ouv = res.filter(resOuverte), dv = devisDe(s.salon), envoye = !!dv && nrm(dv.statut) === 'envoye';
+    const res = R.filter(r => kDe(r.ev) === s.k), ouv = res.filter(resOuverte), DV = REG.filter(r => kDe(r.salon) === s.k), dv = DV.find(r => nrm(r.statut) === 'envoye') || DV[0], envoye = !!dv && nrm(dv.statut) === 'envoye';
     let etat;
     if (sor && sor.statut === 'Fait' && !ouv.length) etat = 'Clôturé';
     else if (sor && edlFait(sor.statut)) etat = envoye || !ouv.length ? 'Clôturé' : 'Réserves en cours';
     else if (ent ? edlFait(ent.statut) || quandEdl(ent) <= now : !!sor || s.edl.some(x => quandEdl(x) <= now)) etat = sor && quandEdl(sor) <= now ? 'Sortie à faire' : 'En cours';
     else if (!s.edl.length) etat = ouv.length && !envoye ? 'Réserves en cours' : 'Clôturé';
     else etat = 'À venir';
-    return { salon: s.salon, halls: s.halls, ids: s.edl.map(x => x.id), entree: ent || null, sortie: sor || null, inter: s.edl.filter(x => x.type === 'Intermédiaire').length,
+    return { salon: s.salon, noms: s.noms || [s.salon], salonRegie: s.edl.length ? s.edl[0].salon : '', halls: s.halls, ids: s.edl.map(x => x.id), entree: ent || null, sortie: sor || null, inter: s.edl.filter(x => x.type === 'Intermédiaire').length,
       reserves: res.length, ouvertes: ouv.length, secu: ouv.filter(estSecu).length, lots: parLot(ouv), devis: dv ? (dv.num ? dv.num + ' · ' : '') + dv.statut : '', envoye, etat,
       d0: s.edl.length ? s.edl[0].date : '', d1: s.edl.length ? s.edl[s.edl.length - 1].date : dateRes((res[0] || {}).cre) };
   }).filter(s => !s.d1 || s.d1 >= plus(auj, -120)).sort((a, b) => String(b.d0 || b.d1).localeCompare(String(a.d0 || a.d1)));
   // halls : salon en place (entrée passée, sortie pas faite), prochain EDL, réserves ouvertes et cumul 6 mois
   const lim6 = plus(auj, -183), H = {};
-  const hallRes = r => { const h = hallsDe(r.emp || r.plan).filter(x => /^Hall /.test(x)); if (h.length) return h; const s = S[nrm(r.ev)]; return s && s.halls.length === 1 ? s.halls : []; };
+  const hallRes = r => { const h = hallsDe(r.emp || r.plan).filter(x => /^Hall /.test(x)); if (h.length) return h; const s = S[kDe(r.ev)]; return s && s.halls.length === 1 ? s.halls : []; };
   E.forEach(x => hallsDe(x.halls).forEach(h => { (H[h] || (H[h] = { hall: h, occupe: '', prochain: null, ouvertes: 0, secu: 0, six: 0, lots: {} })); }));
   salons.forEach(s => { if (s.etat === 'En cours' || s.etat === 'Sortie à faire') s.halls.forEach(h => { if (H[h]) H[h].occupe = (H[h].occupe ? H[h].occupe + ', ' : '') + s.salon; }); });
   E.filter(x => quandEdl(x) >= now && !edlFait(x.statut)).sort((a, b) => quandEdl(a).localeCompare(quandEdl(b)))
@@ -519,7 +545,8 @@ export function edlSynthese(D, ext, auj, maintenant) {
     if (resOuverte(r)) { o.ouvertes++; if (estSecu(r)) o.secu++; if (o.salons.indexOf(r.ev) < 0) o.salons.push(r.ev); } });
   const lots = Object.values(LO).sort((a, b) => b.ouvertes - a.ouvertes || b.total - a.total);
   const n = e => salons.filter(s => s.etat === e).length;
-  return { salons, halls, lots, compte: { enCours: n('En cours') + n('Sortie à faire'), reserves: n('Réserves en cours'), clotures: n('Clôturé'), aVenir: n('À venir') }, devisLu: !!(ext && ext.devis) };
+  const HS = R.filter(r => horsSalon(r.ev) && resOuverte(r));
+  return { salons, halls, lots, hors: { ouvertes: HS.length, secu: HS.filter(estSecu).length, noms: [...new Set(HS.map(r => r.ev))] }, compte: { enCours: n('En cours') + n('Sortie à faire'), reserves: n('Réserves en cours'), clotures: n('Clôturé'), aVenir: n('À venir') }, devisLu: !!(ext && ext.devis) };
 }
 
 export function alertesEDL(D, ext, S, auj, maintenant) {
@@ -541,7 +568,7 @@ export function alertesEDL(D, ext, S, auj, maintenant) {
       preuve: Object.assign(preuveEdl(x), { regle: 'EDL « ' + (x.confirmation || 'non confirmé') + ' » à moins de ' + S.edlConfJours + ' jours.' }) }); });
   // 3. Enchaînement sortie / entrée sur un même hall
   E.filter(x => x.type === 'Sortie' && !edlFait(x.statut)).forEach(s => { const hs = hallsDe(s.halls);
-    E.filter(e => e.type === 'Entrée' && nrm(e.salon) !== nrm(s.salon) && quandEdl(e) >= quandEdl(s) && hallsDe(e.halls).some(h => hs.indexOf(h) >= 0)).forEach(e => {
+    E.filter(e => e.type === 'Entrée' && nrm(e.salon) !== nrm(s.salon) && !memeSalon(e.salon, s.salon) && quandEdl(e) >= quandEdl(s) && hallsDe(e.halls).some(h => hs.indexOf(h) >= 0)).forEach(e => {
       const reste = hLoc(quandEdl(e)) - hNow; if (reste > S.edlEnchH || reste < -48) return;
       const communs = hallsDe(e.halls).filter(h => hs.indexOf(h) >= 0).join(', ');
       A.push({ id: 'edl-ench-' + s.id + '-' + e.id, dom: 'edl', niv: reste <= 0 ? 3 : 2, cat: 'Enchaînement', titre: communs + ' : sortie ' + nom(s) + ' pas faite avant l\'entrée ' + nom(e),
@@ -571,7 +598,7 @@ export function alertesEDL(D, ext, S, auj, maintenant) {
     // par salon / par lot : réserves sans devis envoyé après la sortie
     syn.salons.filter(s => s.ouvertes && !s.envoye).forEach(s => {
       const ref = s.sortie && edlFait(s.sortie.statut) ? s.sortie.date : s.d1; if (!ref) return; const j = ecartJ(auj, ref); if (j < S.edlDevisJours) return;
-      const L = R.filter(r => nrm(r.ev) === nrm(s.salon) && resOuverte(r));
+      const L = R.filter(r => s.noms.some(n => nrm(n) === nrm(r.ev)) && resOuverte(r));
       A.push({ id: 'edl-devis-' + nrm(s.salon), dom: 'edl', niv: 2, cat: 'Par lot', titre: 'Réserves sans devis envoyé : ' + s.salon,
         detail: pl(s.ouvertes, 'réserve') + ' ouverte' + (s.ouvertes > 1 ? 's' : '') + ' · par lot : ' + lotsTxt(s.lots) + (s.devis ? ' · devis ' + s.devis : ' · aucun devis'),
         val: 'J+' + j + ' après la sortie', go: ['devis', s.salon], tri: j, clot: j >= S.edlClotJours,

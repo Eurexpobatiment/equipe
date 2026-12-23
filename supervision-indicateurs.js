@@ -96,3 +96,53 @@ export const INDICATEURS = [
   I(66, 'con', 'Devis de levée de réserves en attente de validation', 'Devis non validé 15 jours après sa date', 'Toi + achats', 'Socle', false, 'Hebdomadaire', 'Gestion conformité › Réserves des rapports › Devis', 'Devis : entreprise, n°, date, montant, réserves couvertes, statut', 'Conformite', 'direct'),
   I(67, 'con', 'Taux de levée des réserves par rapport de vérification', 'Moins de 50 % de réserves levées 6 mois après le rapport', 'Toi + prestataires', 'Socle', false, 'Mensuelle', 'Gestion conformité › Réserves des rapports (synthèse)', 'Par rapport : nombre de réserves, levées, taux', 'Conformite', 'direct')
 ];
+
+/* ---------- Ce que l'écran montre : seulement les points réellement reliés à une donnée (déc. 2026) ----------
+ * n : numéro du cahier des charges · mod : rubrique · lib : ce qui est vraiment mesuré · vient : d'où vient la donnée ·
+ * regle(S) : quand le point est signalé (S = seuils des Réglages) · les autres champs viennent de INDICATEURS.
+ * Tout ce qui n'est pas ici est listé à part, « Pas encore branché » : jamais d'état affiché pour ces points. */
+export const RUBRIQUES = [
+  { id: 'met', l: 'Météo', i: '🌤️' },
+  { id: 'ene', l: 'Énergie et eau', i: '⚡' },
+  { id: 'pla', l: 'Salons', i: '🎪' },
+  { id: 'edl', l: 'États des lieux', i: '📋' },
+  { id: 'tec', l: 'Tickets et demandes', i: '🛠️' },
+  { id: 'con', l: 'Conformité', i: '📑' },
+  { id: 'bud', l: 'Budget', i: '💶' },
+  { id: 'sur', l: 'Veille sûreté', i: '🛡️' }
+];
+const V = (n, mod, lib, vient, regle) => ({ n, mod, lib, vient, regle });
+export const RELIES = [
+  V(14, 'met', 'Vigilance météo et seuils vent / neige', 'Météo-France, relevé toutes les heures (onglet Météo des Consommations)', () => 'Vigilance jaune, orange ou rouge dans le Rhône, ou rafales / neige prévues au-dessus de tes seuils'),
+  V(56, 'ene', 'Salons qui consomment trop (élec CVC + gaz)', 'Appli Consommations halls', S => `Plus de ${S.consoEcartPrev} % au-dessus de la prévision ou ${S.consoEcartEdition} % au-dessus de l'édition précédente`),
+  V(20, 'ene', 'Index de salon manquants ou incohérents', 'Appli Consommations halls', S => `Index incomplets ${S.consoIndexJours} jours après la fin du salon, ou index de fin inférieur au début`),
+  V(19, 'ene', 'Relevés mensuels élec, gaz, fioul à vérifier', 'Appli Relevés compteurs (relevés Dalkia)', () => 'Relevé inhabituel ou manquant'),
+  V(18, 'ene', 'Eau : relevés à vérifier et fuite possible', 'Appli Relevés compteurs (relevés mensuels, pas de mesure la nuit)', () => 'Relevé inhabituel, ou eau consommée un mois sans salon'),
+  V(15, 'ene', 'Production PV du hall 4.3', 'FusionSolar, par l\'appli Consommations halls', () => 'Production nulle ou données absentes plusieurs jours'),
+  V(36, 'pla', 'Salons présents sur le parc', 'Planning des salons de l\'appli', () => 'Information seulement'),
+  V(39, 'pla', 'Travaux dans un hall pendant un salon', 'Planning des salons croisé avec l\'onglet Travaux', () => 'Un chantier actif sur un hall occupé, ou deux salons dans le même hall'),
+  V(57, 'edl', 'États des lieux en retard ou à confirmer', 'Régie évènementielle › États des lieux', S => `Pas fait ${S.edlRetardH} h après l'heure prévue, ou pas confirmé ${S.edlConfJours} jours avant`),
+  V(60, 'edl', 'Sortie pas faite avant l\'entrée suivante', 'Régie évènementielle › États des lieux', S => `Même hall, entrée du salon suivant dans moins de ${S.edlEnchH} h`),
+  V(58, 'edl', 'Réserves de sécurité ouvertes et salons sans devis', 'Appli Devis EDL (BatiScript)', S => `Réserve qui touche la sécurité pas encore corrigée, ou devis non envoyé ${S.edlDevisJours} jours après la sortie`),
+  V(59, 'edl', 'Salons toujours pas clôturés', 'Régie + appli Devis EDL', S => `Réserves ouvertes et devis non envoyé ${S.edlClotJours} jours après la sortie`),
+  V(61, 'edl', 'Réserves qui reviennent sur un même hall', 'Appli Devis EDL (BatiScript)', S => `Même lot au moins ${S.edlRecur} fois en 6 mois (information)`),
+  V(62, 'edl', 'Sorties « avec réserves » sans réserve importée', 'Régie + appli Devis EDL', () => 'Rien reçu de BatiScript 2 jours après la sortie (information)'),
+  V(68, 'tec', 'Tickets et demandes de travaux sans suite', 'Ticketing + Demandes de travaux', S => `Ticket pas pris en charge après ${S.ticketMin} min (${S.ticketUrgMin} min si urgent), demande sans suite après ${S.demandeJours} jours, date impérative proche`),
+  V(49, 'con', 'Équipements sous pression : prochaines échéances', 'Gestion conformité › DESP (et tâches de vérification en retard)', S => `Échéance dans moins de ${S.despJours} jours ou dépassée`),
+  V(50, 'con', 'Réserves des rapports : prioritaires ou anciennes', 'Gestion conformité › Réserves des rapports', S => `Priorité haute, ou ouverte depuis plus de ${S.resAncJours} jours`),
+  V(63, 'con', 'Réserves des rapports : échéance de levée dépassée', 'Gestion conformité › Réserves des rapports', () => 'Échéance dépassée'),
+  V(64, 'con', 'Réserves des rapports : rien d\'engagé', 'Gestion conformité › Réserves des rapports', S => `Toujours « À faire » ou « Sans action » ${S.resActionJours} jours après le rapport`),
+  V(65, 'con', 'Réserves des rapports : à arbitrer par toi', 'Gestion conformité › Réserves des rapports', () => 'Toute réserve « À arbitrer »'),
+  V(66, 'con', 'Devis de levée à valider', 'Gestion conformité › Réserves des rapports › Devis', S => `Pas validé ${S.resDevisJours} jours après sa date`),
+  V(67, 'con', 'Rapports au taux de levée trop bas', 'Gestion conformité › Réserves des rapports', S => `Moins de ${S.resTauxPct} % de réserves levées après ${S.resTauxMois} mois`),
+  V(51, 'con', 'Prescriptions de la commission de sécurité', 'Gestion conformité › Réserves des rapports', S => `Échéance dépassée ou dans moins de ${S.resCsJours} jours`),
+  V(32, 'bud', 'Lignes de budget dépassées ou presque', 'Budget', S => `Ligne ou enveloppe consommée à plus de ${S.budgetPct} %`),
+  V(33, 'bud', 'Projets au-dessus de leur budget', 'Suivi projets', S => `Projet consommé à plus de ${S.budgetPct} %, ou facturé au-delà des bons de commande`),
+  V(34, 'bud', 'Reste à engager avant la fin d\'année', 'Budget', S => `Rappel ${S.budgetFinEx} jours avant la fin d'exercice (information)`),
+  V(46, 'sur', 'Bulletins de veille en cours', 'Onglet Veille sûreté', S => `À lire ; synthèse signalée si elle a plus de ${S.veilleJours} jours`)
+];
+// Lignes du cahier des charges couvertes par une autre ligne de l'écran
+export const REUNIS = { 42: 46, 43: 46, 44: 46, 45: 46, 47: 46 };
+// Sans source reliée : si un ticket ou une demande en parle, il apparaît dans « Tickets et demandes »
+export const TICKETS_SEULS = [1, 2, 3, 4, 5, 6, 7, 10, 11, 28];
+
