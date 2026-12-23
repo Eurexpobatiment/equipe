@@ -49,6 +49,7 @@ Les données sont dans un Google Sheet, et la page est hébergée sur GitHub Pag
 - Chaque alerte du Dashboard a un bouton **🔎 Vérifier** : source (module ou appli), date de lecture des données, dernière saisie, règle appliquée et données de la fiche, puis **Ouvrir la fiche d'origine**. Chaque vérification est notée dans le Journal (qui, quand), lisible par les responsables.
 - Nouveau domaine **📋 États des lieux** (seuils dans ⚙️ Réglages) : EDL non réalisé ou à confirmer, enchaînement sortie / entrée sur un même hall, réserve sécurité ouverte, réserves sans devis envoyé, réserves à répétition sur un hall.
 - En touchant la tuile, panneau **Par salon / Par hall / Par lot** (À venir → En cours → Sortie à faire → Réserves en cours → Clôturé), calculé à partir des fiches EDL de la Régie et des réserves de l'appli Devis EDL (collections DevisReserves et DevisRegistre du même projet Firebase : leur lecture doit être autorisée aux membres dans les règles publiées).
+- Un EDL encore « Planifié » ou un mouvement de cloison / tribune encore « Prévu » passe tout seul en **« Fait »** le lendemain de sa date (de fin) (à l'ouverture de l'appli par un membre de l'équipe, puis toutes les 10 min). « Annulé » et « Fait avec réserves » ne sont jamais touchés, « Fait par » n'est pas rempli, et le Journal note « Fait automatiquement ».
 - Liens directs vers un onglet : `…/equipe/#Regie`, `#Supervision` (Dashboard), `#EDL` (Dashboard filtré sur les états des lieux), `#Veille`, `#Documents`, `#Budget`…
 
 ## Supervision Eurexpo (remplace le Dashboard, décembre 2026)

@@ -1124,7 +1124,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '63'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '64'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[],Registre:[]};
@@ -7482,6 +7482,12 @@ document.addEventListener('focusout',()=>{if(liveRender.p)setTimeout(liveRender,
 function fbSync(){setSync(navigator.onLine)}
 window.addEventListener('online',fbSync);window.addEventListener('offline',fbSync);
 
+/* États des lieux et mouvements de cloisons / tribune dont la date (de fin) est passée : « Fait » tout seul (à l'ouverture, au retour sur l'appli, puis toutes les 10 min) */
+let agAutoOn=false;
+async function agAuto(){if(!FB||!loaded||!me||agAutoOn)return;agAutoOn=true;
+  try{await FB.agAutoFait()}catch(e){console.warn(e)}finally{agAutoOn=false}}
+if(FBM){setInterval(agAuto,600000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)agAuto()})}
+
 async function fbStart(){
   $('#view').innerHTML='<div class="loading">Démarrage…</div>';
   try{FB=await import('./fb.js?v='+FB_VER);FB.init(CONFIG)}
@@ -7503,7 +7509,7 @@ async function fbStart(){
         FB.start(D,()=>{
           D.Cloisons.forEach(x=>{x.mouvement=({'Fermeture':'À sortir','Ouverture':'À ranger'})[x.mouvement]||x.mouvement});
           SRV=new Set(Object.keys(D));
-          if(!loaded){loaded=true;fbSync();render();ouvrirLien();dxReady();if(dxPending)dxAsk();if(!navigator.onLine)toast('Hors connexion : tu vois la dernière version gardée sur le téléphone')}
+          if(!loaded){loaded=true;fbSync();render();ouvrirLien();agAuto();dxReady();if(dxPending)dxAsk();if(!navigator.onLine)toast('Hors connexion : tu vois la dernière version gardée sur le téléphone')}
           else liveRender();
         },m=>{fbSync();toast(m,1)});}
       return;

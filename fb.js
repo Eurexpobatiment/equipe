@@ -394,6 +394,31 @@ async function txUpdate(name, id, fn) {
   const n = fn(Object.assign({}, cur)); bg(F.setDoc(r, n)); return n;
 }
 
+/* États des lieux (« Planifié ») et mouvements de cloisons / tribune (« Prévu ») → « Fait » tout seuls dès le lendemain
+ * de la date, ou de la date de fin pour un mouvement sur plusieurs jours (heure de Paris).
+ * La fiche est relue sur le serveur juste avant : un report, une annulation ou un « Fait avec réserves » saisi ailleurs est respecté.
+ * Seul le statut change (« Fait par » n'est pas rempli : personne ne l'a déclaré). Rien hors connexion. */
+export async function agAutoFait() {
+  if (!me || !navigator.onLine) return 0;
+  const auj = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short' }).format(new Date());
+  const fin = x => { const d = String(x.date || '').slice(0, 10), f = String(x.dateFin || '').slice(0, 10); return f > d ? f : d; };
+  const du = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '').slice(0, 10)) && fin(x) < auj && ['', 'Planifié', 'Prévu'].includes(x.statut || '');
+  let n = 0;
+  for (const name of ['EDL', 'Cloisons']) for (const x of ((D_ && D_[name]) || []).filter(du)) {
+    try {
+      const r = ref(name, x.id);
+      const o = await F.runTransaction(db, async tx => {
+        const s = await tx.get(r);
+        if (!s.exists() || !du(s.data())) return null;
+        tx.update(r, { statut: 'Fait', majPar: me });
+        return Object.assign({}, s.data(), { id: s.id, statut: 'Fait' });
+      });
+      if (o) { n++; journal('modification', name, x.id, 'Fait automatiquement (date passée) · ' + summary_(name, o)); }
+    } catch (e) { console.warn('Passage automatique en « Fait » :', name, e.message); }
+  }
+  return n;
+}
+
 async function partFaite(id, fait) {
   if (!me) throw new Error('Connexion nécessaire');
   const n = await txUpdate('Taches', id, cur => {
