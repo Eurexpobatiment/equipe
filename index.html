@@ -1280,12 +1280,7 @@ function svSalons(){
 }
 const svBulletins=()=>D.Memos.filter(m=>m.type===SV_TYPE);
 const svDebut=m=>m.dateDebut||m.dateBulletin||(m.creeLe||'').slice(0,10);
-// « du jour » : bulletins en cours (tous niveaux) dont la période de risque comprend aujourd'hui, repris dans le Mémo vigilance.
-// Synthèses : seulement la plus récente.
 const svSynth=m=>/^synth[eè]se veille/i.test(m.titre||'');
-const svDuJour=()=>{const t=today(),L=svBulletins().filter(m=>memoActif(m)&&svDebut(m)<=t);
-  const der=L.filter(svSynth).sort((x,y)=>(y.creeLe||'').localeCompare(x.creeLe||''))[0];
-  return L.filter(m=>!svSynth(m)||m===der)};
 // bulletins rattachés à un salon (champ salon, plusieurs possibles séparés par des virgules) ou à tout le parc
 const svPour=(B,s)=>B.filter(m=>espList(m.salon).some(n=>{const k=svCle(n);return k&&(k===s.k||k.includes(s.k)||s.k.includes(k))}));
 const svNiv=L=>L.reduce((a,m)=>Object.keys(MNIV).indexOf(m.niveau||'Info')>Object.keys(MNIV).indexOf(a)?m.niveau:a,'Info');
@@ -1680,14 +1675,12 @@ function vMemo(el){
   const ni=m=>Object.keys(MNIV).indexOf(m.niveau||'Info');
   const sort=a=>isV?a.sort((x,y)=>(y.epingle==='oui')-(x.epingle==='oui')||ni(y)-ni(x)||(y.creeLe||'').localeCompare(x.creeLe||''))
                    :a.sort((x,y)=>(y.dateReunion||'').localeCompare(x.dateReunion||'')||(y.creeLe||'').localeCompare(x.creeLe||''));
-  const SJ=isV?svDuJour().filter(m=>!q||[m.titre,m.texte,m.lieu,m.salon].join(' ').toLowerCase().includes(q)).sort((x,y)=>svSynth(y)-svSynth(x)||ni(y)-ni(x)):[];
-  const nbV=D.Memos.filter(m=>m.type==='Vigilance'&&memoActif(m)&&!memoLu(m)).length+svDuJour().filter(m=>!memoLu(m)).length, nbC=D.Memos.filter(m=>m.type==='Compte rendu'&&memoActif(m)&&!memoLu(m)).length;
+  const nbV=D.Memos.filter(m=>m.type==='Vigilance'&&memoActif(m)&&!memoLu(m)).length, nbC=D.Memos.filter(m=>m.type==='Compte rendu'&&memoActif(m)&&!memoLu(m)).length;
   const seg=[['Vigilance','⚠️ Points de vigilance',nbV],['Compte rendu','📝 Comptes rendus',nbC]].map(([k,l,n])=>`<button class="${S.v===k?'on':''}" onclick="UI.m.v='${k}';UI.m.arch=false;render()">${l}${n?` <span class="badge">${n}</span>`:''}</button>`).join('');
   el.innerHTML=`<div class="bar"><h2>Mémo vigilance</h2><div class="seg-ctl">${seg}</div>
     <input class="search" placeholder="Rechercher…" value="${esc(S.q)}" oninput="UI.m.q=this.value;memoRefresh()">
     <button class="btn pri" onclick="memoNew('${S.v}')">+ ${isV?'Point de vigilance':'Compte rendu'}</button></div>
     ${isV?'<p class="hint">Les points importants à connaître par toute l\'équipe. Un point est noté « lu » automatiquement dès que tu l\'as eu sous les yeux quelques secondes (ou que tu l\'ouvres).</p>':'<p class="hint">Les comptes rendus de réunions. Depuis un compte rendu, tu peux créer une tâche pour chaque action à mener.</p>'}
-    ${SJ.length?`<h3 style="margin:4px 0 8px">🛡️ Veille sûreté du jour <a href="#" class="hint" onclick="goTab('Surete');return false">tout voir ›</a></h3><div class="mgrid" style="margin-bottom:16px">${SJ.map(svCard).join('')}</div>`:''}
     <div class="mgrid">${sort(act).map(memoCard).join('')||`<p class="empty">${q?'Aucun résultat.':isV?'Aucun point de vigilance en cours.':'Aucun compte rendu pour l\'instant.'}</p>`}</div>
     ${arch.length?`<div style="margin-top:18px"><button class="link" onclick="UI.m.arch=!UI.m.arch;render()">${S.arch?'▾':'▸'} Archivés / expirés (${arch.length})</button>
       ${S.arch?`<div class="mgrid" style="margin-top:10px">${sort(arch).map(memoCard).join('')}</div>`:''}</div>`:''}`;
@@ -2667,7 +2660,7 @@ function renderTabsOnly(){const mine=D.Taches.filter(aFaire).length;
 function tabBadge(id,mine){
   if(id==='Dash'&&alVu()){try{const n=supCalc().total.rouge;if(n)return `<span class="badge">${n}</span>`}catch(e){}}
   if(id==='Taches'&&mine) return `<span class="badge">${mine}</span>`;
-  if(id==='Memo'&&me){const j=new Set(svDuJour().map(m=>m.id)),n=memoNonLus().filter(m=>m.type!==SV_TYPE||j.has(m.id)).length;if(n)return `<span class="badge">${n}</span>`}
+  if(id==='Memo'&&me){const n=memoNonLus().filter(m=>m.type!==SV_TYPE).length;if(n)return `<span class="badge">${n}</span>`}
   if(id==='Surete'&&me){const n=memoNonLus().filter(m=>m.type===SV_TYPE).length;if(n)return `<span class="badge">${n}</span>`}
   if(id==='Regie'){const n=pvAVenir().filter(p=>pvManques(p).length).length;if(n)return `<span class="badge">${n}</span>`;if(trEtat().late.length)return `<span class="badge">!</span>`}
   if(id==='Conformite'&&D.Desp.length){const e=despEtat();if(e.late)return `<span class="badge">${e.late}</span>`}
