@@ -668,34 +668,35 @@ h3+.sv-r{border-top:0}
 .sv-r em{font-style:normal;font-size:13px;font-weight:600;color:var(--wtx);text-align:right}
 .sv-r small{grid-column:1/-1;color:var(--muted);font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .sv-c{border-top:4px solid var(--accent)}.sv-c .sv-r em{color:var(--accent)}
-.sv-f{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-.sv-f button{border:1px solid var(--line);background:#fff;border-radius:2px;padding:4px 10px;font:inherit;font-size:13px;color:var(--txt);cursor:pointer}
-.sv-f button:hover{border-color:var(--grey)}.sv-f button.on{background:var(--navy);border-color:var(--navy);color:#fff}
-.sv-f i{font-style:normal;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
 .sv-s{border-top:1px solid var(--line)}
 .sv-sh{display:grid;grid-template-columns:38px minmax(0,1fr) auto 14px;gap:0 10px;align-items:center;width:100%;padding:9px 6px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .sv-sh:hover{background:#F7F8F8}
 .sv-sh>b{font-size:20px;font-weight:500;color:var(--wtx);text-align:right;font-variant-numeric:tabular-nums}
 .sv-sh span{min-width:0}.sv-sh span b{display:block;font-weight:600;font-size:14.5px}
-.sv-sh span small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sv-sh>em{font-style:normal;color:var(--muted);font-size:13px;white-space:nowrap}
 .sv-sh>i{width:8px;height:8px;border-right:2px solid var(--grey);border-bottom:2px solid var(--grey);transform:rotate(45deg) translate(-2px,-2px)}
 .sv-s.on{background:#F7F8F8}.sv-s.on .sv-sh>i{transform:rotate(-135deg) translate(-2px,-2px)}
 .sv-sb{padding:0 6px 8px 48px}.sv-sb .sv-r{background:#fff;border:1px solid var(--line);border-bottom:0}.sv-sb .sv-r:last-child{border-bottom:1px solid var(--line)}.sv-sb .sv-r:hover{background:#F0F2F2}
 .sv-t{display:inline-block;align-self:start;font-size:12px;font-weight:600;padding:1px 7px;border-radius:2px;background:#E4E8E8;color:#2D353B;white-space:nowrap}
 .sv-t.t-pub{background:var(--navy);color:#fff}.sv-t.t3{background:var(--accent);color:#fff}.sv-t.t2{background:#FBEBCF;color:var(--wtx)}
-.sv-d{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.sv-d button{border:1px solid var(--line);border-radius:2px;background:#fff;padding:9px 11px;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
-.sv-d button:hover{border-color:var(--grey)}
-.sv-d b{display:block;font-weight:600;font-size:14px}.sv-d small{color:var(--muted);font-size:13px;display:block;line-height:1.35}
-.sv-d span{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin:2px 0}
-.sv-d span::before{content:'';width:9px;height:9px;flex:none;background:currentColor}
-.sv-d .e-rouge span{color:var(--accent)}.sv-d .e-orange span{color:var(--wtx)}.sv-d .e-vert span{color:var(--ok)}.sv-d .e-gris span{color:#5F6B6B;font-weight:400}
-.sv-d .e-gris{background:#F7F8F8}
-.sv-m{margin-top:14px}
-@media(max-width:1250px){.sv-g{grid-template-columns:minmax(0,1fr) 270px}.sv-d{grid-template-columns:repeat(3,minmax(0,1fr))}.sv-k{gap:0 10px;padding:10px 12px}.sv-k b{font-size:28px}}
-@media(max-width:1050px){.sv-g{grid-template-columns:minmax(0,1fr)}.sv-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sv-d{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.sv-kpi{gap:8px}.sv-k b{grid-row:auto;grid-column:1/-1}.sv-k span,.sv-k small{grid-column:1/-1}.sv-sh{grid-template-columns:30px minmax(0,1fr) 14px}.sv-sh>em{display:none}.sv-sb{padding-left:6px}}
+.sv-okl{margin:0;font-weight:600;color:var(--navy)}
+/* Zones : un titre plein et un fond teinté par bloc (rouge = critique, ambre = à surveiller, vert GL = agenda, gris = contrôle) */
+.sv-kpi{gap:14px;margin-bottom:22px}.sv-g{gap:22px}.sv-g>div{gap:22px}.sv-m{margin-top:22px}
+.sv-k,.sv-k.k0{background:var(--navy);border:0;padding:14px 16px}.sv-k b,.sv-k span,.sv-k small,.sv-k.k0 b{color:#fff}
+.sv-k.k3{background:var(--accent)}.sv-k.k3 b{color:#fff}
+.sv-k.k2{background:#F2B544}.sv-k.k2 b,.sv-k.k2 span,.sv-k.k2 small{color:#2B1D00}
+.sv-p{padding:0 12px 12px;background:#EAF4F2;border-color:#BFDAD5}
+.sv-p>h3{margin:0 -12px 12px;padding:10px 14px;background:var(--navy);color:#fff;font-size:16px}.sv-p>h3 small{color:inherit;opacity:.85}
+.sv-p.sv-c{background:#FDECEE;border:1px solid #F0B9C0}.sv-p.sv-c>h3{background:var(--accent)}
+.sv-p.sv-w{background:#FFF6E3;border-color:#EFD49B}.sv-p.sv-w>h3{background:#F2B544;color:#2B1D00}
+.sv-p.sv-m{background:#E4E8E8;border-color:#CBD3D3}.sv-p.sv-m>h3{background:#5F6B6B}
+.sv-p>.sv-r,h3+.sv-r{background:#fff;border:1px solid var(--line);margin-bottom:6px}.sv-p>.sv-r:last-child{margin-bottom:0}.sv-p>.sv-r:hover{border-color:var(--grey)}
+.sv-dm{background:#fff;border:1px solid #EFD49B;margin-bottom:12px}.sv-dm:last-child{margin-bottom:0}
+.sv-dh{display:flex;align-items:center;gap:10px;width:100%;border:0;background:#FBE5B8;color:#2B1D00;font:inherit;font-weight:600;font-size:15px;padding:8px 12px;text-align:left;cursor:pointer}
+.sv-dh:hover{background:#F8DA9B}.sv-dh i{margin-left:auto;font-style:normal;font-weight:400;font-size:13px}
+.sv-sh{grid-template-columns:34px minmax(0,1fr) 14px;padding:8px 12px 8px 6px}.sv-dh+.sv-s{border-top:0}.sv-sb{padding:0 10px 10px 50px}
+@media(max-width:1250px){.sv-g{grid-template-columns:minmax(0,1fr) 270px}.sv-k{gap:0 10px;padding:10px 12px}.sv-k b{font-size:28px}}
+@media(max-width:1050px){.sv-g{grid-template-columns:minmax(0,1fr)}.sv-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.sv-kpi{gap:8px}.sv-k b{grid-row:auto;grid-column:1/-1}.sv-k span,.sv-k small{grid-column:1/-1}.sv-sb{padding-left:10px}}
 .supp{color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap}
 .supd{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.supd i{font-style:normal;color:#fff;border-radius:9px;min-width:20px;padding:0 6px;font-size:12px;text-align:center}
 .supban{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:8px 12px;margin:8px 0;font-size:13px}.supban a{color:#991b1b}
@@ -1931,12 +1932,10 @@ function supMurHtml(){
     +k('',surSite.length,surSite.length>1?'Salons sur le parc':'Salon sur le parc',pub?'dont '+pub+' ouvert'+(pub>1?'s':'')+' au public':'aucun ouvert au public','supPreuve(36)','Voir les salons');
   // --- à surveiller, par sujet
   const mods=[...new Set(groupes.map(g=>g.mod))].map(id=>({id,n:surv.filter(a=>a._mod===id).length})).sort((a,b)=>b.n-a.n);
-  if(AL.gDom&&!mods.some(m=>m.id===AL.gDom))AL.gDom='';
-  const filtre=mods.length>1?`<div class="sv-f"><button class="${AL.gDom?'':'on'}" onclick="AL.gDom='';alPeindre()">Tout<i>${surv.length}</i></button>${mods.map(m=>`<button class="${AL.gDom===m.id?'on':''}" onclick="AL.gDom='${m.id}';alPeindre()">${esc(dom(m.id))}<i>${m.n}</i></button>`).join('')}</div>`:'';
   AL.gCle=groupes.map(g=>g.k);
-  const sujets=groupes.map((g,j)=>{if(AL.gDom&&g.mod!==AL.gDom)return '';const o=!!AL.gOuv[g.k];
-    return `<div class="sv-s ${o?'on':''}"><button class="sv-sh" aria-expanded="${o}" onclick="svPlier(${j})"><b>${g.L.length}</b><span><b>${esc(g.l)}${penal(g.L.find(x=>x._penal)||{})}</b><small>${esc([...new Set(g.L.map(svCourt))].slice(0,3).join(', ')+(g.L.length>3?'…':''))}</small></span><em>${esc(dom(g.mod))}</em><i></i></button>
-      ${o?`<div class="sv-sb">${g.L.map(a=>ligne(a,1)).join('')}</div>`:''}</div>`}).join('');
+  const sujet=g=>{const o=!!AL.gOuv[g.k];return `<div class="sv-s ${o?'on':''}"><button class="sv-sh" aria-expanded="${o}" onclick="svPlier(${groupes.indexOf(g)})"><b>${g.L.length}</b><span><b>${esc(g.l)}${penal(g.L.find(x=>x._penal)||{})}</b></span><i></i></button>
+      ${o?`<div class="sv-sb">${g.L.map(a=>ligne(a,1)).join('')}</div>`:''}</div>`};
+  const sujets=mods.map(m=>`<div class="sv-dm"><button class="sv-dh" onclick="AL.vue='liste';AL.m='${m.id==='eqp'?'':m.id}';AL.fe='';alPeindre()" title="Voir les indicateurs de ce domaine">${esc(dom(m.id))}<i>${pl(m.n,'point','points')}</i></button>${groupes.filter(g=>g.mod===m.id).map(sujet).join('')}</div>`).join('');
   // --- agenda du site
   const coact=s=>(byN(39).alertes||[]).filter(a=>a.titre.includes(s.nom)||String(a.detail||'').includes(s.nom)).length;
   const salons=sal.filter(s=>s.fin>=t&&s.debut<=t7).map(s=>{const c=coact(s);return `<button class="sv-r" onclick="supPreuve(${c?39:36})"><b>${esc(s.nom)}</b><span class="sv-t ${s.ph==='Ouvert au public'?'t-pub':''}">${esc(s.ph)}</span><small>${esc(murDates(s.debut,s.fin))} · ${esc(s.halls.join(', ')||'halls non précisés')}${c?'<br>'+pl(c,'chantier en même temps','chantiers en même temps'):''}</small></button>`}).join('');
@@ -1944,10 +1943,9 @@ function supMurHtml(){
   const veille=B.map(m=>`<button class="sv-r" onclick="svOpen('${m.id}')"><b>${esc(m.titre||'Bulletin')}</b><span class="sv-t ${m.niveau==='Critique'?'t3':m.niveau==='Important'?'t2':''}">${esc(m.niveau||'Info')}</span><small>${esc([murDates(m.dateDebut||m.dateBulletin,m.jusquau),[m.salon,m.lieu].filter(Boolean).join(', ')||'Tout le parc'].filter(Boolean).join(' · '))}</small></button>`).join('');
   const edl=D.EDL.filter(x=>x.date>=t&&x.date<=t7&&!['Annulé','Fait','Fait avec réserves'].includes(x.statut)).sort((a,b)=>(a.date+(a.heure||'')).localeCompare(b.date+(b.heure||'')))
     .map(x=>`<button class="sv-r" onclick="editAg('EDL','${x.id}')"><b>${esc(x.salon||'Salon')}</b><span class="sv-t ${x.confirmation==='Confirmé'?'':'t2'}">${x.confirmation==='Confirmé'?'Confirmé':'À confirmer'}</span><small>${esc([murDate(x.date)+(x.heure?' à '+x.heure:''),x.type,x.halls].filter(Boolean).join(' · '))}</small></button>`).join('');
-  // --- domaines : ceux qui ont une source reliée, puis les autres en une phrase
+  // --- fiabilité : domaines sans rien à signaler et indicateurs pas encore vérifiables
   const MO=SUPM.MODULES.map(m=>{const L=I.filter(i=>i.mod===m.id),c=e=>L.filter(i=>i.etat===e).length;return {m,L,e:murEtat(L),al:c('rouge')+c('orange'),ok:c('vert'),g:c('gris')}});
-  const ouvrir=id=>`AL.vue='liste';AL.m='${id}';AL.fe='';alPeindre()`,MOT={rouge:'Critique',orange:'À surveiller',vert:'OK',gris:'Non vérifiable'};
-  const doms=MO.filter(x=>x.e!=='gris').map(x=>`<button class="e-${x.e}" onclick="${ouvrir(x.m.id)}" title="Voir les ${x.L.length} indicateurs"><b>${esc(x.m.l)}</b><span>${MOT[x.e]}</span><small>${[x.al&&x.al+' en alerte',x.ok&&x.ok+' OK',x.g&&x.g+' non vérifiable'+(x.g>1?'s':'')].filter(Boolean).join(', ')}</small></button>`).join('');
+  const oks=MO.filter(x=>x.e==='vert').map(x=>esc(x.m.l));
   const nus=MO.filter(x=>x.e==='gris'),gris=I.filter(i=>i.etat==='gris').length;
   const lu=AL.charge?'lecture des autres applis…':AL.ext?'autres applis lues '+(ymd(new Date(AL.ext.at))===t?'':'le '+murDate(ymd(new Date(AL.ext.at)))+' ')+'à '+new Date(AL.ext.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'autres applis pas encore lues';
   return `<section class="sv" id="sv-wall">
@@ -1960,14 +1958,14 @@ function supMurHtml(){
     <div class="sv-kpi">${kpi}</div>
     <div class="sv-g"><div>
       ${crit.length?`<section class="sv-p sv-c" id="sv-crit"><h3>À traiter maintenant</h3>${crit.map(a=>ligne(a)).join('')}</section>`:'<section class="sv-p" id="sv-crit"><p class="alok">Aucun point critique.</p></section>'}
-      <section class="sv-p" id="sv-surv"><h3>À surveiller <small>touche un sujet pour voir le détail</small></h3>${filtre}${sujets||'<p class="alok">Rien à surveiller.</p>'}</section>
+      <section class="sv-p sv-w" id="sv-surv"><h3>À surveiller <small>touche un sujet pour voir le détail</small></h3>${sujets||'<p class="alok">Rien à surveiller.</p>'}</section>
     </div><div>
       <section class="sv-p"><h3>Salons <small>7 jours</small></h3>${salons||'<p class="empty">Aucun salon.</p>'}</section>
       <section class="sv-p"><h3>États des lieux <small>7 jours</small></h3>${edl||'<p class="empty">Aucun état des lieux prévu.</p>'}</section>
       <section class="sv-p"><h3>Veille sûreté</h3>${veille||'<p class="empty">Aucun bulletin en cours.</p>'}</section>
     </div></div>
-    <section class="sv-p sv-m"><h3>État par domaine</h3><div class="sv-d">${doms}</div>
-      ${gris?`<p class="hint" style="margin:10px 0 0">${pl(gris,'indicateur','indicateurs')} sur ${I.length} ne ${gris>1?'peuvent':'peut'} pas encore être ${gris>1?'vérifiés':'vérifié'} (source pas reliée ou données absentes)${nus.length?', dont tout ce qui concerne : '+nus.map(x=>esc(x.m.l.replace(/^./,c=>c.toLowerCase()))).join(', ').replace('réseau iT','réseau IT'):''}. <button class="link" style="padding:0" onclick="AL.vue='liste';AL.m='';AL.fe='gris';alPeindre()">Voir la liste</button></p>`:''}</section>
+    <section class="sv-p sv-m"><h3>Ce que l’appli contrôle</h3>${oks.length?`<p class="sv-okl">Rien à signaler : ${oks.join(', ')}</p>`:''}
+      ${gris?`<p class="hint" style="margin:6px 0 0">${pl(gris,'indicateur','indicateurs')} sur ${I.length} ne ${gris>1?'peuvent':'peut'} pas encore être ${gris>1?'vérifiés':'vérifié'} (source pas reliée ou données absentes)${nus.length?', dont tout ce qui concerne : '+nus.map(x=>esc(x.m.l.replace(/^./,c=>c.toLowerCase()))).join(', ').replace('réseau iT','réseau IT'):''}. <button class="link" style="padding:0" onclick="AL.vue='liste';AL.m='';AL.fe='gris';alPeindre()">Voir la liste</button></p>`:''}</section>
   </section>`;
 }
 function svPlier(j){const c=(AL.gCle||[])[j];if(!c)return;AL.gOuv[c]=!AL.gOuv[c];alPeindre()}
