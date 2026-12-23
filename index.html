@@ -697,6 +697,14 @@ h3+.sv-r{border-top:0}
 .sv-sh{grid-template-columns:34px minmax(0,1fr) 14px;padding:8px 12px 8px 6px}.sv-dh+.sv-s{border-top:0}.sv-sb{padding:0 10px 10px 50px}
 .sv-cs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-bottom:22px}
 .sv-p>h3 .link{font-size:13px;color:inherit;text-decoration:underline}
+/* Vigilance météo (données et dessins de l'appli Consommations, onglet Météo) */
+.sv-mt{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.5fr);width:100%;padding:0;border:1px solid var(--mb);background:var(--mf);color:var(--mc);font:inherit;text-align:left;cursor:pointer;margin-bottom:22px;border-radius:2px}
+.sv-mt:hover{box-shadow:0 6px 18px rgba(0,75,70,.08)}
+.sv-mt>div{padding:12px 16px;min-width:0;align-self:center}.sv-mt>.sv-mj{align-self:stretch;background:#fff;color:var(--txt);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 6px;gap:4px}
+.sv-mt>div>b{display:block;font-size:19px;font-weight:600;line-height:1.25}.sv-mt p{margin:4px 0 0;font-size:14px;line-height:1.35}.sv-mt p.al{font-weight:600}
+.sv-mj span{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 8px}.sv-mj span+span{border-left:1px solid var(--line)}
+.sv-mj svg{width:46px!important;height:44px!important;flex:none}.sv-mj i{font-style:normal;font-size:13px;line-height:1.35;color:var(--muted);min-width:0}.sv-mj i b{color:var(--txt);display:block;font-size:14px}
+@media(max-width:1050px){.sv-mt{grid-template-columns:minmax(0,1fr)}}@media(max-width:640px){.sv-mt>.sv-mj{grid-template-columns:repeat(2,minmax(0,1fr))}.sv-mj span:nth-child(3){border-left:0}}
 .sv-cam{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 18px;align-items:center}
 .sv-cam svg{display:block;width:100%;height:auto}.sv-cam circle{fill:none;stroke-width:20}
 .sv-cam text{text-anchor:middle;fill:var(--txt);font-size:27px;font-weight:600}.sv-cam text+text{font-size:12px;font-weight:400;fill:var(--muted)}
@@ -1137,7 +1145,7 @@ const icoSvg=id=>ICO_P[id]?`<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- état ---------- */
 const FBM = !!CONFIG.firebase; // données dans Firebase
-const FB_VER = '64'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
+const FB_VER = '65'; // à augmenter à chaque modification de fb.js / logic.js (évite une ancienne copie gardée par le navigateur)
 const DEMO = !FBM && !CONFIG.apiUrl;
 let FB = null;
 let D = {Memos:[],Equipe:[],Taches:[],Commentaires:[],Nacelle:[],Regisseurs:[],Cloisons:[],EDL:[],BudgetLignes:[],BudgetMvts:[],Inventaire:[],SAP:[],Chantiers:[],Drapeaux:[],Pavoisements:[],Clefs:[],ClefsPrets:[],Documents:[],DocsIndex:[],Ebms:[],Masques:[],Projets:[],ProjetMvts:[],Benchmarks:[],BenchOffres:[],Desp:[],DespOps:[],Controles:[],Reserves:[],ResDevis:[],Registre:[]};
@@ -1775,6 +1783,7 @@ async function alDemarrer(){
   if(!alVu()){if(tab==='Dash')render();return}
   try{const c=JSON.parse(lsGet('equipe.al.ext')||'null');if(c&&c.moi===me&&c.ext)AL.ext=c.ext}catch(e){}
   liveRender(); // le Dashboard apparaît dans le menu
+  mtoDemarrer();
   if(!AL.ext||Date.now()-AL.ext.at>ALM.seuils(AL.regl).cacheMin*60000)alCharger();
 }
 // conso/metier.js et compteurs/metier.js (mêmes calculs que les applis), chargés à part pour ne rien mélanger avec cette page
@@ -1937,6 +1946,27 @@ function svCamemberts(){
   return `<div class="sv-cs">${svCam('Réserves des états des lieux',SV_EDL.map((s,i)=>[s[0],s[1],nE[i],s[3]]),"goTab('Devis')",'corrigées ou validées'+(ab?', hors '+ab+' abandonnée'+(ab>1?'s':''):''),X?'':AL.charge?'Lecture de l’appli Devis EDL…':'Appli Devis EDL pas encore lue : touche « Actualiser ».')}
     ${svCam('Réserves de conformité',RS_ST.concat('Sans suite').map(s=>[RS_COURT[s]||s,SV_RSC[s],C.filter(r=>r.statut===s).length,s==='Levée',`svCamRes('${s}')`]),'svCamRes()','rapports de vérification',err?'Réserves des rapports non lues.':'')}</div>`;
 }
+/* Vigilance météo : écoute en direct d'un seul document (ConsoMeteo/previsions, relevé toutes les heures) ; calculs et
+   dessins de ../conso/meteo-prev.js, avec les mêmes seuils vent / neige que l'onglet Météo des Consommations. */
+const MTO={mod:null,d:null,ecoute:false,err:false};
+async function mtoDemarrer(){
+  if(MTO.ecoute)return;MTO.ecoute=true;
+  try{MTO.mod=await alMetier('../conso/meteo-prev.js','MeteoPrev');FB.meteoEcoute(d=>{MTO.d=d;MTO.err=false;alPeindre()},()=>{MTO.err=true;alPeindre()})}
+  catch(e){console.warn('Météo :',e);MTO.err=true;MTO.ecoute=false;alPeindre()}
+}
+function svMeteo(){
+  const boite=(f,b,c,txt,j)=>`<button class="sv-mt" style="--mf:${f};--mb:${b};--mc:${c}" onclick="goTab('Conso')" title="Ouvrir les Consommations halls (détail dans l'onglet Météo)"><div>${txt}</div>${j?`<div class="sv-mj">${j}</div>`:'<div></div>'}</button>`;
+  const gris=t=>boite('#E2E7E7','#D9DEDE','#2D353B',`<b>Vigilance météo</b><p>${t}</p>`);
+  if(!MTO.mod||!MTO.d)return gris(MTO.err||(MTO.mod&&MTO.d===false)?'Données météo indisponibles : à vérifier sur vigilance.meteofrance.fr':'Lecture de la météo…');
+  let R;try{R=MTO.mod.resume(MTO.d,Date.now())}catch(e){console.warn('Météo :',e);return gris('Données météo illisibles : à vérifier sur vigilance.meteofrance.fr')}
+  const C={vert:['#CFE8E2','#B9DBD3','#004B46'],jaune:['#FFF3B0','#EBD98A','#574300'],orange:['#FFD9B0','#F0BF8C','#7A3600'],rouge:['#C62828','#C62828','#fff']}[R.etat]||['#E2E7E7','#D9DEDE','#2D353B'];
+  const tete=R.vigilances.length?`<b>Vigilance ${R.etat} · Rhône</b>`+R.vigilances.map(v=>`<p class="al">${esc(v.nom)}${v.niv<R.vigilances[0].niv?' ('+esc(v.couleur)+')':''}${v.quand?' · '+esc(v.quand):''}</p>`).join('')
+    :R.etat==='vert'?`<b>Vigilance météo Rhône : vert</b><p>Vent, neige-verglas et autres risques, jusqu’à ${esc(R.fin)}</p>`:`<b>Vigilance météo</b><p>${R.etat==='perime'?'Bulletin périmé':'Indisponible'} : à vérifier sur vigilance.meteofrance.fr</p>`;
+  const al=R.alertes.map(a=>`<p class="al">${a.niv>1?'Alerte':'Attention'} Eurexpo · ${esc(a.quand)} : ${esc(a.texte)}</p>`).join('')||(R.jours.length?`<p>Aucun dépassement des seuils Eurexpo sur ${R.jours.length} jours</p>`:'<p>Prévisions indisponibles</p>');
+  const ob=R.obs?`<p>À Bron à ${esc(R.obs.heure)} : ${Number(R.obs.t).toLocaleString('fr-FR')} °C, vent ${R.obs.ff} km/h</p>`:'';
+  const j=R.jours.map(x=>{const d=MTO.mod.dessin(x);return `<span title="${esc(d[1])}">${d[0]}<i><b>${x.auj?'Auj.':esc(fD(x.d,{weekday:'long'}).replace(/^./,c=>c.toUpperCase()))}</b>${x.tx==null?'':Math.round(x.tx)+'° / '+Math.round(x.tn)+'°'}<br>${x.raf==null?'':Math.round(x.raf)+' km/h'}${x.ne>=0.1?' · '+x.ne.toLocaleString('fr-FR',{maximumFractionDigits:1})+' cm':''}</i></span>`}).join('');
+  return boite(...C,tete+al+(R.vieux?`<p class="al">Données non actualisées depuis ${esc(R.maj)}</p>`:ob),j);
+}
 function supMurHtml(){
   let R,env;try{R=supCalc();env=supEnv()}catch(e){console.warn('Supervision :',e);return `<section class="alb"><p class="empty">Calcul impossible : ${esc(e.message)}</p></section>`}
   const t=today(),t7=addDays(t,7),I=R.indicateurs,byN=n=>I.find(i=>i.n===n),pl=(n,s,p)=>n+' '+(n>1?p:s);
@@ -1984,6 +2014,7 @@ function supMurHtml(){
       <button class="btn sm" onclick="murPleinEcran()">Plein écran</button>
       ${alAdmin()?'<button class="btn sm" onclick="alReglages()" title="Qui voit la supervision, et à partir de quels seuils">Réglages</button>':''}</div></div>
     ${AL.err?`<p class="hint negt">Lecture des autres applis impossible : ${esc(AL.err)}</p>`:''}
+    ${svMeteo()}
     <div class="sv-kpi">${kpi}</div>
     ${svCamemberts()}
     <div class="sv-g"><div>

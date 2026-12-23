@@ -864,6 +864,10 @@ export async function alSaveReglages(o) {
 }
 // 🔎 Vérifier sur le Dashboard : trace qui a vérifié quel point, et quand (Journal, lisible par les responsables)
 export function alTrace(id) { if (me) journal('verification', 'Dashboard', id, ''); }
+// Supervision : vigilance et prévisions météo (document tenu à jour toutes les heures par la fonction conso-quotidien) ; false = absent
+export function meteoEcoute(cb, ko) {
+  F.onSnapshot(F.doc(db, 'ConsoMeteo', 'previsions'), s => { if (s.exists()) cb(s.data()); else if (!s.metadata.fromCache) cb(false); }, e => { console.warn('ConsoMeteo : ' + errMsg(e)); if (ko) ko(e); });
+}
 // Lecture brute des autres applis. Chaque source qui échoue est notée dans errs, les autres restent utilisables.
 export async function alLire() {
   if (!me) throw new Error('Connexion nécessaire');
